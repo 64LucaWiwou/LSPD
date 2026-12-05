@@ -65,28 +65,40 @@ service cloud.firestore {
     //  - « Modifier les fiches » : tout sauf le grade
     //  - supérieur : montée en grade d'un cran
     //  - « Entretien Rookie » : peut créer une fiche Rookie depuis l'entretien
-    //  - superviseur : notes, critères acquis et statut des agents qu'il supervise
+    //  - « Formations » : inscriptions, modules et résultats des formations (champ formations)
+    //  - superviseur : remarques, critères acquis et statut des agents qu'il supervise
     match /agents/{id} {
       allow read: if active() || isOwner();
       allow create: if can('edit') || (can('rookie') && request.resource.data.grade == 'rookie');
       allow update: if can('admin') || promotes(id) ||
         (can('edit') && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['grade', 'lastPromotion'])) ||
+        (can('formation') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['formations'])) ||
         (supervises(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acquired', 'status']));
       allow delete: if can('edit');
     }
 
-    // Notes (défauts / validations)
+    // Remarques (générales ou liées à une formation)
     match /entries/{id} {
       allow read: if active() || isOwner();
-      allow create: if can('edit') || supervises(request.resource.data.agentId);
+      allow create: if can('edit') || supervises(request.resource.data.agentId) ||
+        (can('formation') && request.resource.data.get('formation', null) != null);
       allow update: if can('edit');
-      allow delete: if can('edit') || supervises(resource.data.agentId);
+      allow delete: if can('edit') || supervises(resource.data.agentId) ||
+        (can('formation') && resource.data.get('formation', null) != null);
     }
 
-    // Critères de passage
+    // Blâmes : donnés avec la permission « Blâmes », retirés seulement par un admin
+    match /blames/{id} {
+      allow read: if active() || isOwner();
+      allow create: if can('blame') && request.resource.data.reason is string && request.resource.data.reason.size() > 0;
+      allow update: if false;
+      allow delete: if can('admin');
+    }
+
+    // Critères de passage (id = grade) et modules de formation (id = f-marie, f-henri, f-bravo)
     match /criteria/{id} {
       allow read: if active() || isOwner();
-      allow write: if can('edit');
+      allow write: if can('edit') || (can('formation') && id.matches('f-.*'));
     }
 
     // Mots de passe provisoires : lisibles UNIQUEMENT par le propriétaire.

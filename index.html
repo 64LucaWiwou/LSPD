@@ -258,6 +258,35 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .create-fiche{margin-top:1rem;padding:12px 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .create-fiche .grow{flex:1;min-width:180px;color:var(--muted);font-size:.88rem}
 .create-fiche select{min-width:200px}
+/* aperçus, fiche détaillée, formations, blâmes */
+.preview{cursor:pointer;transition:border-color .15s,transform .15s}
+.preview:hover,.preview:focus-visible{border-color:var(--gold);outline:none}
+.preview:active{transform:translateY(1px)}
+.preview.has-blame{border-left:3px solid var(--bad)}
+.pv-prog{padding:0 14px}
+.pv-foot{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 14px 0}
+.pv-foot .pill{background:var(--surface-2);color:var(--muted)}
+.pv-foot .pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pv-open{margin-left:auto;font-size:.78rem;color:var(--gold-ink)}
+.fchip{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 8px;border-radius:999px;background:var(--warn-soft);color:var(--warn-fg)}
+.fchip.valide{background:var(--good-soft);color:var(--good)}
+.fchip.echec{background:var(--bad-soft);color:var(--bad)}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.72);overflow-y:auto;padding:32px 16px}
+.modal-card{max-width:860px;margin:0 auto;padding-bottom:16px}
+.modal-bar{display:flex;justify-content:space-between;align-items:center;padding:12px 14px 0}
+body.modal-open{overflow:hidden}
+.dt-sec{border-top:1px solid var(--line);margin-top:14px;padding-top:4px}
+.dt-h{font-family:var(--f-display);font-size:1.15rem;text-transform:uppercase;letter-spacing:.04em;margin:8px 14px 6px;display:flex;align-items:center}
+.fblock{margin:8px 14px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
+.fblock.hl{border-color:var(--gold);margin-top:14px}
+.fb-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fb-head b{font-family:var(--f-display);font-size:1.1rem;text-transform:uppercase;letter-spacing:.03em}
+.entry.remarque{border-left-color:var(--gold)}
+.entry.remarque .tag{color:var(--gold-ink)}
+.entry.blame{border-left-color:var(--bad)}
+.entry.blame .tag{color:var(--bad)}
+button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad)}
+.detail-inline{padding-bottom:16px}
 .foot-note{color:var(--muted);font-size:.82rem;margin-top:18px;max-width:70ch}
 </style>
 </head>
@@ -331,22 +360,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <!-- Registre -->
   <main id="v-registre" class="view wrap" hidden>
     <div class="view-head">
-      <div><p class="eyebrow">Suivi des agents</p><h2>Registre par grade</h2><p class="lede">Défauts, validations, critères de passage et statut de montée en grade.</p></div>
+      <div><p class="eyebrow">Suivi des agents</p><h2>Registre par grade</h2><p class="lede">Aperçu des agents par grade. Clique sur une fiche pour voir le détail : remarques, formations, blâmes et montée en grade.</p></div>
       <div class="stats">
         <div class="stat"><b id="s-agents">–</b><span>Agents</span></div>
-        <div class="stat bad"><b id="s-bad">–</b><span>Défauts</span></div>
-        <div class="stat good"><b id="s-good">–</b><span>Validations</span></div>
+        <div class="stat"><b id="s-rem">–</b><span>Remarques</span></div>
+        <div class="stat bad"><b id="s-blame">–</b><span>Blâmes</span></div>
         <div class="stat warn"><b id="s-wait">–</b><span>En attente</span></div>
       </div>
     </div>
     <div id="reg-ro" class="notice" hidden>Tu peux consulter le registre, mais pas le modifier.</div>
     <div class="toolbar">
       <input type="search" id="q" placeholder="Rechercher un agent…" aria-label="Rechercher un agent">
-      <div class="seg" role="group" aria-label="Filtrer les notes">
-        <button class="f-all" data-f="all" aria-pressed="true">Tout</button>
-        <button class="f-bad" data-f="defaut" aria-pressed="false">Défauts</button>
-        <button class="f-good" data-f="validation" aria-pressed="false">Validations</button>
-      </div>
     </div>
     <div id="board"></div>
     <form class="panel newagent" id="newagent" hidden>
@@ -356,6 +380,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
       <button class="primary" type="submit">Ajouter</button>
     </form>
   </main>
+
+  <!-- Formations -->
+  <main id="v-formations" class="view wrap" hidden></main>
 
   <!-- Examens -->
   <main id="v-ppa" class="view wrap narrow" hidden></main>
@@ -394,6 +421,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
     </div>
   </main>
 </div>
+<div class="modal" id="detail" hidden role="dialog" aria-modal="true" aria-labelledby="dt-name">
+  <div class="modal-card agent big">
+    <div class="modal-bar"><span class="eyebrow" style="margin:0">Fiche agent</span><button type="button" class="x" id="dt-close">Fermer ✕</button></div>
+    <div id="detail-body"></div>
+  </div>
+</div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -422,7 +455,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,initializeAuth,inMemoryPersistence,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword,updatePassword,reauthenticateWithCredential,EmailAuthProvider} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,doc,setDoc,deleteDoc,collection,addDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,doc,setDoc,deleteDoc,collection,addDoc,onSnapshot,deleteField} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* =====================================================================
    CONFIGURATION — à remplir (voir LISEZMOI.md)
@@ -501,10 +534,12 @@ const PERMS=[
   {id:"viewAll",label:"Voir le registre",desc:"Consulter toutes les fiches, sans les modifier"},
   {id:"ppa",label:"Test PPA",desc:"Faire passer le test de port d'arme"},
   {id:"rookie",label:"Entretien Rookie",desc:"Faire passer l'entretien de recrutement"},
+  {id:"formation",label:"Formations",desc:"Inscrire les agents, cocher les modules et valider les formations Marie, Henri et Bravo"},
+  {id:"blame",label:"Blâmes",desc:"Donner un blâme à un agent (seuls les admins peuvent en retirer)"},
 ];
 const gradeLabel=id=>(GRADES.find(g=>g.id===id)||{label:id}).label;
 let authUser=null,isOwner=false;
-let agents=[],entries=[],criteria={},accounts=[],pwv={};const pwShow={};
+let agents=[],entries=[],criteria={},accounts=[],pwv={},blames=[];const pwShow={};
 const loaded={acc:false};
 let unsubs=[];
 let me=null,view="fiche";
@@ -537,6 +572,7 @@ function canPromote(a){
 const TABS=[
   {id:"fiche",label:"Ma fiche",can:()=>true},
   {id:"registre",label:"Registre",can:()=>perm("viewAll")||perm("edit")},
+  {id:"formations",label:"Formations",can:()=>perm("viewAll")||perm("edit")||perm("formation")},
   {id:"ppa",label:"Test PPA",can:()=>perm("ppa")},
   {id:"rookie",label:"Entretien Rookie",can:()=>perm("rookie")},
   {id:"admin",label:"Administration",can:()=>perm("admin"),cls:"admin"},
@@ -552,7 +588,7 @@ function renderShell(){
   }
   const logged=!!me;
   $("#v-login").hidden=logged;$("#app").hidden=!logged;$("#who").hidden=!logged;
-  if(!logged)return;
+  if(!logged){if(detail)closeAgent();return}
   $("#who-name").textContent=me.name||me.id;
   $("#who-id").textContent=me.owner?"propriétaire":"@"+me.id;
   const tabs=TABS.filter(t=>t.can());
@@ -564,7 +600,9 @@ function renderShell(){
   if(view==="fiche")renderFiche();
   else if(view==="registre")renderRegistre();
   else if(view==="admin")renderAdmin();
+  else if(view==="formations")renderFormations();
   else prefillExaminer(view);
+  renderDetail();
 }
 
 /* ---------- connexion ---------- */
@@ -595,6 +633,22 @@ $("#login-form").addEventListener("submit",async ev=>{
 });
 $("#logout").addEventListener("click",()=>{signOut(auth);history.replaceState(null,"",location.pathname+location.search)});
 
+/* ---------- formations & blâmes : données ---------- */
+const FORMATIONS=[{id:"marie",label:"Marie"},{id:"henri",label:"Henri"},{id:"bravo",label:"Bravo"}];
+const FSTATUS=[{id:"encours",label:"En formation"},{id:"valide",label:"Validée"},{id:"echec",label:"Échouée"}];
+const fLabel=id=>(FORMATIONS.find(f=>f.id===id)||{label:id}).label;
+const fsLabel=id=>(FSTATUS.find(s=>s.id===id)||{label:id}).label;
+const fKey=f=>"f-"+f;
+const canFormation=()=>perm("formation")||perm("edit");
+const canBlame=()=>perm("blame");
+const byDate=(x,y)=>(y.date||"").localeCompare(x.date||"")||(y.createdAt||0)-(x.createdAt||0);
+const agentEntries=id=>entries.filter(e=>e.agentId===id).sort(byDate);
+const agentBlames=id=>blames.filter(b=>b.agentId===id).sort(byDate);
+const plural=(n,w)=>n+" "+w+(n>1?"s":"");
+const lab={style:"display:flex;gap:6px;align-items:center;font-size:.8rem;color:var(--muted)"};
+let detail=null; // {id, f} : fiche ouverte en détail
+let fView="marie",fQuery="";
+
 /* ---------- ma fiche ---------- */
 function renderFiche(){
   const editable=perm("edit");
@@ -606,11 +660,11 @@ function renderFiche(){
   keepFocus(()=>{
     const box=$("#fiche-box");box.replaceChildren();
     if(!a)box.append(el("div",{class:"panel state"},me.owner?"Ton compte n'est relié à aucune fiche agent. Tu peux en choisir une dans Administration, sur ta carte « Propriétaire ».":"Ton compte n'est relié à aucune fiche agent. Demande à un administrateur de faire le lien."));
-    else box.append(card(a,editable,"f",true));
+    else box.append(el("article",{class:"agent big detail-inline"},agentDetail(a,"me",null)));
     const mine=me.agentId?agents.filter(x=>x.supervisor===me.agentId&&x.id!==me.agentId).sort((x,y)=>String(x.name).localeCompare(y.name)):[];
     if(mine.length){
       box.append(el("h3",{class:"section-title",style:"margin-top:28px"},el("span",{class:"stag"},"Supervision"),"Agents que tu supervises",el("span",{class:"count"},String(mine.length))));
-      const grid=el("div",{class:"grid"});mine.forEach(x=>grid.append(card(x,editable,"s",false)));box.append(grid);
+      const grid=el("div",{class:"grid"});mine.forEach(x=>grid.append(preview(x)));box.append(grid);
     }
   });
   const mp=$("#my-perms");mp.replaceChildren();
@@ -641,8 +695,8 @@ function renderRegistre(){
   const canWrite=perm("edit");
   $("#reg-ro").hidden=canWrite;$("#newagent").hidden=!canWrite;
   $("#s-agents").textContent=agents.length;
-  $("#s-bad").textContent=entries.filter(e=>e.kind==="defaut").length;
-  $("#s-good").textContent=entries.filter(e=>e.kind==="validation").length;
+  $("#s-rem").textContent=entries.length;
+  $("#s-blame").textContent=blames.length;
   $("#s-wait").textContent=agents.filter(a=>a.status==="attente").length;
   keepFocus(()=>{
     const board=$("#board");board.replaceChildren();
@@ -652,142 +706,277 @@ function renderRegistre(){
       const list=agents.filter(a=>a.grade===g.id&&(!q||String(a.name).toLowerCase().includes(q))).sort((a,b)=>(a.order??99)-(b.order??99)||String(a.name).localeCompare(b.name));
       if(!list.length&&q)continue;
       const sec=el("section",{class:"grade"},
-        el("div",{class:"grade-head"},el("h2",{},chev(g.chev),g.label),el("span",{class:"count"},list.length+" agent"+(list.length>1?"s":""))),
-        critPanel(g,canWrite));
+        el("div",{class:"grade-head"},el("h2",{},chev(g.chev),g.label),el("span",{class:"count"},plural(list.length,"agent"))),
+        g.next?critPanel({key:g.id,title:"À acquérir pour passer "+g.next,label:g.label},canWrite):null);
       const grid=el("div",{class:"grid"});
       if(!list.length)grid.append(el("div",{class:"empty-entries"},"Aucun agent à ce grade."));
-      list.forEach(a=>grid.append(card(a,canWrite,"r",false)));
+      list.forEach(a=>grid.append(preview(a)));
       sec.append(grid);board.append(sec);
     }
   });
 }
-function critPanel(g,canWrite){
-  if(!g.next)return null;
-  const items=critOf(g.id);const cu=critUI[g.id]||(critUI[g.id]={open:false,text:"",confirm:null});
+// liste de critères (grade ou module de formation)
+function critPanel(c,canWrite){
+  const items=critOf(c.key);const cu=critUI[c.key]||(critUI[c.key]={open:false,text:"",confirm:null});
   const d=el("details",{class:"crit"});if(cu.open)d.open=true;
   d.addEventListener("toggle",()=>{cu.open=d.open});
-  d.append(el("summary",{},"À acquérir pour passer "+g.next,el("span",{class:"n"},items.length+" critère"+(items.length>1?"s":""))));
+  d.append(el("summary",{},c.title,el("span",{class:"n"},plural(items.length,c.unit||"critère"))));
   const body=el("div",{class:"crit-body"});
-  if(!items.length)body.append(el("p",{class:"empty-entries",style:"padding:0 0 8px"},"Aucun critère défini pour ce grade."));
+  if(!items.length)body.append(el("p",{class:"empty-entries",style:"padding:0 0 8px"},c.empty||"Aucun critère défini pour ce grade."));
   else body.append(el("ol",{class:"crit-list"},items.map(it=>el("li",{},it.text,
-    canWrite?el("button",{class:"x"+(cu.confirm===it.id?" confirm":""),type:"button","aria-label":"Supprimer ce critère",onclick:()=>delCrit(g.id,it.id)},cu.confirm===it.id?"Confirmer":"✕"):null))));
+    canWrite?el("button",{class:"x"+(cu.confirm===it.id?" confirm":""),type:"button","aria-label":"Supprimer",onclick:()=>delCrit(c.key,it.id)},cu.confirm===it.id?"Confirmer":"✕"):null))));
   if(canWrite){
-    const inp=el("input",{id:"c-"+g.id,placeholder:"Ajouter un critère…","aria-label":"Nouveau critère pour "+g.label,maxlength:"160"});
+    const inp=el("input",{id:"c-"+c.key,placeholder:c.ph||"Ajouter un critère…","aria-label":"Ajouter pour "+c.label,maxlength:"160"});
     inp.value=cu.text;inp.addEventListener("input",()=>{cu.text=inp.value});
-    inp.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();addCrit(g.id)}});
-    body.append(el("div",{class:"crit-add"},inp,el("button",{type:"button",onclick:()=>addCrit(g.id)},"Ajouter")));
+    inp.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();addCrit(c.key)}});
+    body.append(el("div",{class:"crit-add"},inp,el("button",{type:"button",onclick:()=>addCrit(c.key)},"Ajouter")));
   }
   d.append(body);return d;
 }
-async function addCrit(gid){
-  if(!perm("edit"))return;
-  const cu=critUI[gid];const text=(cu.text||"").trim();if(!text)return;
-  try{await db.doc("criteria/"+gid).set({items:[...critOf(gid),{id:"c"+Date.now().toString(36),text}]});cu.text="";cu.open=true;toast("Critère ajouté")}catch(e){fail(e)}
+const canCrit=key=>key.startsWith("f-")?canFormation():perm("edit");
+async function addCrit(key){
+  if(!canCrit(key))return;
+  const cu=critUI[key];const text=(cu.text||"").trim();if(!text)return;
+  try{await db.doc("criteria/"+key).set({items:[...critOf(key),{id:"c"+Date.now().toString(36),text}]});cu.text="";cu.open=true;toast("Ajouté")}catch(e){fail(e)}
 }
-async function delCrit(gid,cid){
-  if(!perm("edit"))return;
-  const cu=critUI[gid];
+async function delCrit(key,cid){
+  if(!canCrit(key))return;
+  const cu=critUI[key];
   if(cu.confirm!==cid){cu.confirm=cid;renderShell();setTimeout(()=>{cu.confirm=null;renderShell()},4000);return}
   cu.confirm=null;
-  try{await db.doc("criteria/"+gid).set({items:critOf(gid).filter(i=>i.id!==cid)});toast("Critère supprimé")}catch(e){fail(e)}
-}
-async function toggleAcq(a,cid,val){if(!canEditAgent(a))return;try{await db.doc("agents/"+a.id).update({acquired:{[cid]:val}})}catch(e){fail(e)}}
-async function setStatus(a,sid){
-  if(!canEditAgent(a))return;
-  const v=a.status===sid?null:sid;
-  try{await db.doc("agents/"+a.id).update({status:v});toast(a.name+" : "+(v?STATUS.find(x=>x.id===v).label:"statut retiré"))}catch(e){fail(e)}
+  try{await db.doc("criteria/"+key).set({items:critOf(key).filter(i=>i.id!==cid)});toast("Supprimé")}catch(e){fail(e)}
 }
 
-function card(a,full,ctx,big){
-  full=!!full&&perm("edit");
-  const canWrite=full||supOf(a); // superviseur : notes, critères et statut
-  const s=st(ctx+a.id);
-  const mine=entries.filter(e=>e.agentId===a.id).sort((x,y)=>(y.date||"").localeCompare(x.date||"")||(y.createdAt||0)-(x.createdAt||0));
-  const nb=mine.filter(e=>e.kind==="defaut").length,nv=mine.length-nb;
-  const shown=big?mine:mine.filter(e=>filter==="all"||e.kind===filter);
+/* ---------- aperçu d'une fiche (clic = détail) ---------- */
+function preview(a,f){
   const stO=STATUS.find(x=>x.id===a.status);
-  const c=el("article",{class:"agent"+(big?" big":"")});
-  c.append(el("div",{class:"agent-top"},
+  const nR=entries.filter(e=>e.agentId===a.id).length,nB=blames.filter(b=>b.agentId===a.id).length;
+  const fs=a.formations||{};
+  let prog=null;
+  if(f&&fs[f]){
+    const items=critOf(fKey(f)),acq=fs[f].acquired||{},done=items.filter(x=>acq[x.id]).length;
+    prog=el("div",{class:"pv-prog"},el("div",{class:"checks-head"},el("span",{},"Formation "+fLabel(f)+" · "+fsLabel(fs[f].status)),el("span",{style:"font-family:var(--f-mono)"},items.length?done+"/"+items.length:"")),
+      items.length?el("div",{class:"bar"},el("i",{style:"width:"+Math.round(done/items.length*100)+"%"})):null,
+      fs[f].trainer&&agentName(fs[f].trainer)?el("div",{class:"sup-line"},"Formateur : ",el("b",{},agentName(fs[f].trainer))):null);
+  }else{
+    const items=critOf(a.grade),acq=a.acquired||{},done=items.filter(x=>acq[x.id]).length,g=GRADES[gIdx(a.grade)];
+    if(items.length&&g&&g.next)prog=el("div",{class:"pv-prog"},el("div",{class:"checks-head"},el("span",{},"Vers "+g.next),el("span",{style:"font-family:var(--f-mono)"},done+"/"+items.length)),
+      el("div",{class:"bar"},el("i",{style:"width:"+Math.round(done/items.length*100)+"%"})));
+  }
+  const open=()=>openAgent(a.id,f||null);
+  return el("article",{class:"agent preview"+(nB?" has-blame":""),tabindex:"0",role:"button","aria-label":"Ouvrir la fiche de "+a.name,onclick:open,onkeydown:ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();open()}}},
+    el("div",{class:"agent-top"},
+      el("div",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
+      el("div",{class:"agent-id"},el("div",{class:"rank"},gradeLabel(a.grade)),el("h3",{},a.name),
+        a.supervisor&&agentName(a.supervisor)?el("div",{class:"sup-line"},"Superviseur : ",el("b",{},agentName(a.supervisor))):null)),
+    prog,
+    el("div",{class:"pv-foot"},
+      stO?el("span",{class:"st-pill "+a.status},stO.label):null,
+      nB?el("span",{class:"pill bad"},plural(nB,"blâme")):null,
+      el("span",{class:"pill"},plural(nR,"remarque")),
+      FORMATIONS.filter(x=>fs[x.id]).map(x=>el("span",{class:"fchip "+fs[x.id].status,title:"Formation "+x.label+" : "+fsLabel(fs[x.id].status)},x.label+(fs[x.id].status==="valide"?" ✓":fs[x.id].status==="echec"?" ✕":""))),
+      el("span",{class:"pv-open"},"Voir la fiche →")));
+}
+
+/* ---------- fiche détaillée ---------- */
+function openAgent(id,f){detail={id,f:f||null};lastFocus=document.activeElement;renderDetail();setTimeout(()=>{const b=$("#dt-close");if(b)b.focus()},0)}
+let lastFocus=null;
+function closeAgent(){detail=null;$("#detail").hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open");if(lastFocus&&lastFocus.isConnected)lastFocus.focus()}
+function renderDetail(){
+  const m=$("#detail");
+  const a=detail&&me?agents.find(x=>x.id===detail.id):null;
+  if(!a){if(!m.hidden)closeAgent();return}
+  m.hidden=false;document.body.classList.add("modal-open");
+  const sc=m.scrollTop;
+  keepFocus(()=>{$("#detail-body").replaceChildren(agentDetail(a,"dt",detail.f))});
+  m.scrollTop=sc;
+}
+$("#dt-close").addEventListener("click",closeAgent);
+$("#detail").addEventListener("click",ev=>{if(ev.target===ev.currentTarget)closeAgent()});
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&detail)closeAgent()});
+
+function agentDetail(a,ctx,f){
+  const full=perm("edit"),canWrite=full||supOf(a),s=st(ctx+a.id);
+  const wrap=el("div",{class:"dt"});
+  const stO=STATUS.find(x=>x.id===a.status);
+  const nB=blames.filter(b=>b.agentId===a.id).length;
+  wrap.append(el("div",{class:"agent-top"},
     el("div",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
-    el("div",{class:"agent-id"},el("div",{class:"rank"},gradeLabel(a.grade)),el("h3",{},a.name),stO?el("span",{class:"st-pill "+a.status},stO.label):null,
+    el("div",{class:"agent-id"},el("div",{class:"rank"},gradeLabel(a.grade)),el("h3",{id:ctx==="dt"?"dt-name":null},a.name),stO?el("span",{class:"st-pill "+a.status},stO.label):null,
       a.supervisor&&agentName(a.supervisor)?el("div",{class:"sup-line"},"Superviseur : ",el("b",{},agentName(a.supervisor))):null,
       a.lastPromotion?el("div",{class:"sup-line"},"Promu "+gradeLabel(a.lastPromotion.to)+(a.lastPromotion.date?" le "+fmtDate(a.lastPromotion.date):"")+(a.lastPromotion.by?" par ":""),a.lastPromotion.by?el("b",{},a.lastPromotion.by):null):null,
-      a.interview?el("div",{class:"sup-line"},"Entretien : "+String(a.interview.score).replace(".",",")+"/"+(a.interview.max||20)+(a.interview.date?" · "+fmtDate(a.interview.date):"")+(a.interview.examiner?" · "+a.interview.examiner:"")):null),
-    el("div",{class:"pills"},el("span",{class:"pill bad",title:"Défauts"},nb+" déf."),el("span",{class:"pill good",title:"Validations"},nv+" val."))
-  ));
-  const crits=critOf(a.grade);const acq=a.acquired||{};
-  if(crits.length){
-    const done=crits.filter(x=>acq[x.id]).length;const g=GRADES.find(x=>x.id===a.grade);
+      a.interview?el("div",{class:"sup-line"},"Entretien : "+String(a.interview.score).replace(".",",")+"/"+(a.interview.max||20)+(a.interview.date?" · "+fmtDate(a.interview.date):"")+(a.interview.examiner?" · "+a.interview.examiner:"")):null,
+      a.discord?el("div",{class:"sup-line"},"Discord : "+a.discord):null),
+    el("div",{class:"pills"},nB?el("span",{class:"pill bad"},plural(nB,"blâme")):null,el("span",{class:"pill"},plural(agentEntries(a.id).length,"remarque")))));
+
+  // formation mise en avant quand on vient de l'onglet Formations
+  if(f)wrap.append(formationBlock(a,f,ctx,true));
+
+  // progression de grade
+  const crits=critOf(a.grade);const acq=a.acquired||{};const g=GRADES[gIdx(a.grade)];
+  const sec1=el("section",{class:"dt-sec"},el("h4",{class:"dt-h"},"Grade"));
+  if(crits.length&&g&&g.next){
+    const done=crits.filter(x=>acq[x.id]).length;
     const box=el("div",{class:"checks"},
-      el("div",{class:"checks-head"},el("span",{},"Vers "+(g&&g.next?g.next:"grade suivant")),el("span",{style:"font-family:var(--f-mono)"},done+"/"+crits.length)),
+      el("div",{class:"checks-head"},el("span",{},"Vers "+g.next),el("span",{style:"font-family:var(--f-mono)"},done+"/"+crits.length)),
       el("div",{class:"bar"},el("i",{style:"width:"+Math.round(done/crits.length*100)+"%"})));
     crits.forEach(cr=>{
       const cb=el("input",{type:"checkbox",id:"k-"+ctx+a.id+"-"+cr.id});cb.checked=!!acq[cr.id];cb.disabled=!canWrite;
       cb.addEventListener("change",()=>toggleAcq(a,cr.id,cb.checked));
       box.append(el("label",{class:"check"+(acq[cr.id]?" done":""),for:cb.id},cb,el("span",{},cr.text)));
     });
-    c.append(box);
+    sec1.append(box);
   }
   const stBox=el("div",{class:"status",role:"group","aria-label":"Statut de montée en grade"},el("span",{class:"lbl"},"Statut"));
   STATUS.filter(o=>o.id!=="promu").forEach(o=>stBox.append(el("button",{type:"button","data-s":o.id,"aria-pressed":String(a.status===o.id),disabled:!canWrite,onclick:()=>setStatus(a,o.id)},o.label)));
-  const gi=gIdx(a.grade),nextG=GRADES[gi+1];
-  if(nextG){
-    const okP=canPromote(a);
+  if(g&&g.next){
+    const nextG=GRADES[gIdx(a.grade)+1],okP=canPromote(a);
     stBox.append(el("button",{type:"button",class:"promo"+(s.confirmPromo?" confirm":""),disabled:!okP,
       title:okP?"Passer "+a.name+" au grade "+nextG.label:"Seul un supérieur (grade au-dessus de "+nextG.label+") peut valider cette montée en grade",
       onclick:()=>promote(ctx,a)},s.confirmPromo?"Confirmer : "+nextG.label+" ?":"Montée en grade → "+nextG.label));
   }
-  c.append(stBox);
-  c.append(el("div",{class:"checks-head",style:"padding:12px 14px 0;margin:0"},"Notes"));
-  if(!shown.length)c.append(el("div",{class:"empty-entries"},mine.length?"Rien pour ce filtre.":"Aucune note pour l'instant."));
-  else{
-    const ul=el("ul",{class:"entries"});
-    shown.forEach(e=>{
-      const confirming=s.confirmDel===e.id;
-      ul.append(el("li",{class:"entry "+e.kind},
-        el("span",{class:"tag"},e.kind==="defaut"?"Défaut":"Validé"),
-        el("div",{class:"txt"},e.note,el("span",{class:"meta"},fmtDate(e.date))),
-        canWrite?el("button",{class:"x"+(confirming?" confirm":""),type:"button","aria-label":confirming?"Confirmer la suppression":"Supprimer cette note",onclick:()=>delEntry(ctx,a.id,e.id)},confirming?"Confirmer":"✕"):el("span")));
-    });
-    c.append(ul);
+  sec1.append(stBox);wrap.append(sec1);
+
+  // formations
+  const sec2=el("section",{class:"dt-sec"},el("h4",{class:"dt-h"},"Formations"));
+  const fs=a.formations||{};
+  const others=FORMATIONS.filter(x=>x.id!==f);
+  const enrolled=others.filter(x=>fs[x.id]);
+  enrolled.forEach(x=>sec2.append(formationBlock(a,x.id,ctx,false)));
+  const notIn=others.filter(x=>!fs[x.id]);
+  if(notIn.length&&canFormation())sec2.append(el("div",{class:"acc-row",style:"padding:8px 14px 0"},el("span",{class:"lbl"},"Inscrire en formation"),
+    notIn.map(x=>el("button",{type:"button",onclick:()=>enroll(a,x.id,null)},x.label))));
+  if(!enrolled.length)sec2.append(el("p",{class:"empty-entries"},f?"Aucune autre formation.":"Aucune formation."));
+  wrap.append(sec2);
+
+  // blâmes
+  wrap.append(blameBlock(a,ctx));
+
+  // remarques
+  wrap.append(remarkBlock(a,ctx));
+
+  // gestion
+  if(full){
+    const sel=perm("admin")?el("select",{id:"g-"+ctx+a.id,"aria-label":"Corriger le grade de "+a.name,onchange:ev=>changeGrade(a,ev.target.value)},GRADES.map(gg=>{const o=el("option",{value:gg.id},gg.label);if(gg.id===a.grade)o.selected=true;return o})):null;
+    const oth=agents.filter(x=>x.id!==a.id).sort((x,y)=>String(x.name).localeCompare(y.name));
+    const sup=el("select",{id:"sv-"+ctx+a.id,"aria-label":"Officier superviseur de "+a.name,onchange:ev=>setSupervisor(a,ev.target.value)},
+      el("option",{value:""},"— Aucun —"),oth.map(x=>{const o=el("option",{value:x.id},x.name+" · "+gradeLabel(x.grade));if(x.id===a.supervisor)o.selected=true;return o}));
+    wrap.append(el("div",{class:"agent-foot"},sel?el("label",lab,"Grade",sel):null,el("label",lab,"Superviseur",sup),
+      ctx!=="me"?el("button",{class:"x"+(s.confirmAgent?" confirm":""),type:"button",onclick:()=>delAgent(ctx,a)},s.confirmAgent?"Confirmer le retrait (remarques supprimées)":"Retirer l'agent"):null));
+  }else if(supOf(a)){
+    wrap.append(el("div",{class:"agent-foot"},el("span",{class:"ro"},"Tu supervises cet agent")));
   }
-  if(canWrite){
-    const ta=el("textarea",{id:"t-"+ctx+a.id,placeholder:s.kind==="defaut"?"Décris le défaut constaté…":"Décris ce qui est validé…","aria-label":"Note pour "+a.name,maxlength:"500"});
+  return wrap;
+}
+
+function formationBlock(a,f,ctx,highlight){
+  const fs=(a.formations||{})[f];const can=canFormation();
+  const box=el("div",{class:"fblock"+(highlight?" hl":"")});
+  if(!fs){
+    box.append(el("div",{class:"fb-head"},el("b",{},"Formation "+fLabel(f)),el("span",{class:"sup-line"},"Pas inscrit")),
+      can?el("div",{class:"acc-row"},el("button",{type:"button",class:"primary",onclick:()=>enroll(a,f,null)},"Inscrire en formation "+fLabel(f))):null);
+    return box;
+  }
+  const items=critOf(fKey(f)),acq=fs.acquired||{},done=items.filter(x=>acq[x.id]).length;
+  box.append(el("div",{class:"fb-head"},el("b",{},"Formation "+fLabel(f)),el("span",{class:"fchip "+fs.status},fsLabel(fs.status)),
+    fs.since?el("span",{class:"sup-line"},"depuis le "+fmtDate(fs.since)):null,
+    fs.status==="valide"&&fs.validatedBy?el("span",{class:"sup-line"},"validée par "+fs.validatedBy+(fs.validatedAt?" le "+fmtDate(fs.validatedAt):"")):null));
+  if(items.length){
+    const chk=el("div",{class:"checks",style:"padding:4px 0 0"},
+      el("div",{class:"checks-head"},el("span",{},"Modules"),el("span",{style:"font-family:var(--f-mono)"},done+"/"+items.length)),
+      el("div",{class:"bar"},el("i",{style:"width:"+Math.round(done/items.length*100)+"%"})));
+    items.forEach(cr=>{
+      const cb=el("input",{type:"checkbox",id:"fk-"+ctx+a.id+"-"+f+"-"+cr.id});cb.checked=!!acq[cr.id];cb.disabled=!can;
+      cb.addEventListener("change",()=>fToggle(a,f,cr.id,cb.checked));
+      chk.append(el("label",{class:"check"+(acq[cr.id]?" done":""),for:cb.id},cb,el("span",{},cr.text)));
+    });
+    box.append(chk);
+  }else box.append(el("p",{class:"empty-entries",style:"padding:4px 0"},"Aucun module défini pour cette formation (onglet Formations)."));
+  const s=st(ctx+a.id);
+  const row=el("div",{class:"status",style:"padding:8px 0 0"},el("span",{class:"lbl"},"Résultat"),
+    FSTATUS.map(o=>el("button",{type:"button","data-s":o.id==="valide"?"promu":o.id==="echec"?"refuse":"attente","aria-pressed":String(fs.status===o.id),disabled:!can,onclick:()=>fStatus(a,f,o.id)},o.label)));
+  box.append(row);
+  const oth=agents.filter(x=>x.id!==a.id).sort((x,y)=>String(x.name).localeCompare(y.name));
+  const tr=el("select",{id:"tr-"+ctx+a.id+"-"+f,"aria-label":"Formateur","disabled":!can,onchange:ev=>fTrainer(a,f,ev.target.value)},
+    el("option",{value:""},"— Aucun —"),oth.map(x=>{const o=el("option",{value:x.id},x.name+" · "+gradeLabel(x.grade));if(x.id===fs.trainer)o.selected=true;return o}));
+  const key="un-"+f;
+  box.append(el("div",{class:"acc-row",style:"padding-top:8px"},el("label",lab,"Formateur",tr),el("span",{class:"grow"}),
+    can?el("button",{type:"button",class:"x"+(s[key]?" confirm":""),onclick:()=>unenroll(ctx,a,f)},s[key]?"Confirmer le retrait de la formation":"Retirer de la formation"):null));
+  return box;
+}
+
+function blameBlock(a,ctx){
+  const list=agentBlames(a.id),s=st(ctx+a.id);
+  const sec=el("section",{class:"dt-sec"},el("h4",{class:"dt-h"},"Blâmes",list.length?el("span",{class:"pill bad",style:"margin-left:8px"},String(list.length)):null));
+  if(!list.length)sec.append(el("p",{class:"empty-entries"},"Aucun blâme."));
+  else sec.append(el("ul",{class:"entries"},list.map(b=>{
+    const conf=s.confirmBlame===b.id;
+    return el("li",{class:"entry blame"},el("span",{class:"tag"},"Blâme"),
+      el("div",{class:"txt"},b.reason,el("span",{class:"meta"},fmtDate(b.date)+(b.by?" · par "+b.by:""))),
+      perm("admin")?el("button",{class:"x"+(conf?" confirm":""),type:"button","aria-label":"Retirer ce blâme",onclick:()=>delBlame(ctx,a,b.id)},conf?"Confirmer":"✕"):el("span"));
+  })));
+  if(canBlame()&&!(me.agentId&&me.agentId===a.id&&!me.owner)){
+    const ta=el("textarea",{id:"bl-"+ctx+a.id,placeholder:"Motif du blâme…","aria-label":"Motif du blâme pour "+a.name,maxlength:"500"});
+    ta.value=s.blText||"";ta.addEventListener("input",()=>{s.blText=ta.value});
+    const date=el("input",{type:"date",id:"bld-"+ctx+a.id,"aria-label":"Date du blâme"});date.value=s.blDate||today();date.addEventListener("change",()=>{s.blDate=date.value});
+    sec.append(el("div",{class:"add"},ta,el("div",{class:"add-row"},date,el("span",{class:"grow"}),el("button",{type:"button",class:"danger",onclick:()=>addBlame(ctx,a)},"Donner un blâme"))));
+  }
+  return sec;
+}
+
+function remarkBlock(a,ctx){
+  const list=agentEntries(a.id),s=st(ctx+a.id);
+  const sec=el("section",{class:"dt-sec"},el("h4",{class:"dt-h"},"Remarques"));
+  const canDel=e=>e.formation?canFormation():canEditAgent(a);
+  if(!list.length)sec.append(el("p",{class:"empty-entries"},"Aucune remarque pour l'instant."));
+  else sec.append(el("ul",{class:"entries"},list.map(e=>{
+    const conf=s.confirmDel===e.id;
+    return el("li",{class:"entry remarque"},el("span",{class:"tag"},e.formation?fLabel(e.formation):"Remarque"),
+      el("div",{class:"txt"},e.note,el("span",{class:"meta"},fmtDate(e.date)+(e.by?" · "+(e.byName||e.by):""))),
+      canDel(e)?el("button",{class:"x"+(conf?" confirm":""),type:"button","aria-label":conf?"Confirmer la suppression":"Supprimer cette remarque",onclick:()=>delEntry(ctx,a.id,e.id)},conf?"Confirmer":"✕"):el("span"));
+  })));
+  // contextes où l'utilisateur peut écrire
+  const ctxs=[];
+  if(canEditAgent(a))ctxs.push({id:"",label:"Générale"});
+  if(canFormation())FORMATIONS.filter(x=>(a.formations||{})[x.id]).forEach(x=>ctxs.push({id:x.id,label:"Formation "+x.label}));
+  if(ctxs.length){
+    if(s.rCtx==null||!ctxs.some(c=>c.id===s.rCtx))s.rCtx=ctxs[0].id;
+    const ta=el("textarea",{id:"t-"+ctx+a.id,placeholder:"Écris une remarque…","aria-label":"Remarque pour "+a.name,maxlength:"800"});
     ta.value=s.text;ta.addEventListener("input",()=>{s.text=ta.value});
     ta.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();addEntry(ctx,a)}});
     const date=el("input",{type:"date",id:"d-"+ctx+a.id,"aria-label":"Date"});date.value=s.date;date.addEventListener("change",()=>{s.date=date.value});
-    const kb=k=>el("button",{type:"button","data-k":k,"aria-pressed":String(s.kind===k),onclick:()=>{s.kind=k;renderShell()}},k==="defaut"?"Défaut":"Validation");
-    c.append(el("div",{class:"add"},ta,el("div",{class:"add-row"},el("div",{class:"kind",role:"group","aria-label":"Type de note"},kb("defaut"),kb("validation")),date,el("span",{class:"grow"}),el("button",{class:"primary",type:"button",onclick:()=>addEntry(ctx,a)},"Enregistrer"))));
+    const sel=ctxs.length>1?el("select",{id:"rc-"+ctx+a.id,"aria-label":"Type de remarque",onchange:ev=>{s.rCtx=ev.target.value}},ctxs.map(c=>{const o=el("option",{value:c.id},c.label);if(c.id===s.rCtx)o.selected=true;return o})):null;
+    sec.append(el("div",{class:"add"},ta,el("div",{class:"add-row"},sel,date,el("span",{class:"grow"}),el("button",{class:"primary",type:"button",onclick:()=>addEntry(ctx,a)},"Enregistrer"))));
   }
-  if(full){
-    const sel=perm("admin")?el("select",{id:"g-"+ctx+a.id,"aria-label":"Corriger le grade de "+a.name,onchange:ev=>changeGrade(a,ev.target.value)},GRADES.map(g=>{const o=el("option",{value:g.id},g.label);if(g.id===a.grade)o.selected=true;return o})):null;
-    const others=agents.filter(x=>x.id!==a.id).sort((x,y)=>String(x.name).localeCompare(y.name));
-    const sup=el("select",{id:"sv-"+ctx+a.id,"aria-label":"Officier superviseur de "+a.name,onchange:ev=>setSupervisor(a,ev.target.value)},
-      el("option",{value:""},"— Aucun —"),others.map(x=>{const o=el("option",{value:x.id},x.name+" · "+gradeLabel(x.grade));if(x.id===a.supervisor)o.selected=true;return o}));
-    const lab=t=>({style:"display:flex;gap:6px;align-items:center;font-size:.8rem;color:var(--muted)"});
-    c.append(el("div",{class:"agent-foot"},sel?el("label",lab(),"Grade",sel):null,el("label",lab(),"Superviseur",sup),
-      ctx==="r"?el("button",{class:"x"+(s.confirmAgent?" confirm":""),type:"button",onclick:()=>delAgent(a)},s.confirmAgent?"Confirmer le retrait (notes supprimées)":"Retirer l'agent"):null));
-  }else if(supOf(a)){
-    c.append(el("div",{class:"agent-foot"},el("span",{class:"ro"},"Tu supervises cet agent")));
-  }
-  return c;
+  return sec;
+}
+
+/* ---------- actions ---------- */
+async function toggleAcq(a,cid,val){if(!canEditAgent(a))return;try{await db.doc("agents/"+a.id).update({acquired:{[cid]:val}})}catch(e){fail(e)}}
+async function setStatus(a,sid){
+  if(!canEditAgent(a))return;
+  const v=a.status===sid?null:sid;
+  try{await db.doc("agents/"+a.id).update({status:v});toast(a.name+" : "+(v?STATUS.find(x=>x.id===v).label:"statut retiré"))}catch(e){fail(e)}
 }
 async function setSupervisor(a,sid){
   if(!perm("edit"))return;
   try{await db.doc("agents/"+a.id).update({supervisor:sid||null});toast(sid?a.name+" supervisé par "+agentName(sid):"Superviseur retiré pour "+a.name)}catch(e){fail(e)}
 }
 async function addEntry(ctx,a){
-  if(!canEditAgent(a))return;
-  const s=st(ctx+a.id);const note=s.text.trim();
-  if(!note){toast("Écris une note avant d'enregistrer.");return}
-  try{await db.collection("entries").add({agentId:a.id,kind:s.kind,note,date:s.date||today(),createdAt:Date.now(),by:me.id});s.text="";renderShell();toast((s.kind==="defaut"?"Défaut":"Validation")+" enregistré pour "+a.name)}catch(e){fail(e)}
+  const s=st(ctx+a.id);const note=s.text.trim();const f=s.rCtx||"";
+  if(f?!canFormation():!canEditAgent(a))return;
+  if(!note){toast("Écris une remarque avant d'enregistrer.");return}
+  const d={agentId:a.id,kind:"remarque",note,date:s.date||today(),createdAt:Date.now(),by:me.id,byName:me.name||me.id};
+  if(f)d.formation=f;
+  try{await db.collection("entries").add(d);s.text="";renderShell();toast("Remarque enregistrée pour "+a.name)}catch(e){fail(e)}
 }
 async function delEntry(ctx,aid,eid){
-  if(!canEditAgent(agents.find(x=>x.id===aid)))return;
+  const a=agents.find(x=>x.id===aid),e=entries.find(x=>x.id===eid);if(!a||!e)return;
+  if(e.formation?!canFormation():!canEditAgent(a))return;
   const s=st(ctx+aid);
   if(s.confirmDel!==eid){s.confirmDel=eid;renderShell();clearTimeout(s.h);s.h=setTimeout(()=>{s.confirmDel=null;renderShell()},4000);return}
   s.confirmDel=null;
-  try{await db.doc("entries/"+eid).delete();toast("Note supprimée")}catch(e){fail(e)}
+  try{await db.doc("entries/"+eid).delete();toast("Remarque supprimée")}catch(e){fail(e)}
 }
 async function promote(ctx,a){
   if(!canPromote(a))return;
@@ -800,23 +989,101 @@ async function promote(ctx,a){
   }catch(e){fail(e)}
 }
 async function changeGrade(a,g){if(!perm("admin"))return;try{await db.doc("agents/"+a.id).update({grade:g});toast(a.name+" → "+gradeLabel(g))}catch(e){fail(e)}}
-async function delAgent(a){
+async function delAgent(ctx,a){
   if(!perm("edit"))return;
-  const s=st("r"+a.id);
+  const s=st(ctx+a.id);
   if(!s.confirmAgent){s.confirmAgent=true;renderShell();setTimeout(()=>{s.confirmAgent=false;renderShell()},5000);return}
   try{
     for(const e of entries.filter(x=>x.agentId===a.id))await db.doc("entries/"+e.id).delete();
-    if(perm("admin"))for(const ac of accounts.filter(x=>x.agentId===a.id))await db.doc("accounts/"+ac.id).update({agentId:null});
+    if(perm("admin")){
+      for(const b of blames.filter(x=>x.agentId===a.id))await db.doc("blames/"+b.id).delete();
+      for(const ac of accounts.filter(x=>x.agentId===a.id))await db.doc("accounts/"+ac.id).update({agentId:null});
+    }
     await db.doc("agents/"+a.id).delete();toast(a.name+" retiré du registre");
+    if(detail&&detail.id===a.id)closeAgent();
   }catch(e){fail(e)}
 }
+// formations
+async function enroll(a,f,trainer){
+  if(!canFormation())return;
+  try{await db.doc("agents/"+a.id).update({formations:{[f]:{status:"encours",since:today(),trainer:trainer||null,acquired:{}}}});toast(a.name+" inscrit en formation "+fLabel(f))}catch(e){fail(e)}
+}
+async function fToggle(a,f,cid,val){if(!canFormation())return;try{await db.doc("agents/"+a.id).update({formations:{[f]:{acquired:{[cid]:val}}}})}catch(e){fail(e)}}
+async function fStatus(a,f,sid){
+  if(!canFormation())return;
+  const d={status:sid};
+  if(sid==="valide"){d.validatedBy=me.name||me.id;d.validatedAt=today()}
+  try{await db.doc("agents/"+a.id).update({formations:{[f]:d}});toast("Formation "+fLabel(f)+" : "+fsLabel(sid)+" pour "+a.name)}catch(e){fail(e)}
+}
+async function fTrainer(a,f,t){if(!canFormation())return;try{await db.doc("agents/"+a.id).update({formations:{[f]:{trainer:t||null}}});toast(t?"Formateur : "+agentName(t):"Formateur retiré")}catch(e){fail(e)}}
+async function unenroll(ctx,a,f){
+  if(!canFormation())return;
+  const s=st(ctx+a.id),key="un-"+f;
+  if(!s[key]){s[key]=true;renderShell();setTimeout(()=>{s[key]=false;renderShell()},5000);return}
+  s[key]=false;
+  try{await db.doc("agents/"+a.id).update({formations:{[f]:deleteField()}});toast(a.name+" retiré de la formation "+fLabel(f))}catch(e){fail(e)}
+}
+// blâmes
+async function addBlame(ctx,a){
+  if(!canBlame())return;
+  const s=st(ctx+a.id);const reason=(s.blText||"").trim();
+  if(!reason){toast("Écris le motif du blâme.");return}
+  try{await db.collection("blames").add({agentId:a.id,reason,date:s.blDate||today(),createdAt:Date.now(),by:me.name||me.id});s.blText="";renderShell();toast("Blâme donné à "+a.name)}catch(e){fail(e)}
+}
+async function delBlame(ctx,a,bid){
+  if(!perm("admin"))return;
+  const s=st(ctx+a.id);
+  if(s.confirmBlame!==bid){s.confirmBlame=bid;renderShell();setTimeout(()=>{s.confirmBlame=null;renderShell()},4000);return}
+  s.confirmBlame=null;
+  try{await db.doc("blames/"+bid).delete();toast("Blâme retiré")}catch(e){fail(e)}
+}
+
+/* ---------- onglet Formations ---------- */
+function renderFormations(){
+  const root=$("#v-formations");const can=canFormation();
+  const fd=FORMATIONS.find(x=>x.id===fView)||FORMATIONS[0];fView=fd.id;
+  const inF=agents.filter(a=>(a.formations||{})[fd.id]);
+  keepFocus(()=>{
+    root.replaceChildren();
+    root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Formations"),el("h2",{},"Formation "+fd.label),
+      el("p",{class:"lede"},"Inscris les agents, coche les modules acquis et valide la formation. Clique sur une fiche pour voir le détail de l'agent.")),
+      el("div",{class:"stats"},
+        el("div",{class:"stat"},el("b",{},String(inF.length)),el("span",{},"Inscrits")),
+        el("div",{class:"stat warn"},el("b",{},String(inF.filter(a=>a.formations[fd.id].status==="encours").length)),el("span",{},"En formation")),
+        el("div",{class:"stat good"},el("b",{},String(inF.filter(a=>a.formations[fd.id].status==="valide").length)),el("span",{},"Validées")),
+        el("div",{class:"stat bad"},el("b",{},String(inF.filter(a=>a.formations[fd.id].status==="echec").length)),el("span",{},"Échouées")))));
+    root.append(el("div",{class:"filters",role:"group","aria-label":"Choisir la formation",style:"margin:0 0 16px"},
+      FORMATIONS.map(x=>el("button",{class:"chip",type:"button","aria-pressed":String(x.id===fd.id),onclick:()=>{fView=x.id;renderFormations()}},x.label+" · "+agents.filter(a=>(a.formations||{})[x.id]).length))));
+    if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter les formations, mais pas les modifier."));
+    root.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation.",ph:"Ajouter un module…"},can));
+    if(can){
+      const notIn=agents.filter(a=>!(a.formations||{})[fd.id]).sort((x,y)=>String(x.name).localeCompare(y.name));
+      const sa=el("select",{id:"fe-agent","aria-label":"Agent à inscrire"},el("option",{value:""},"— Choisir un agent —"),notIn.map(a=>el("option",{value:a.id},a.name+" · "+gradeLabel(a.grade))));
+      const all=[...agents].sort((x,y)=>String(x.name).localeCompare(y.name));
+      const st2=el("select",{id:"fe-trainer","aria-label":"Formateur"},el("option",{value:""},"— Formateur (optionnel) —"),all.map(a=>el("option",{value:a.id},a.name+" · "+gradeLabel(a.grade))));
+      root.append(el("form",{class:"panel newagent",onsubmit:ev=>{ev.preventDefault();const a=agents.find(x=>x.id===sa.value);if(!a){toast("Choisis un agent.");return}enroll(a,fd.id,st2.value)}},
+        el("h3",{},"Inscrire"),sa,st2,el("button",{class:"primary",type:"submit"},"Inscrire en formation "+fd.label)));
+    }
+    const qi=el("input",{type:"search",id:"fq",placeholder:"Rechercher un agent…","aria-label":"Rechercher un agent",value:fQuery});
+    qi.addEventListener("input",()=>{fQuery=qi.value;renderFormations()});
+    root.append(el("div",{class:"toolbar"},qi));
+    const q=fQuery.trim().toLowerCase();
+    if(!inF.length){root.append(el("div",{class:"state"},"Personne n'est inscrit à la formation "+fd.label+" pour l'instant."));return}
+    for(const fsd of FSTATUS){
+      const list=inF.filter(a=>a.formations[fd.id].status===fsd.id&&(!q||String(a.name).toLowerCase().includes(q))).sort((x,y)=>String(x.name).localeCompare(y.name));
+      if(!list.length)continue;
+      const sec=el("section",{class:"grade"},el("div",{class:"grade-head"},el("h2",{},fsd.label),el("span",{class:"count"},plural(list.length,"agent"))));
+      const grid=el("div",{class:"grid"});list.forEach(a=>grid.append(preview(a,fd.id)));sec.append(grid);root.append(sec);
+    }
+  });
+}
+
 $("#newagent").addEventListener("submit",async ev=>{
   ev.preventDefault();if(!perm("edit"))return;
   const name=$("#na-name").value.trim();if(!name)return;
   try{await db.collection("agents").add({name,grade:$("#na-grade").value,order:99});$("#na-name").value="";toast(name+" ajouté")}catch(e){fail(e)}
 });
 $("#q").addEventListener("input",ev=>{query=ev.target.value;renderRegistre()});
-document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.f;document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderRegistre()}));
 
 /* ---------- examens ---------- */
 const EXAMS={
@@ -1144,7 +1411,7 @@ function fail(e){
 }
 
 /* ---------- démarrage ---------- */
-function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};loaded.acc=false}
+function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];loaded.acc=false;detail=null;const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
@@ -1166,6 +1433,7 @@ function startListeners(){
   },e=>{console.error(e);$("#l-err").textContent="Impossible de charger les comptes. Vérifie les règles Firestore.";}));
   unsubs.push(db.collection("agents").onSnapshot(s=>{agents=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>toast("Impossible de charger les agents.")));
   unsubs.push(db.collection("criteria").onSnapshot(s=>{criteria={};s.docs.forEach(d=>criteria[d.id]=d.data());renderShell()},()=>{}));
+  unsubs.push(db.collection("blames").onSnapshot(s=>{blames=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>{}));
   unsubs.push(db.collection("entries").onSnapshot(s=>{entries=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>toast("Impossible de charger les notes.")));
   if(isOwner)unsubs.push(db.collection("pwview").onSnapshot(s=>{pwv={};s.docs.forEach(d=>pwv[d.id]=d.data());renderShell()},()=>{}));
 }
