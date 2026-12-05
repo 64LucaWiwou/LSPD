@@ -308,6 +308,13 @@ button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad
 .notif-empty{padding:18px 12px;color:var(--muted);font-size:.9rem;text-align:center}
 .notif-foot{padding:10px 12px;font-size:.82rem;color:var(--muted)}
 .notif-foot button{font-size:.8rem;padding:5px 10px}
+.bulk{margin-bottom:18px;border-top:3px solid var(--gold)}
+.bulk-txt{color:var(--muted);font-size:.9rem;margin:0 0 10px}
+.bulk-table{width:100%;border-collapse:collapse;font-size:.9rem}
+.bulk-table th{text-align:left;font-family:var(--f-mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line)}
+.bulk-table td{padding:6px 8px;border-bottom:1px solid var(--line)}
+.bulk-table code{font-family:var(--f-mono);color:var(--gold-ink)}
+.bulk-table tr.err td{color:var(--bad)}
 .reset-row{padding-top:10px;border-top:1px dashed var(--line)}
 .reset-row .grow{flex:1;min-width:180px}
 .foot-note{color:var(--muted);font-size:.82rem;margin-top:18px;max-width:70ch}
@@ -427,6 +434,16 @@ button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad
     <div class="view-head">
       <div><p class="eyebrow">Accès restreint</p><h2>Panel administration</h2><p class="lede">Crée les identifiants, relie chaque compte à sa fiche agent et choisis ce que chacun peut faire.</p></div>
     </div>
+    <section class="panel bulk" id="bulk-box" hidden>
+      <h3>Comptes des agents déjà enregistrés</h3>
+      <p class="bulk-txt" id="bulk-txt"></p>
+      <div class="acc-row"><button type="button" class="primary" id="bulk-btn">Créer les comptes</button><span class="sup-line" id="bulk-prog"></span></div>
+      <div id="bulk-out" hidden>
+        <p class="bulk-txt">Comptes créés. Transmets à chacun son identifiant et son mot de passe provisoire : il devra le changer à sa première connexion. Les mots de passe restent aussi visibles sur chaque carte ci-dessous.</p>
+        <table class="bulk-table"><thead><tr><th>Agent</th><th>Identifiant</th><th>Mot de passe</th></tr></thead><tbody id="bulk-rows"></tbody></table>
+        <div class="acc-row" style="margin-top:10px"><button type="button" id="bulk-copy">Copier la liste</button></div>
+      </div>
+    </section>
     <div class="notice" id="import-box" hidden>
       Le registre est vide. Tu peux importer les agents et les critères de l'ancienne version du site.
       <button type="button" id="import-btn" style="margin-left:8px">Importer l'ancien registre</button>
@@ -1329,6 +1346,7 @@ function renderAdmin(){
   if(!perm("admin"))return;
   PERMS.filter(p=>p.ownerOnly).forEach(p=>{const cb=$("#na-p-"+p.id);if(cb){cb.disabled=!isOwner;if(!isOwner)cb.checked=false;cb.closest(".perm").hidden=!isOwner}});
   $("#import-box").hidden=!(me.owner&&!agents.length);
+  renderBulk();
   const naSel=$("#na-agent");const cur=naSel.value;agentOptions(naSel,cur);
   if(naSel.options[0])naSel.options[0].textContent="— Créer une nouvelle fiche —";
   keepFocus(()=>{
@@ -1397,6 +1415,54 @@ function accCard(a){
   return c;
 }
 async function saveAcc(id,patch,msg){if(!perm("admin"))return;try{await db.doc("accounts/"+id).update(patch);if(msg)toast(msg)}catch(e){fail(e)}}
+/* ---------- création des comptes pour les agents déjà enregistrés ---------- */
+// identifiant = prénom + nom collés, sans accents ni espaces (ex. « Juan Scott » -> juanscott)
+const loginFromName=n=>String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,32);
+function genPw(){const al="abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";const r=crypto.getRandomValues(new Uint8Array(8));return [...r].map(x=>al[x%al.length]).join("")}
+const agentsWithoutAccount=()=>agents.filter(a=>!accounts.some(c=>c.agentId===a.id)).sort((x,y)=>String(x.name).localeCompare(y.name));
+let bulkBusy=false,bulkArmed=false,bulkResult=[];
+function renderBulk(){
+  const box=$("#bulk-box");const todo=agentsWithoutAccount();
+  box.hidden=!perm("admin")||(!todo.length&&!bulkResult.length);
+  if(box.hidden)return;
+  $("#bulk-txt").textContent=todo.length?plural(todo.length,"agent")+" du registre "+(todo.length>1?"n'ont":"n'a")+" pas encore de compte : "+todo.map(a=>a.name).join(", ")+". Le bouton crée pour chacun un identifiant « prénomnom » et un mot de passe provisoire, relié à sa fiche, sans permission particulière (tu pourras en ajouter ensuite).":"Tous les agents du registre ont un compte.";
+  const b=$("#bulk-btn");b.hidden=!todo.length;b.disabled=bulkBusy;
+  b.textContent=bulkBusy?"Création en cours…":bulkArmed?"Confirmer : créer "+plural(todo.length,"compte"):"Créer "+plural(todo.length,"compte");
+  $("#bulk-out").hidden=!bulkResult.length;
+  const rows=$("#bulk-rows");rows.replaceChildren(...bulkResult.map(r=>el("tr",{class:r.err?"err":""},el("td",{},r.name),el("td",{},r.err?"—":r.login),el("td",{},r.err?r.err:el("code",{},r.pw)))));
+}
+async function bulkCreate(){
+  if(!perm("admin")||bulkBusy)return;
+  if(!bulkArmed){bulkArmed=true;renderBulk();setTimeout(()=>{bulkArmed=false;renderBulk()},6000);return}
+  bulkArmed=false;bulkBusy=true;bulkResult=[];renderBulk();
+  const todo=agentsWithoutAccount();const taken=new Set(accounts.map(a=>a.id));
+  for(let i=0;i<todo.length;i++){
+    const a=todo[i];$("#bulk-prog").textContent=(i+1)+" / "+todo.length+" : "+a.name;
+    let base=loginFromName(a.name)||"agent",login=base,k=2;
+    while(taken.has(login)||!validId(login)){login=(base+k).slice(0,32);k++}
+    const pw=genPw();
+    try{
+      let uid;
+      try{const cred=await createUserWithEmailAndPassword(auth2,emailOf(login),pw);uid=cred.user.uid;await signOut(auth2)}
+      catch(e){if(e&&e.code==="auth/email-already-in-use"){login=(base+"-"+Date.now().toString(36).slice(-3)).slice(0,32);const cred=await createUserWithEmailAndPassword(auth2,emailOf(login),pw);uid=cred.user.uid;await signOut(auth2)}else throw e}
+      await db.doc("users/"+uid).set({login});
+      try{await db.doc("logins/"+login).set({email:emailOf(login)})}catch(e){}
+      const perms={};PERMS.forEach(p=>perms[p.id]=false);
+      await db.doc("accounts/"+login).set({name:a.name,uid,agentId:a.id,perms,mustChange:true,createdAt:Date.now()});
+      try{await db.doc("pwview/"+login).set({pw,at:Date.now()})}catch(e){}
+      taken.add(login);bulkResult.push({name:a.name,login,pw});
+    }catch(e){console.error(e);bulkResult.push({name:a.name,err:e&&e.code==="auth/too-many-requests"?"Trop de créations d'un coup : réessaie dans quelques minutes":"Échec ("+((e&&e.code)||"erreur")+")"})}
+    renderBulk();
+  }
+  bulkBusy=false;$("#bulk-prog").textContent="";renderBulk();
+  toast(bulkResult.filter(r=>!r.err).length+" compte(s) créé(s)");
+}
+$("#bulk-btn").addEventListener("click",bulkCreate);
+$("#bulk-copy").addEventListener("click",async()=>{
+  const txt=bulkResult.filter(r=>!r.err).map(r=>r.name+" : identifiant "+r.login+" / mot de passe "+r.pw).join("\n");
+  try{await navigator.clipboard.writeText(txt);toast("Liste copiée")}catch(e){toast("Copie impossible : sélectionne le tableau à la main.")}
+});
+
 // Réinitialisation : crée un nouveau compte Firebase pour le même identifiant avec un mot de passe
 // provisoire, puis débranche l'ancien (l'agent est déconnecté et doit utiliser le nouveau).
 async function resetPw(a){
