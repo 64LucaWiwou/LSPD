@@ -5,7 +5,13 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
-    function isOwner() { return signedIn() && request.auth.uid == "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2"; }
+    // Propriétaire principal
+    function isMainOwner() { return signedIn() && request.auth.uid == "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2"; }
+    // Propriétaire principal ou copropriétaire (coché par le propriétaire principal)
+    function isOwner() {
+      return isMainOwner() || (hasUser() && myAccount().get('coowner', false) == true && myAccount().get('disabled', false) != true);
+    }
+    function coRole(d) { return d.get('coowner', false) == true; }
     function hasUser() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function myLogin() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.login; }
     function myAccount() { return get(/databases/$(database)/documents/accounts/$(myLogin())).data; }
@@ -67,9 +73,15 @@ service cloud.firestore {
     // Un agent peut seulement passer son propre "mustChange" à false.
     match /accounts/{login} {
       allow read: if signedIn();
-      allow create: if can('admin') && (isOwner() || !pwRole(request.resource.data));
-      allow delete: if isOwner() || (can('admin') && resource.data.get('owner', false) != true);
-      allow update: if (can('admin') && (isOwner() || pwRole(request.resource.data) == pwRole(resource.data))) || (
+      allow create: if can('admin') && (isOwner() || !pwRole(request.resource.data)) &&
+        (isMainOwner() || !coRole(request.resource.data));
+      // propriétaire principal : tout ; les autres ne suppriment ni le propriétaire ni un copropriétaire
+      allow delete: if isMainOwner() || (can('admin') && resource.data.get('owner', false) != true && !coRole(resource.data));
+      // seul le propriétaire principal donne/retire « Copropriétaire » ; un copropriétaire n'est modifiable que par un propriétaire
+      allow update: if (can('admin') &&
+          (isOwner() || pwRole(request.resource.data) == pwRole(resource.data)) &&
+          (isMainOwner() || coRole(request.resource.data) == coRole(resource.data)) &&
+          (isOwner() || !coRole(resource.data))) || (
         active() && myLogin() == login &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChange']) &&
         request.resource.data.mustChange == false);
