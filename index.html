@@ -299,6 +299,11 @@ button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad
 .notif-panel{position:absolute;right:0;top:calc(100% + 8px);width:min(380px,calc(100vw - 24px));max-height:70vh;overflow-y:auto;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.6);z-index:45}
 .notif-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface)}
 .notif-head b{font-family:var(--f-display);font-size:1.1rem;text-transform:uppercase;letter-spacing:.04em}
+.notif-panel .notif-actions{display:flex;gap:2px;flex-wrap:nowrap}
+.notif-actions .x{font-size:.75rem;white-space:nowrap;padding:2px 5px}
+.notif-row{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
+.notif-row .notif-item{border-bottom:0;flex:1}
+.notif-del{padding:0 12px;font-size:.85rem;align-self:stretch}
 .notif-item{display:grid;grid-template-columns:10px 1fr;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:10px 12px;font-weight:400}
 .notif-item:hover{background:var(--surface-2)}
 .notif-item .dot{width:8px;height:8px;border-radius:50%;margin-top:7px;background:transparent}
@@ -344,7 +349,7 @@ button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad
           <span class="notif-count" id="notif-count" hidden>0</span>
         </button>
         <div class="notif-panel" id="notif-panel" hidden>
-          <div class="notif-head"><b>Notifications</b><button type="button" class="x" id="notif-readall">Tout marquer comme lu</button></div>
+          <div class="notif-head"><b>Notifications</b><span class="notif-actions"><button type="button" class="x" id="notif-readall" title="Tout marquer comme lu">Tout lu</button><button type="button" class="x" id="notif-clear">Tout effacer</button></span></div>
           <div id="notif-list"></div>
           <div class="notif-foot" id="notif-foot"></div>
         </div>
@@ -1651,9 +1656,12 @@ function renderNotifs(){
   const list=$("#notif-list");list.replaceChildren();
   if(!me||!me.agentId)list.append(el("div",{class:"notif-empty"},"Relie ton compte à une fiche agent pour recevoir des notifications."));
   else if(!notifs.length)list.append(el("div",{class:"notif-empty"},"Aucune notification pour l'instant."));
-  else notifs.slice(0,40).forEach(n=>list.append(el("button",{type:"button",class:"notif-item"+(n.read?"":" unread"),onclick:()=>openNotif(n)},
-    el("span",{class:"dot","aria-hidden":"true"}),el("span",{},el("span",{class:"nt"},n.text),el("span",{class:"nm"},relTime(n.createdAt)+(n.by?" · "+n.by:""))))));
+  else notifs.slice(0,40).forEach(n=>list.append(el("div",{class:"notif-row"},
+    el("button",{type:"button",class:"notif-item"+(n.read?"":" unread"),onclick:()=>openNotif(n)},
+      el("span",{class:"dot","aria-hidden":"true"}),el("span",{},el("span",{class:"nt"},n.text),el("span",{class:"nm"},relTime(n.createdAt)+(n.by?" · "+n.by:"")))),
+    el("button",{type:"button",class:"x notif-del","aria-label":"Retirer cette notification",title:"Retirer",onclick:ev=>{ev.stopPropagation();delNotifs([n.id])}},"✕"))));
   $("#notif-readall").hidden=!unread;
+  const cl=$("#notif-clear");cl.hidden=!notifs.length;cl.textContent=notifClearArmed?"Confirmer : tout effacer":"Tout effacer";cl.classList.toggle("confirm",notifClearArmed);
   const foot=$("#notif-foot");foot.replaceChildren();
   if("Notification" in window&&Notification.permission==="default")
     foot.append(el("button",{type:"button",onclick:async()=>{try{await Notification.requestPermission()}catch(e){}renderNotifs()}},"Recevoir aussi les alertes du navigateur"));
@@ -1671,6 +1679,16 @@ function toggleNotifPanel(open){
 }
 $("#notif-btn").addEventListener("click",ev=>{ev.stopPropagation();toggleNotifPanel()});
 $("#notif-readall").addEventListener("click",()=>markRead(notifs.filter(n=>!n.read).map(n=>n.id)));
+let notifClearArmed=false;
+async function delNotifs(ids){
+  const set=new Set(ids);notifs=notifs.filter(n=>!set.has(n.id));renderNotifs(); // retrait immédiat à l'écran
+  for(const id of ids){try{await db.doc("notifications/"+id).delete()}catch(e){console.error(e);fail(e)}}
+}
+$("#notif-clear").addEventListener("click",ev=>{
+  ev.stopPropagation();
+  if(!notifClearArmed){notifClearArmed=true;renderNotifs();setTimeout(()=>{notifClearArmed=false;renderNotifs()},4000);return}
+  notifClearArmed=false;delNotifs(notifs.map(n=>n.id));toast("Notifications effacées");
+});
 document.addEventListener("click",ev=>{const p=$("#notif-panel");if(!p.hidden&&!ev.target.closest(".notif-wrap"))toggleNotifPanel(false)});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("#notif-panel").hidden)toggleNotifPanel(false)});
 
