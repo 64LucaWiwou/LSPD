@@ -1376,7 +1376,8 @@ function accCard(a){
       box.append(...[el("code",{},shown?known:"••••••••"),
         el("button",{type:"button",onclick:()=>{pwShow[a.id]=!shown;renderAdmin()}},shown?"Masquer":"Afficher"),
         a.mustChange?null:el("small",{},"L'agent l'a changé depuis : celui-ci ne marche plus.")].filter(Boolean));
-    }else box.append(el("small",{},"Inconnu."));
+    }else if(pwErr)box.append(el("small",{},isOwner?"Firebase refuse la lecture des mots de passe. Republie les dernières règles (firestore.rules).":"Firebase refuse encore l'accès aux mots de passe : le propriétaire doit publier les dernières règles (firestore.rules) dans Firebase."));
+    else box.append(el("small",{},"Pas enregistré : ce compte a été créé sans mot de passe provisoire visible. Pour le voir ici, recrée le compte avec un mot de passe provisoire."));
     c.append(box);
   }
   if(!self&&!ownerAcc)c.append(el("div",{class:"acc-row"},
@@ -1466,12 +1467,13 @@ function fail(e){
 }
 
 /* ---------- mots de passe provisoires (propriétaire + rôle « Voir les mots de passe ») ---------- */
-let pwUnsub=null,pwOn=false;
+let pwUnsub=null,pwOn=false,pwErr=false;
 function syncPwListener(){
   const want=!!me&&canSeePw();
   if(want===pwOn)return;
   pwOn=want;if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwv={};
-  if(want)pwUnsub=db.collection("pwview").onSnapshot(s=>{pwv={};s.docs.forEach(d=>pwv[d.id]=d.data());renderShell()},e=>console.error(e));
+  pwErr=false;
+  if(want)pwUnsub=db.collection("pwview").onSnapshot(s=>{pwErr=false;pwv={};s.docs.forEach(d=>pwv[d.id]=d.data());renderShell()},e=>{console.error(e);pwErr=true;renderShell()});
 }
 
 /* ---------- notifications ---------- */
