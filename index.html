@@ -251,6 +251,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .pwbox code{font-family:var(--f-mono);font-size:.9rem;color:var(--fg);overflow-wrap:anywhere}
 .pwbox small{color:var(--muted);font-size:.78rem}
 .pwbox button{font-size:.78rem;padding:4px 10px}
+.sup-line{font-size:.78rem;color:var(--muted);margin-top:2px}
+.sup-line b{color:var(--fg);font-weight:600}
+.create-fiche{margin-top:1rem;padding:12px 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.create-fiche .grow{flex:1;min-width:180px;color:var(--muted);font-size:.88rem}
+.create-fiche select{min-width:200px}
 .foot-note{color:var(--muted);font-size:.82rem;margin-top:18px;max-width:70ch}
 </style>
 </head>
@@ -509,12 +514,16 @@ function st(id){return ui[id]||(ui[id]={kind:"defaut",text:"",date:today(),confi
 /* ---------- session et droits ---------- */
 function currentAccount(){
   if(!authUser)return null;
-  if(authUser.uid===OWNER_UID)return {id:"__owner",name:"Propriétaire",owner:true,perms:{}};
   const a=accounts.find(x=>x.uid===authUser.uid);
+  if(authUser.uid===OWNER_UID)return a?{...a,owner:true,disabled:false}:{id:"__owner",name:"Propriétaire",owner:true,perms:{}};
   if(!a||a.disabled)return null;
   return a;
 }
 const perm=p=>!!me&&(me.owner||!!(me.perms&&(me.perms.admin||me.perms[p])));
+// un superviseur peut noter / cocher / changer le statut des agents qu'il supervise
+const supOf=a=>!!me&&!!me.agentId&&!!a&&a.supervisor===me.agentId&&a.id!==me.agentId;
+const canEditAgent=a=>perm("edit")||supOf(a);
+const agentName=id=>{const a=agents.find(x=>x.id===id);return a?a.name:""};
 const TABS=[
   {id:"fiche",label:"Ma fiche",can:()=>true},
   {id:"registre",label:"Registre",can:()=>perm("viewAll")||perm("edit")},
@@ -558,6 +567,7 @@ $("#login-form").addEventListener("submit",async ev=>{
   if(!id.includes("@")&&!validId(id)){err.textContent="Identifiant ou mot de passe incorrect.";return}
   $("#l-btn").disabled=true;
   try{
+    idleStore.set(Date.now());lastAct=Date.now();
     await signInWithEmailAndPassword(auth,email,pw);
     $("#l-pw").value="";
     if(!location.hash)location.hash="fiche";
@@ -580,14 +590,18 @@ function renderFiche(){
   const editable=perm("edit");
   $("#fiche-ro").hidden=editable;
   $("#pw-notice").hidden=!(me.mustChange);
-  $("#pw-panel").hidden=!!me.owner;
+  $("#pw-panel").hidden=false;
   const a=agents.find(x=>x.id===me.agentId);
   $("#fiche-lede").textContent=editable?"Tu as la permission de modifier les fiches, la tienne comprise.":"Ta fiche est consultable ici. Seuls les membres autorisés peuvent la modifier.";
   keepFocus(()=>{
     const box=$("#fiche-box");box.replaceChildren();
-    if(me.owner)box.append(el("div",{class:"panel state"},"Le compte propriétaire n'a pas de fiche agent. Utilise le Registre ou l'Administration."));
-    else if(!a)box.append(el("div",{class:"panel state"},"Ton compte n'est relié à aucune fiche agent. Demande à un administrateur de faire le lien."));
+    if(!a)box.append(el("div",{class:"panel state"},me.owner?"Ton compte n'est relié à aucune fiche agent. Tu peux en choisir une dans Administration, sur ta carte « Propriétaire ».":"Ton compte n'est relié à aucune fiche agent. Demande à un administrateur de faire le lien."));
     else box.append(card(a,editable,"f",true));
+    const mine=me.agentId?agents.filter(x=>x.supervisor===me.agentId&&x.id!==me.agentId).sort((x,y)=>String(x.name).localeCompare(y.name)):[];
+    if(mine.length){
+      box.append(el("h3",{class:"section-title",style:"margin-top:28px"},el("span",{class:"stag"},"Supervision"),"Agents que tu supervises",el("span",{class:"count"},String(mine.length))));
+      const grid=el("div",{class:"grid"});mine.forEach(x=>grid.append(card(x,editable,"s",false)));box.append(grid);
+    }
   });
   const mp=$("#my-perms");mp.replaceChildren();
   const list=me.owner?[{label:"Tous les accès",desc:"Propriétaire du site"}]:PERMS.filter(p=>perm(p.id));
@@ -667,14 +681,16 @@ async function delCrit(gid,cid){
   cu.confirm=null;
   try{await db.doc("criteria/"+gid).set({items:critOf(gid).filter(i=>i.id!==cid)});toast("Critère supprimé")}catch(e){fail(e)}
 }
-async function toggleAcq(a,cid,val){if(!perm("edit"))return;try{await db.doc("agents/"+a.id).update({acquired:{[cid]:val}})}catch(e){fail(e)}}
+async function toggleAcq(a,cid,val){if(!canEditAgent(a))return;try{await db.doc("agents/"+a.id).update({acquired:{[cid]:val}})}catch(e){fail(e)}}
 async function setStatus(a,sid){
-  if(!perm("edit"))return;
+  if(!canEditAgent(a))return;
   const v=a.status===sid?null:sid;
   try{await db.doc("agents/"+a.id).update({status:v});toast(a.name+" : "+(v?STATUS.find(x=>x.id===v).label:"statut retiré"))}catch(e){fail(e)}
 }
 
-function card(a,canWrite,ctx,big){
+function card(a,full,ctx,big){
+  full=!!full&&perm("edit");
+  const canWrite=full||supOf(a); // superviseur : notes, critères et statut
   const s=st(ctx+a.id);
   const mine=entries.filter(e=>e.agentId===a.id).sort((x,y)=>(y.date||"").localeCompare(x.date||"")||(y.createdAt||0)-(x.createdAt||0));
   const nb=mine.filter(e=>e.kind==="defaut").length,nv=mine.length-nb;
@@ -683,7 +699,9 @@ function card(a,canWrite,ctx,big){
   const c=el("article",{class:"agent"+(big?" big":"")});
   c.append(el("div",{class:"agent-top"},
     el("div",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
-    el("div",{class:"agent-id"},el("div",{class:"rank"},gradeLabel(a.grade)),el("h3",{},a.name),stO?el("span",{class:"st-pill "+a.status},stO.label):null),
+    el("div",{class:"agent-id"},el("div",{class:"rank"},gradeLabel(a.grade)),el("h3",{},a.name),stO?el("span",{class:"st-pill "+a.status},stO.label):null,
+      a.supervisor&&agentName(a.supervisor)?el("div",{class:"sup-line"},"Superviseur : ",el("b",{},agentName(a.supervisor))):null,
+      a.interview?el("div",{class:"sup-line"},"Entretien : "+String(a.interview.score).replace(".",",")+"/"+(a.interview.max||20)+(a.interview.date?" · "+fmtDate(a.interview.date):"")+(a.interview.examiner?" · "+a.interview.examiner:"")):null),
     el("div",{class:"pills"},el("span",{class:"pill bad",title:"Défauts"},nb+" déf."),el("span",{class:"pill good",title:"Validations"},nv+" val."))
   ));
   const crits=critOf(a.grade);const acq=a.acquired||{};
@@ -722,20 +740,32 @@ function card(a,canWrite,ctx,big){
     const date=el("input",{type:"date",id:"d-"+ctx+a.id,"aria-label":"Date"});date.value=s.date;date.addEventListener("change",()=>{s.date=date.value});
     const kb=k=>el("button",{type:"button","data-k":k,"aria-pressed":String(s.kind===k),onclick:()=>{s.kind=k;renderShell()}},k==="defaut"?"Défaut":"Validation");
     c.append(el("div",{class:"add"},ta,el("div",{class:"add-row"},el("div",{class:"kind",role:"group","aria-label":"Type de note"},kb("defaut"),kb("validation")),date,el("span",{class:"grow"}),el("button",{class:"primary",type:"button",onclick:()=>addEntry(ctx,a)},"Enregistrer"))));
+  }
+  if(full){
     const sel=el("select",{id:"g-"+ctx+a.id,"aria-label":"Changer le grade de "+a.name,onchange:ev=>changeGrade(a,ev.target.value)},GRADES.map(g=>{const o=el("option",{value:g.id},g.label);if(g.id===a.grade)o.selected=true;return o}));
-    c.append(el("div",{class:"agent-foot"},el("label",{style:"display:flex;gap:6px;align-items:center;font-size:.8rem;color:var(--muted)"},"Grade",sel),
+    const others=agents.filter(x=>x.id!==a.id).sort((x,y)=>String(x.name).localeCompare(y.name));
+    const sup=el("select",{id:"sv-"+ctx+a.id,"aria-label":"Officier superviseur de "+a.name,onchange:ev=>setSupervisor(a,ev.target.value)},
+      el("option",{value:""},"— Aucun —"),others.map(x=>{const o=el("option",{value:x.id},x.name+" · "+gradeLabel(x.grade));if(x.id===a.supervisor)o.selected=true;return o}));
+    const lab=t=>({style:"display:flex;gap:6px;align-items:center;font-size:.8rem;color:var(--muted)"});
+    c.append(el("div",{class:"agent-foot"},el("label",lab(),"Grade",sel),el("label",lab(),"Superviseur",sup),
       ctx==="r"?el("button",{class:"x"+(s.confirmAgent?" confirm":""),type:"button",onclick:()=>delAgent(a)},s.confirmAgent?"Confirmer le retrait (notes supprimées)":"Retirer l'agent"):null));
+  }else if(supOf(a)){
+    c.append(el("div",{class:"agent-foot"},el("span",{class:"ro"},"Tu supervises cet agent")));
   }
   return c;
 }
-async function addEntry(ctx,a){
+async function setSupervisor(a,sid){
   if(!perm("edit"))return;
+  try{await db.doc("agents/"+a.id).update({supervisor:sid||null});toast(sid?a.name+" supervisé par "+agentName(sid):"Superviseur retiré pour "+a.name)}catch(e){fail(e)}
+}
+async function addEntry(ctx,a){
+  if(!canEditAgent(a))return;
   const s=st(ctx+a.id);const note=s.text.trim();
   if(!note){toast("Écris une note avant d'enregistrer.");return}
   try{await db.collection("entries").add({agentId:a.id,kind:s.kind,note,date:s.date||today(),createdAt:Date.now(),by:me.id});s.text="";renderShell();toast((s.kind==="defaut"?"Défaut":"Validation")+" enregistré pour "+a.name)}catch(e){fail(e)}
 }
 async function delEntry(ctx,aid,eid){
-  if(!perm("edit"))return;
+  if(!canEditAgent(agents.find(x=>x.id===aid)))return;
   const s=st(ctx+aid);
   if(s.confirmDel!==eid){s.confirmDel=eid;renderShell();clearTimeout(s.h);s.h=setTimeout(()=>{s.confirmDel=null;renderShell()},4000);return}
   s.confirmDel=null;
@@ -878,9 +908,63 @@ function updateExam(k){
   else if(score>=X.pass){v.textContent=X.okText;v.classList.add("ok")}
   else{v.textContent=X.koText;v.classList.add("ko")}
   R.forEach((r,i)=>{const c=$("#"+k+"-q"+i);c.classList.remove("r-ok","r-mid","r-ko");if(r)c.classList.add("r-"+r);c.querySelectorAll(".rate").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.r===r)))});
+  if(k==="rookie")updateRookieCreate();
 }
-function prefillExaminer(k){const f=$("#"+k+"-f-examiner");if(f&&!f.value&&me&&!me.owner)f.value=me.name||""}
+function prefillExaminer(k){
+  const f=$("#"+k+"-f-examiner");if(f&&!f.value&&me)f.value=me.name||"";
+  if(k==="rookie")fillRookieSup();
+}
+
+/* créer la fiche agent directement depuis l'entretien Rookie */
+let rkCreatedName="";
+function rookieResult(){
+  const X=EXAMS.rookie,R=ratings.rookie||[],P={ok:1,mid:.5,ko:0};
+  const rated=R.filter(r=>r!==null).length,score=R.reduce((t,r)=>t+(r?P[r]:0),0);
+  const complete=rated===X.Q.length,elim=X.Q.some((it,i)=>it.e&&R[i]==="ko");
+  return {score,max:X.max,complete,ok:complete&&!elim&&score>=X.pass};
+}
+function fillRookieSup(){
+  const sel=$("#rk-sup");if(!sel)return;const cur=sel.value;
+  const list=agents.filter(a=>a.grade!=="rookie").sort((a,b)=>String(a.name).localeCompare(b.name));
+  sel.replaceChildren(el("option",{value:""},"— Aucun pour l'instant —"),...list.map(a=>el("option",{value:a.id},a.name+" · "+gradeLabel(a.grade))));
+  if(cur&&list.some(a=>a.id===cur))sel.value=cur;else if(me&&me.agentId&&list.some(a=>a.id===me.agentId)&&!sel.dataset.touched)sel.value=me.agentId;
+}
+function updateRookieCreate(){
+  const t=$("#rk-create-txt"),b=$("#rk-create-btn");if(!t||!b)return;
+  const r=rookieResult(),name=($("#rookie-f-name").value||"").trim();
+  let msg,can=false;
+  if(!r.complete)msg="Note toutes les questions pour pouvoir créer la fiche du candidat.";
+  else if(!r.ok)msg="Candidat refusé : pas de fiche à créer.";
+  else if(!name)msg="Candidat accepté : écris son nom en haut pour créer sa fiche Rookie.";
+  else if(rkCreatedName&&rkCreatedName===name.toLowerCase())msg="Fiche Rookie créée pour "+name+".";
+  else{msg="Candidat accepté : crée sa fiche Rookie dans le registre.";can=true}
+  t.textContent=msg;b.disabled=!can;
+}
+async function createRookieFiche(){
+  if(!(perm("rookie")||perm("edit")))return;
+  const r=rookieResult();if(!r.ok)return;
+  const name=($("#rookie-f-name").value||"").trim();if(!name)return;
+  if(agents.some(a=>String(a.name).trim().toLowerCase()===name.toLowerCase())){toast("Une fiche au nom de "+name+" existe déjà.");return}
+  const b=$("#rk-create-btn");b.disabled=true;
+  try{
+    await db.collection("agents").add({name,grade:"rookie",order:99,supervisor:$("#rk-sup").value||null,
+      discord:($("#rookie-f-discord").value||"").trim(),
+      interview:{score:r.score,max:r.max,date:$("#rookie-f-date").value||today(),examiner:($("#rookie-f-examiner").value||"").trim()}});
+    rkCreatedName=name.toLowerCase();toast("Fiche Rookie créée pour "+name);
+  }catch(e){fail(e)}
+  updateRookieCreate();
+}
 buildExam("ppa");buildExam("rookie");
+(function(){
+  const lab={style:"display:flex;gap:6px;align-items:center;font-size:.8rem;color:var(--muted)"};
+  const sel=el("select",{id:"rk-sup","aria-label":"Officier superviseur du futur Rookie",onchange:()=>{sel.dataset.touched="1"}});
+  $("#v-rookie .note").before(el("section",{class:"sheet create-fiche",id:"rk-create",style:"margin-top:2rem"},
+    el("span",{class:"grow",id:"rk-create-txt"}),
+    el("label",lab,"Superviseur",sel),
+    el("button",{class:"primary",type:"button",id:"rk-create-btn",onclick:createRookieFiche},"Créer la fiche agent")));
+  $("#rookie-f-name").addEventListener("input",updateRookieCreate);
+  updateRookieCreate();
+})();
 
 /* ---------- administration ---------- */
 PERMS.forEach(p=>$("#na-perms").append(el("label",{class:"perm"},el("input",{type:"checkbox",id:"na-p-"+p.id,value:p.id}),el("div",{},el("b",{},p.label),el("small",{},p.desc)))));
@@ -897,7 +981,7 @@ function renderAdmin(){
   keepFocus(()=>{
     const list=$("#acc-list");list.replaceChildren();
     const q=accQuery.trim().toLowerCase();
-    const accs=[...accounts].filter(a=>!q||a.id.includes(q)||String(a.name||"").toLowerCase().includes(q)).sort((a,b)=>String(a.name||a.id).localeCompare(b.name||b.id));
+    const accs=[...accounts].filter(a=>!q||a.id.includes(q)||String(a.name||"").toLowerCase().includes(q)).sort((a,b)=>(b.uid===OWNER_UID)-(a.uid===OWNER_UID)||String(a.name||a.id).localeCompare(b.name||b.id));
     if(!accounts.length)list.append(el("div",{class:"panel state"},"Aucun compte pour l'instant. Crée le premier avec le formulaire."));
     else if(!accs.length)list.append(el("div",{class:"panel state"},"Aucun compte ne correspond à cette recherche."));
     accs.forEach(a=>list.append(accCard(a)));
@@ -906,23 +990,30 @@ function renderAdmin(){
 function accCard(a){
   const u=accUI[a.id]||(accUI[a.id]={confirmDel:false});
   const self=me&&a.id===me.id;
+  const ownerAcc=a.uid===OWNER_UID;
   const ag=agents.find(x=>x.id===a.agentId);
-  const c=el("article",{class:"acc"+(a.disabled?" off":"")});
+  const c=el("article",{class:"acc"+(a.disabled&&!ownerAcc?" off":"")});
   c.append(el("div",{class:"acc-top"},
     el("div",{class:"mono-ini","aria-hidden":"true"},initials(a.name||a.id)),
     el("div",{class:"agent-id"},el("h3",{},a.name||a.id),el("span",{class:"idtag"},"@"+a.id+(ag?" · "+ag.name:""))),
     el("div",{class:"pills"},
-      a.perms&&a.perms.admin?el("span",{class:"flag gold"},"Admin"):null,
+      ownerAcc?el("span",{class:"flag gold"},"Propriétaire"):a.perms&&a.perms.admin?el("span",{class:"flag gold"},"Admin"):null,
       self?el("span",{class:"flag"},"Toi"):null,
       a.mustChange?el("span",{class:"flag"},"Mot de passe provisoire"):null,
       a.disabled?el("span",{class:"flag bad"},"Désactivé"):null)));
   const sel=el("select",{id:"acc-ag-"+a.id,"aria-label":"Fiche agent de "+(a.name||a.id),onchange:ev=>saveAcc(a.id,{agentId:ev.target.value||null},"Fiche reliée")});
   agentOptions(sel,a.agentId);
   c.append(el("div",{class:"acc-row"},el("span",{class:"lbl"},"Fiche agent"),sel));
+  if(ownerAcc&&self){
+    const nm=el("input",{id:"acc-nm-"+a.id,class:"grow",maxlength:"60","aria-label":"Nom affiché",value:a.name||""});
+    c.append(el("div",{class:"acc-row"},el("span",{class:"lbl"},"Nom affiché"),nm,
+      el("button",{type:"button",onclick:()=>{const v=nm.value.trim();if(v)saveAcc(a.id,{name:v},"Nom mis à jour")}},"Enregistrer")));
+  }
   const tg=el("div",{class:"toggles",role:"group","aria-label":"Permissions"});
   PERMS.forEach(p=>{
-    const on=!!(a.perms&&a.perms[p.id]);const lock=self&&p.id==="admin";
+    const on=ownerAcc||!!(a.perms&&a.perms[p.id]);const lock=ownerAcc||(self&&p.id==="admin");
     const cb=el("input",{type:"checkbox",id:"acc-p-"+a.id+"-"+p.id,disabled:lock,title:lock?"Tu ne peux pas retirer ton propre accès administrateur":false});cb.checked=on;
+    if(ownerAcc)cb.title="Le propriétaire a toujours tous les accès";
     cb.addEventListener("change",()=>saveAcc(a.id,{perms:{...(a.perms||{}),[p.id]:cb.checked}},p.label+(cb.checked?" accordé":" retiré")));
     tg.append(el("label",{class:"toggle"+(on?" on":"")+(lock?" dis":""),for:cb.id,title:p.desc},cb,p.label));
   });
@@ -930,21 +1021,22 @@ function accCard(a){
   if(isOwner){
     const known=pwv[a.id]&&pwv[a.id].pw;const shown=!!pwShow[a.id];
     const box=el("div",{class:"pwbox"},el("span",{class:"lbl"},"Mot de passe"));
-    if(known){
+    if(ownerAcc)box.append(el("small",{},"Ton mot de passe est géré par Firebase : il n'est enregistré nulle part en clair. Tu peux le changer dans « Ma fiche »."));
+    else if(known){
       box.append(el("code",{},shown?known:"••••••••"),
         el("button",{type:"button",onclick:()=>{pwShow[a.id]=!shown;renderAdmin()}},shown?"Masquer":"Afficher"),
         a.mustChange?null:el("small",{},"L'agent l'a changé depuis : celui-ci ne marche plus."));
     }else box.append(el("small",{},"Inconnu."));
     c.append(box);
   }
-  if(!self)c.append(el("div",{class:"acc-row"},
+  if(!self&&!ownerAcc)c.append(el("div",{class:"acc-row"},
     el("button",{type:"button",onclick:()=>saveAcc(a.id,{disabled:!a.disabled},a.disabled?"Compte réactivé":"Compte désactivé")},a.disabled?"Réactiver":"Désactiver"),
     el("button",{type:"button",class:"x"+(u.confirmDel?" confirm":""),onclick:()=>delAcc(a)},u.confirmDel?"Confirmer la suppression":"Supprimer")));
   return c;
 }
 async function saveAcc(id,patch,msg){if(!perm("admin"))return;try{await db.doc("accounts/"+id).update(patch);if(msg)toast(msg)}catch(e){fail(e)}}
 async function delAcc(a){
-  if(!perm("admin")||(me&&a.id===me.id))return;
+  if(!perm("admin")||(me&&a.id===me.id)||a.uid===OWNER_UID)return;
   const u=accUI[a.id];
   if(!u.confirmDel){u.confirmDel=true;renderAdmin();setTimeout(()=>{u.confirmDel=false;renderAdmin()},4000);return}
   try{
@@ -1025,10 +1117,23 @@ function fail(e){
 
 /* ---------- démarrage ---------- */
 function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];agents=[];entries=[];criteria={};accounts=[];pwv={};loaded.acc=false}
+let ownerSetup=false;
+async function ensureOwnerAccount(){
+  if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
+  ownerSetup=true;
+  let login=normId(String(authUser.email||"proprio").split("@")[0]).replace(/[^a-z0-9._-]/g,"")||"proprio";
+  if(accounts.some(a=>a.id===login))login=login+"-proprio";
+  const perms={};PERMS.forEach(p=>perms[p.id]=true);
+  try{
+    await db.doc("users/"+OWNER_UID).set({login});
+    await db.doc("accounts/"+login).set({name:"Propriétaire",uid:OWNER_UID,agentId:null,perms,mustChange:false,owner:true,createdAt:Date.now()});
+  }catch(e){ownerSetup=false;console.error(e)}
+}
 function startListeners(){
   unsubs.push(db.collection("accounts").onSnapshot(s=>{
     accounts=s.docs.map(d=>({id:d.id,...d.data()}));
     if(!s.metadata.fromCache)loaded.acc=true;
+    if(loaded.acc&&isOwner)ensureOwnerAccount();
     renderShell();
   },e=>{console.error(e);$("#l-err").textContent="Impossible de charger les comptes. Vérifie les règles Firestore.";}));
   unsubs.push(db.collection("agents").onSnapshot(s=>{agents=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>toast("Impossible de charger les agents.")));
@@ -1036,6 +1141,20 @@ function startListeners(){
   unsubs.push(db.collection("entries").onSnapshot(s=>{entries=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>toast("Impossible de charger les notes.")));
   if(isOwner)unsubs.push(db.collection("pwview").onSnapshot(s=>{pwv={};s.docs.forEach(d=>pwv[d.id]=d.data());renderShell()},()=>{}));
 }
+/* ---------- déconnexion après 10 minutes d'inactivité ---------- */
+const IDLE_MS=10*60*1000;
+const idleStore={get(){try{return +localStorage.getItem("lspd-last-activity")||0}catch(e){return 0}},set(v){try{localStorage.setItem("lspd-last-activity",String(v))}catch(e){}}};
+let lastAct=Date.now(),lastSaved=0;
+function markActive(){lastAct=Date.now();if(lastAct-lastSaved>15000){lastSaved=lastAct;idleStore.set(lastAct)}}
+["mousemove","mousedown","keydown","scroll","touchstart","wheel"].forEach(ev=>window.addEventListener(ev,markActive,{passive:true}));
+function idleLogout(){
+  if(!authUser)return;
+  signOut(auth);history.replaceState(null,"",location.pathname+location.search);
+  $("#l-err").textContent="Tu as été déconnecté après 10 minutes d'inactivité. Reconnecte-toi.";
+}
+setInterval(()=>{if(authUser&&Date.now()-lastAct>IDLE_MS)idleLogout()},15000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&authUser&&Date.now()-Math.max(lastAct,idleStore.get())>IDLE_MS)idleLogout()});
+
 if(!configured){
   $("#l-btn").textContent="Non configuré";
   $("#l-err").textContent="Le site n'est pas encore configuré : il reste un « COLLE_ICI » dans le bloc CONFIGURATION de index.html (config Firebase ou OWNER_UID). Voir LISEZMOI.md, étapes 4 et 5.";
@@ -1046,6 +1165,8 @@ if(!configured){
   $("#l-btn").disabled=false;$("#l-btn").textContent="Se connecter";
   onAuthStateChanged(auth,u=>{
     stopListeners();
+    if(u&&!authUser){const last=idleStore.get();if(last&&Date.now()-last>IDLE_MS){idleStore.set(Date.now());authUser=u;idleLogout();authUser=null;return}}
+    if(u){lastAct=Date.now();idleStore.set(lastAct)}
     authUser=u;isOwner=!!u&&u.uid===OWNER_UID;
     if(u)startListeners();
     renderShell();

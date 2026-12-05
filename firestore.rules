@@ -1,0 +1,78 @@
+rules_version = '2';
+// Règles de sécurité Firestore pour l'Intranet LSPD.
+// À coller dans Firebase > Firestore Database > Règles, puis « Publier ».
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isOwner() { return signedIn() && request.auth.uid == "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2"; }
+    function hasUser() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function myLogin() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.login; }
+    function myAccount() { return get(/databases/$(database)/documents/accounts/$(myLogin())).data; }
+    function active() { return hasUser() && myAccount().get('disabled', false) != true; }
+    function can(p) {
+      return isOwner() || (active() && (
+        myAccount().get('perms', {}).get('admin', false) == true ||
+        myAccount().get('perms', {}).get(p, false) == true));
+    }
+    // Fiche agent reliée au compte connecté
+    function myAgent() { return myAccount().get('agentId', null); }
+    // Le compte connecté est-il l'officier superviseur de cette fiche ?
+    function supervises(agentId) {
+      return active() && myAgent() != null && agentId != myAgent() &&
+        exists(/databases/$(database)/documents/agents/$(agentId)) &&
+        get(/databases/$(database)/documents/agents/$(agentId)).data.get('supervisor', null) == myAgent();
+    }
+
+    // Lien entre le compte Firebase (uid) et l'identifiant
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow write: if can('admin');
+    }
+
+    // Comptes : lisibles par les connectés, gérés par les admins.
+    // Le compte du propriétaire ne peut être supprimé que par lui.
+    // Un agent peut seulement passer son propre "mustChange" à false.
+    match /accounts/{login} {
+      allow read: if signedIn();
+      allow create: if can('admin');
+      allow delete: if isOwner() || (can('admin') && resource.data.get('owner', false) != true);
+      allow update: if can('admin') || (
+        active() && myLogin() == login &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChange']) &&
+        request.resource.data.mustChange == false);
+    }
+
+    // Fiches agents
+    //  - « Modifier les fiches » : tout
+    //  - « Entretien Rookie » : peut créer une fiche Rookie depuis l'entretien
+    //  - superviseur : notes, critères acquis et statut des agents qu'il supervise
+    match /agents/{id} {
+      allow read: if active() || isOwner();
+      allow create: if can('edit') || (can('rookie') && request.resource.data.grade == 'rookie');
+      allow update: if can('edit') || (supervises(id) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acquired', 'status']));
+      allow delete: if can('edit');
+    }
+
+    // Notes (défauts / validations)
+    match /entries/{id} {
+      allow read: if active() || isOwner();
+      allow create: if can('edit') || supervises(request.resource.data.agentId);
+      allow update: if can('edit');
+      allow delete: if can('edit') || supervises(resource.data.agentId);
+    }
+
+    // Critères de passage
+    match /criteria/{id} {
+      allow read: if active() || isOwner();
+      allow write: if can('edit');
+    }
+
+    // Mots de passe provisoires : lisibles UNIQUEMENT par le propriétaire.
+    match /pwview/{login} {
+      allow read: if isOwner();
+      allow write: if can('admin');
+    }
+  }
+}
