@@ -838,7 +838,7 @@ const TABS=[
   {id:"formations",label:"Formations",can:()=>perm("viewAll")||perm("edit")},
   {id:"ppa",label:"Test PPA",can:()=>perm("ppa")},
   {id:"rookie",label:"Entretien Rookie",can:()=>perm("rookie")},
-  {id:"civils",label:"Civils",can:()=>perm("ppa")||perm("viewAll")||perm("edit")},
+  {id:"civils",label:"Civils",can:()=>!!me},
   {id:"admin",label:"Administration",can:()=>perm("admin"),cls:"admin"},
 ];
 function hashView(){const h=(location.hash||"").slice(1);return TABS.some(t=>t.id===h)?h:"fiche"}
@@ -1787,7 +1787,9 @@ function renderCivils(){
   keepFocus(()=>{
     root.replaceChildren();
     root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Bureau des licences d'armes"),el("h2",{},"Civils"),
-      el("p",{class:"lede"},"Les civils qui ont réussi le permis de port d'arme et les armes enregistrées à leur nom. Enregistre un numéro de série avec le formulaire ou sur la carte du civil. La recherche marche aussi avec un numéro de série.")),
+      el("p",{class:"lede"},can?"Les civils qui ont réussi le permis de port d'arme et les armes enregistrées à leur nom. Enregistre un numéro de série avec le formulaire ou sur la carte du civil. La recherche marche aussi avec un numéro de série."
+        :"Les civils qui ont réussi le permis de port d'arme et les armes enregistrées à leur nom. La recherche marche aussi avec un numéro de série."),
+        can?null:el("span",{class:"fchip"},"Lecture seule")),
       el("div",{class:"stats"},el("div",{class:"stat good"},el("b",{},String(rows.filter(r=>r.ppaOk).length)),el("span",{},"Permis valides")),el("div",{class:"stat"},el("b",{},String(nW)),el("span",{},"Armes enregistrées")))));
     if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter cette liste. Seuls ceux qui ont la permission « Test PPA » peuvent ajouter ou retirer un numéro de série."));
     const qi=el("input",{type:"search",id:"civ-q",placeholder:"Rechercher un civil ou un numéro de série…","aria-label":"Rechercher un civil ou un numéro de série",value:civQ});
@@ -1810,7 +1812,7 @@ function renderCivils(){
       root.append(el("form",{class:"panel newagent civ-form",onsubmit:go},el("h3",{},"Enregistrer une arme"),dl,fn,fs,fm,el("button",{class:"primary",type:"submit"},"Enregistrer")));
     }
     root.append(el("div",{class:"toolbar"},qi));
-    if(!rows.length){root.append(el("div",{class:"state"},"Aucun civil pour l'instant. Les civils apparaissent ici quand ils réussissent le PPA, ou quand on enregistre une arme à leur nom avec le formulaire ci-dessus."));return}
+    if(!rows.length){root.append(el("div",{class:"state"},"Aucun civil pour l'instant. Les civils apparaissent ici quand ils réussissent le PPA"+(can?", ou quand on enregistre une arme à leur nom avec le formulaire ci-dessus.":".")));return}
     if(!shown.length){root.append(el("div",{class:"state"},"Aucun civil ou numéro de série ne correspond à cette recherche."));return}
     const grid=el("div",{class:"grid"});
     shown.forEach(r=>{
