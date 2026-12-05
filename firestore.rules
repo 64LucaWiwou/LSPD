@@ -24,6 +24,23 @@ service cloud.firestore {
         get(/databases/$(database)/documents/agents/$(agentId)).data.get('supervisor', null) == myAgent();
     }
 
+    // Ordre des grades (doit correspondre à la liste GRADES de index.html)
+    function gi(g) {
+      return {'rookie': 0, 'officier1': 1, 'officier2': 2, 'officier3': 3, 'slo': 4, 'sergent': 5,
+              'sergentchef': 6, 'lieutenant': 7, 'lieutenantchef': 8, 'capitaine': 9, 'commandant': 10}.get(g, -1);
+    }
+    function myGradeIdx() {
+      return myAgent() != null && exists(/databases/$(database)/documents/agents/$(myAgent()))
+        ? gi(get(/databases/$(database)/documents/agents/$(myAgent())).data.grade) : -1;
+    }
+    // Montée en grade d'un cran, faite par un supérieur (grade au-dessus du nouveau grade)
+    function promotes(id) {
+      return active() && id != myAgent() &&
+        gi(request.resource.data.grade) == gi(resource.data.grade) + 1 &&
+        myGradeIdx() > gi(request.resource.data.grade) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['grade', 'status', 'lastPromotion']);
+    }
+
     // Lien entre le compte Firebase (uid) et l'identifiant
     match /users/{uid} {
       allow read: if signedIn();
@@ -44,14 +61,17 @@ service cloud.firestore {
     }
 
     // Fiches agents
-    //  - « Modifier les fiches » : tout
+    //  - propriétaire / « Panel administration » : tout, y compris corriger un grade
+    //  - « Modifier les fiches » : tout sauf le grade
+    //  - supérieur : montée en grade d'un cran
     //  - « Entretien Rookie » : peut créer une fiche Rookie depuis l'entretien
     //  - superviseur : notes, critères acquis et statut des agents qu'il supervise
     match /agents/{id} {
       allow read: if active() || isOwner();
       allow create: if can('edit') || (can('rookie') && request.resource.data.grade == 'rookie');
-      allow update: if can('edit') || (supervises(id) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acquired', 'status']));
+      allow update: if can('admin') || promotes(id) ||
+        (can('edit') && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['grade', 'lastPromotion'])) ||
+        (supervises(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acquired', 'status']));
       allow delete: if can('edit');
     }
 

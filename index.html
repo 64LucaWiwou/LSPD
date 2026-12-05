@@ -251,6 +251,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .pwbox code{font-family:var(--f-mono);font-size:.9rem;color:var(--fg);overflow-wrap:anywhere}
 .pwbox small{color:var(--muted);font-size:.78rem}
 .pwbox button{font-size:.78rem;padding:4px 10px}
+.status button.promo:not(:disabled){border-color:var(--good);color:var(--good)}
+.status button.promo.confirm{background:var(--good);color:#06140b}
 .sup-line{font-size:.78rem;color:var(--muted);margin-top:2px}
 .sup-line b{color:var(--fg);font-weight:600}
 .create-fiche{margin-top:1rem;padding:12px 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -509,7 +511,7 @@ let me=null,view="fiche";
 const critOf=g=>(criteria[g]&&Array.isArray(criteria[g].items))?criteria[g].items:[];
 let filter="all",query="",accQuery="";
 const ui={},critUI={},accUI={};
-function st(id){return ui[id]||(ui[id]={kind:"defaut",text:"",date:today(),confirmDel:null,confirmAgent:false})}
+function st(id){return ui[id]||(ui[id]={kind:"defaut",text:"",date:today(),confirmDel:null,confirmAgent:false,confirmPromo:false})}
 
 /* ---------- session et droits ---------- */
 function currentAccount(){
@@ -524,6 +526,14 @@ const perm=p=>!!me&&(me.owner||!!(me.perms&&(me.perms.admin||me.perms[p])));
 const supOf=a=>!!me&&!!me.agentId&&!!a&&a.supervisor===me.agentId&&a.id!==me.agentId;
 const canEditAgent=a=>perm("edit")||supOf(a);
 const agentName=id=>{const a=agents.find(x=>x.id===id);return a?a.name:""};
+// montée en grade : réservée aux supérieurs (grade au-dessus du nouveau grade) et au propriétaire
+const gIdx=id=>GRADES.findIndex(g=>g.id===id);
+function myGradeIdx(){if(!me||!me.agentId)return -1;const a=agents.find(x=>x.id===me.agentId);return a?gIdx(a.grade):-1}
+function canPromote(a){
+  const i=gIdx(a.grade);if(!me||i<0||i>=GRADES.length-1)return false;
+  if(me.owner)return true;
+  return a.id!==me.agentId&&myGradeIdx()>i+1;
+}
 const TABS=[
   {id:"fiche",label:"Ma fiche",can:()=>true},
   {id:"registre",label:"Registre",can:()=>perm("viewAll")||perm("edit")},
@@ -701,6 +711,7 @@ function card(a,full,ctx,big){
     el("div",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
     el("div",{class:"agent-id"},el("div",{class:"rank"},gradeLabel(a.grade)),el("h3",{},a.name),stO?el("span",{class:"st-pill "+a.status},stO.label):null,
       a.supervisor&&agentName(a.supervisor)?el("div",{class:"sup-line"},"Superviseur : ",el("b",{},agentName(a.supervisor))):null,
+      a.lastPromotion?el("div",{class:"sup-line"},"Promu "+gradeLabel(a.lastPromotion.to)+(a.lastPromotion.date?" le "+fmtDate(a.lastPromotion.date):"")+(a.lastPromotion.by?" par ":""),a.lastPromotion.by?el("b",{},a.lastPromotion.by):null):null,
       a.interview?el("div",{class:"sup-line"},"Entretien : "+String(a.interview.score).replace(".",",")+"/"+(a.interview.max||20)+(a.interview.date?" · "+fmtDate(a.interview.date):"")+(a.interview.examiner?" · "+a.interview.examiner:"")):null),
     el("div",{class:"pills"},el("span",{class:"pill bad",title:"Défauts"},nb+" déf."),el("span",{class:"pill good",title:"Validations"},nv+" val."))
   ));
@@ -718,7 +729,14 @@ function card(a,full,ctx,big){
     c.append(box);
   }
   const stBox=el("div",{class:"status",role:"group","aria-label":"Statut de montée en grade"},el("span",{class:"lbl"},"Statut"));
-  STATUS.forEach(o=>stBox.append(el("button",{type:"button","data-s":o.id,"aria-pressed":String(a.status===o.id),disabled:!canWrite,onclick:()=>setStatus(a,o.id)},o.label)));
+  STATUS.filter(o=>o.id!=="promu").forEach(o=>stBox.append(el("button",{type:"button","data-s":o.id,"aria-pressed":String(a.status===o.id),disabled:!canWrite,onclick:()=>setStatus(a,o.id)},o.label)));
+  const gi=gIdx(a.grade),nextG=GRADES[gi+1];
+  if(nextG){
+    const okP=canPromote(a);
+    stBox.append(el("button",{type:"button",class:"promo"+(s.confirmPromo?" confirm":""),disabled:!okP,
+      title:okP?"Passer "+a.name+" au grade "+nextG.label:"Seul un supérieur (grade au-dessus de "+nextG.label+") peut valider cette montée en grade",
+      onclick:()=>promote(ctx,a)},s.confirmPromo?"Confirmer : "+nextG.label+" ?":"Montée en grade → "+nextG.label));
+  }
   c.append(stBox);
   c.append(el("div",{class:"checks-head",style:"padding:12px 14px 0;margin:0"},"Notes"));
   if(!shown.length)c.append(el("div",{class:"empty-entries"},mine.length?"Rien pour ce filtre.":"Aucune note pour l'instant."));
@@ -742,12 +760,12 @@ function card(a,full,ctx,big){
     c.append(el("div",{class:"add"},ta,el("div",{class:"add-row"},el("div",{class:"kind",role:"group","aria-label":"Type de note"},kb("defaut"),kb("validation")),date,el("span",{class:"grow"}),el("button",{class:"primary",type:"button",onclick:()=>addEntry(ctx,a)},"Enregistrer"))));
   }
   if(full){
-    const sel=el("select",{id:"g-"+ctx+a.id,"aria-label":"Changer le grade de "+a.name,onchange:ev=>changeGrade(a,ev.target.value)},GRADES.map(g=>{const o=el("option",{value:g.id},g.label);if(g.id===a.grade)o.selected=true;return o}));
+    const sel=perm("admin")?el("select",{id:"g-"+ctx+a.id,"aria-label":"Corriger le grade de "+a.name,onchange:ev=>changeGrade(a,ev.target.value)},GRADES.map(g=>{const o=el("option",{value:g.id},g.label);if(g.id===a.grade)o.selected=true;return o})):null;
     const others=agents.filter(x=>x.id!==a.id).sort((x,y)=>String(x.name).localeCompare(y.name));
     const sup=el("select",{id:"sv-"+ctx+a.id,"aria-label":"Officier superviseur de "+a.name,onchange:ev=>setSupervisor(a,ev.target.value)},
       el("option",{value:""},"— Aucun —"),others.map(x=>{const o=el("option",{value:x.id},x.name+" · "+gradeLabel(x.grade));if(x.id===a.supervisor)o.selected=true;return o}));
     const lab=t=>({style:"display:flex;gap:6px;align-items:center;font-size:.8rem;color:var(--muted)"});
-    c.append(el("div",{class:"agent-foot"},el("label",lab(),"Grade",sel),el("label",lab(),"Superviseur",sup),
+    c.append(el("div",{class:"agent-foot"},sel?el("label",lab(),"Grade",sel):null,el("label",lab(),"Superviseur",sup),
       ctx==="r"?el("button",{class:"x"+(s.confirmAgent?" confirm":""),type:"button",onclick:()=>delAgent(a)},s.confirmAgent?"Confirmer le retrait (notes supprimées)":"Retirer l'agent"):null));
   }else if(supOf(a)){
     c.append(el("div",{class:"agent-foot"},el("span",{class:"ro"},"Tu supervises cet agent")));
@@ -771,7 +789,17 @@ async function delEntry(ctx,aid,eid){
   s.confirmDel=null;
   try{await db.doc("entries/"+eid).delete();toast("Note supprimée")}catch(e){fail(e)}
 }
-async function changeGrade(a,g){if(!perm("edit"))return;try{await db.doc("agents/"+a.id).update({grade:g});toast(a.name+" → "+gradeLabel(g))}catch(e){fail(e)}}
+async function promote(ctx,a){
+  if(!canPromote(a))return;
+  const s=st(ctx+a.id),nextG=GRADES[gIdx(a.grade)+1];
+  if(!s.confirmPromo){s.confirmPromo=true;renderShell();clearTimeout(s.hp);s.hp=setTimeout(()=>{s.confirmPromo=false;renderShell()},5000);return}
+  s.confirmPromo=false;
+  try{
+    await db.doc("agents/"+a.id).update({grade:nextG.id,status:null,lastPromotion:{from:a.grade,to:nextG.id,by:me.name||me.id,date:today()}});
+    toast(a.name+" monte au grade "+nextG.label);
+  }catch(e){fail(e)}
+}
+async function changeGrade(a,g){if(!perm("admin"))return;try{await db.doc("agents/"+a.id).update({grade:g});toast(a.name+" → "+gradeLabel(g))}catch(e){fail(e)}}
 async function delAgent(a){
   if(!perm("edit"))return;
   const s=st("r"+a.id);
@@ -1116,7 +1144,7 @@ function fail(e){
 }
 
 /* ---------- démarrage ---------- */
-function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];agents=[];entries=[];criteria={};accounts=[];pwv={};loaded.acc=false}
+function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};loaded.acc=false}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
