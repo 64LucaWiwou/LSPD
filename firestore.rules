@@ -142,6 +142,16 @@ service cloud.firestore {
       allow delete: if isOwner() || (active() && resource.data.agentId == myAgent());
     }
 
+    // Historique des tests PPA : lisible par tous les connectés, enregistré avec la permission « Test PPA »,
+    // supprimé par les admins
+    match /ppa/{id} {
+      allow read: if active() || isOwner();
+      allow create: if can('ppa') && request.resource.data.name is string &&
+        request.resource.data.score is number && request.resource.data.result in ['ok', 'ko'];
+      allow update: if false;
+      allow delete: if can('admin');
+    }
+
     // Mots de passe provisoires : lisibles par le propriétaire et le rôle « Voir les mots de passe »
     match /pwview/{login} {
       allow read: if hasRole('pwview');

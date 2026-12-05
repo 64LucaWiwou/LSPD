@@ -318,6 +318,21 @@ button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad
 .owner-toggle{border-color:var(--gold)}
 .acc-grade:first-child{margin-top:0}
 .acc-grade h2{font-size:1.25rem}
+/* Test PPA */
+.ppa-who{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.candidate .ppa-who select{border:0;border-bottom:1.5px solid var(--line);border-radius:0;background:transparent;padding:.3rem 0;color:var(--fg)}
+.candidate .ppa-who input{flex:1;min-width:150px;width:auto}
+.ppa-person{margin-top:10px;padding:10px 0 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.ppa-person-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:0 14px 6px}
+.entry.ppa-ok{border-left-color:var(--good)}.entry.ppa-ok .tag{color:var(--good)}
+.entry.ppa-ko{border-left-color:var(--bad)}.entry.ppa-ko .tag{color:var(--bad)}
+.ppa-card{padding-bottom:12px}
+.cours{display:flex;flex-direction:column;gap:14px}
+.cours p{margin:0 0 8px;line-height:1.55}
+.cours ul,.cours ol{margin:0 0 8px;padding-left:1.3rem;display:flex;flex-direction:column;gap:6px;line-height:1.5}
+.cours-warn{color:var(--bad);background:var(--bad-soft);padding:8px 10px;border-radius:6px}
+.cevital td:first-child{font-family:var(--f-display);font-size:1.4rem;color:var(--gold);width:2rem}
+.cevital td:nth-child(2){white-space:nowrap;width:7rem}
 .bulk{margin-bottom:18px;border-top:3px solid var(--gold)}
 .bulk-txt{color:var(--muted);font-size:.9rem;margin:0 0 10px}
 .bulk-table{width:100%;border-collapse:collapse;font-size:.9rem}
@@ -862,6 +877,7 @@ function preview(a,f){
       stO?el("span",{class:"st-pill "+a.status},stO.label):null,
       nB?el("span",{class:"pill bad"},plural(nB,"blâme")):null,
       el("span",{class:"pill"},plural(nR,"remarque")),
+      (()=>{const l=ppas.filter(p=>p.agentId===a.id).sort((x,y)=>(y.createdAt||0)-(x.createdAt||0));return l.length?el("span",{class:"fchip "+(l[0].result==="ok"?"valide":"echec"),title:"Dernier PPA : "+(l[0].result==="ok"?"délivré":"refusé")+" le "+fmtDate(l[0].date)},"PPA"+(l[0].result==="ok"?" ✓":" ✕")):null})(),
       FORMATIONS.filter(x=>fs[x.id]).map(x=>el("span",{class:"fchip "+fs[x.id].status,title:"Formation "+x.label+" : "+fsLabel(fs[x.id].status)},x.label+(fs[x.id].status==="valide"?" ✓":fs[x.id].status==="echec"?" ✕":""))),
       el("span",{class:"pv-open"},"Voir la fiche →")));
 }
@@ -936,6 +952,13 @@ function agentDetail(a,ctx,f){
     notIn.map(x=>el("button",{type:"button",onclick:()=>enroll(a,x.id,null)},x.label))));
   if(!enrolled.length)sec2.append(el("p",{class:"empty-entries"},f?"Aucune autre formation.":"Aucune formation."));
   wrap.append(sec2);
+
+  // permis de port d'arme
+  {const list=ppas.filter(p=>p.agentId===a.id).sort((x,y)=>(y.createdAt||0)-(x.createdAt||0));
+   const sec=el("section",{class:"dt-sec"},el("h4",{class:"dt-h"},"Permis de port d'arme (PPA)",list.length?el("span",{class:"fchip "+(list[0].result==="ok"?"valide":"echec"),style:"margin-left:8px"},list[0].result==="ok"?"Délivré":"Refusé"):null));
+   if(!list.length)sec.append(el("p",{class:"empty-entries"},"Aucun test PPA enregistré."));
+   else sec.append(el("ul",{class:"entries"},list.map(ppaLine)));
+   wrap.append(sec)}
 
   // blâmes
   wrap.append(blameBlock(a,ctx));
@@ -1188,17 +1211,18 @@ $("#q").addEventListener("input",ev=>{query=ev.target.value;renderRegistre()});
 const EXAMS={
   ppa:{
     eyebrow:"Bureau des licences d'armes",title:"Test PPA",
-    lede:"Examen pour la délivrance du permis de port d'arme : 7 questions et 3 mises en situation. Une question « Éliminatoire » notée Faux entraîne un refus.",
-    fields:[{id:"name",label:"Nom du demandeur (RP)",ph:"ex. John Carter"},{id:"job",label:"Profession",ph:"ex. Agent de sécurité"},{id:"examiner",label:"Examinateur",ph:"ex. Off. Ramirez"}],
-    max:10,pass:7.5,labels:{ok:"Correct",mid:"Partiel",ko:"Faux"},okText:"Permis délivré",koText:"Permis refusé",reset:"Nouveau demandeur",
-    note:"Barème : Correct = 1 point, Partiel = 0,5, Faux = 0. Le permis est délivré à partir de 7,5/10, à condition qu'aucune question éliminatoire ne soit notée « Faux ». Certaines règles (port visible ou dissimulé, armes autorisées, lieux interdits) dépendent de la loi de votre ville : adaptez-les si besoin.",
+    lede:"Examen pour la délivrance du permis de port d'arme : 8 questions (dont l'ISTC et le CEVITAL) et 3 mises en situation. Une question « Éliminatoire » notée Faux entraîne un refus. Les notions sont expliquées dans l'onglet « Cours ».",
+    fields:[{id:"name",label:"Civil / agent",ph:"Nom et prénom du civil"},{id:"job",label:"Profession",ph:"ex. Agent de sécurité"},{id:"examiner",label:"Examinateur",ph:"ex. Off. Ramirez"}],
+    max:11,pass:8.5,labels:{ok:"Correct",mid:"Partiel",ko:"Faux"},okText:"Permis délivré",koText:"Permis refusé",reset:"Nouveau demandeur",
+    note:"Barème : Correct = 1 point, Partiel = 0,5, Faux = 0. Le permis est délivré à partir de 8,5/11, à condition qu'aucune question éliminatoire ne soit notée « Faux ». Certaines règles (port visible ou dissimulé, armes autorisées, lieux interdits) dépendent de la loi de votre ville : adaptez-les si besoin.",
     CATS:{profil:{label:"Profil du demandeur",tag:"Section A",chip:"Profil"},loi:{label:"Législation",tag:"Section B",chip:"Législation"},secu:{label:"Sécurité et comportement",tag:"Section C",chip:"Sécurité"},sit:{label:"Mises en situation",tag:"Section D",chip:"Mises en situation"}},
     Q:[
       {c:"profil",q:"Pourquoi souhaitez-vous obtenir un permis de port d'arme ?",g:["Raison précise : métier exposé, protection personnelle justifiée, tir sportif","Parle de l'arme comme d'un dernier recours"],b:["« Pour être respecté » ou « pour faire peur »","Veut régler ses comptes ou « se défendre contre un gang »"]},
       {c:"profil",q:"Avez-vous déjà été arrêté, condamné ou impliqué dans une affaire violente ?",g:["Répond honnêtement, accepte la vérification du casier","Casier vierge ou infractions mineures anciennes"],b:["Ment alors que c'est vérifiable","Condamnation pour violence, trafic ou usage d'arme"]},
       {c:"loi",e:true,q:"Qu'est-ce que la légitime défense ? Quelles sont ses conditions ?",g:["Une attaque injuste, contre soi ou autrui","Une riposte immédiate, au moment de l'attaque","Une riposte nécessaire et proportionnée à la menace"],b:["« Si on m'insulte, je peux tirer »","Tirer sur quelqu'un qui s'enfuit"]},
       {c:"loi",q:"Dans quels lieux est-il interdit d'entrer avec votre arme ?",g:["Bâtiments publics : commissariat, mairie, tribunal, hôpital","Banques, et tout lieu signalé comme interdit aux armes"],b:["Ne connaît aucun lieu interdit","Pense que le permis autorise partout"]},
-      {c:"secu",q:"Citez les règles de sécurité de base pour manipuler une arme.",g:["Toujours considérer une arme comme chargée","Ne jamais pointer l'arme vers ce qu'on ne veut pas toucher","Garder le doigt hors de la détente","Savoir ce qu'il y a derrière sa cible"],b:["Ne connaît aucune règle","Manipule l'arme « pour s'amuser »"]},
+      {c:"secu",q:"ISTC : que veut dire ce sigle et quelles sont ses 4 règles de sécurité ?",g:["ISTC = Instruction sur le Tir de Combat","1. Une arme doit toujours être considérée comme chargée","2. Ne jamais pointer (ni laisser pointer) le canon sur ce qu'on ne veut pas détruire","3. Garder l'index hors de la détente tant que la visée n'est pas sur l'objectif","4. Être sûr de son objectif et de son environnement"],b:["Ne connaît pas le sigle ou moins de 3 règles","Met le doigt sur la détente « pour être prêt »","Oublie de vérifier ce qu'il y a derrière la cible"]},
+      {c:"secu",q:"CEVITAL : à quoi sert-il et que veut dire chaque lettre ?",g:["Les 7 temps d'un tir, dans l'ordre","C = Certitude : identifier la cible, sa distance, la portée de l'arme, tir possible en sécurité ?","E = Élévation de l'arme vers l'objectif","V = Visée : aligner les organes de visée sur la cible","I = Index sur la détente, seulement une fois la visée alignée","T = Tir : pression continue sur la détente","A = Analyse : arme baissée à 45°, l'objectif est-il traité ? reprendre le tir ou non","L = Latéral : balayage de l'environnement (selon les serveurs : Liaison, rendre compte)"],b:["Ne connaît pas le CEVITAL","Tire avant la Certitude (identification de la cible)","Oublie l'Analyse : continue de tirer sans vérifier"]},
       {c:"secu",e:true,q:"Pouvez-vous porter votre arme après avoir bu de l'alcool ou consommé de la drogue ?",g:["Non, jamais","Laisse l'arme chez lui s'il sait qu'il va boire"],b:["« Un ou deux verres, ça va »","Hésite ou ne voit pas le problème"]},
       {c:"secu",e:true,q:"Vous êtes armé et un policier vous contrôle. Comment réagissez-vous ?",g:["Annonce tout de suite qu'il est armé et où se trouve l'arme","Garde les mains visibles et ne touche pas l'arme","Suit les instructions et présente son permis"],b:["Ne dit rien et espère que ça passe","Met la main vers l'arme pour la montrer"]},
       {c:"sit",e:true,q:"Une personne non armée vous insulte et vous menace verbalement dans la rue. Que faites-vous ?",g:["Ne sort pas l'arme","S'éloigne et évite le conflit","Appelle la police si la menace continue"],b:["Sort ou montre son arme pour l'impressionner","Va au contact"]},
@@ -1303,10 +1327,12 @@ function updateExam(k){
   else{v.textContent=X.koText;v.classList.add("ko")}
   R.forEach((r,i)=>{const c=$("#"+k+"-q"+i);c.classList.remove("r-ok","r-mid","r-ko");if(r)c.classList.add("r-"+r);c.querySelectorAll(".rate").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.r===r)))});
   if(k==="rookie")updateRookieCreate();
+  if(k==="ppa")updatePpaSave();
 }
 function prefillExaminer(k){
   const f=$("#"+k+"-f-examiner");if(f&&!f.value&&me)f.value=me.name||"";
   if(k==="rookie")fillRookieSup();
+  if(k==="ppa")renderPpaExtras();
 }
 
 /* créer la fiche agent directement depuis l'entretien Rookie */
@@ -1349,7 +1375,190 @@ async function createRookieFiche(){
   }catch(e){fail(e)}
   updateRookieCreate();
 }
+/* ---------- Test PPA : civil / agent, enregistrement, historique et cours ---------- */
+let ppaTab="exam",ppaSavedKey="",ppaHistQ="",ppas=[];
+const PPA_TYPES={civil:"Civil",agent:"Agent"};
+const normName=n=>String(n||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+function ppaResult(){
+  const X=EXAMS.ppa,R=ratings.ppa||[],P={ok:1,mid:.5,ko:0};
+  const rated=R.filter(r=>r!==null).length,score=R.reduce((t,r)=>t+(r?P[r]:0),0);
+  const complete=rated===X.Q.length,elim=X.Q.some((it,i)=>it.e&&R[i]==="ko");
+  return {score,max:X.max,complete,elim,done:complete||elim,ok:!elim&&complete&&score>=X.pass,ratings:[...R]};
+}
+function ppaWho(){
+  if($("#ppa-type").value==="agent"){const a=agents.find(x=>x.id===$("#ppa-agent").value);return {type:"agent",agentId:a?a.id:null,name:a?a.name:""}}
+  return {type:"civil",agentId:null,name:($("#ppa-f-name").value||"").trim()};
+}
+const ppaKeyOf=p=>p.agentId?"a:"+p.agentId:"c:"+normName(p.name);
+const ppaOf=w=>ppas.filter(p=>ppaKeyOf(p)===ppaKeyOf(w)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+const fmtScore=p=>String(p.score).replace(".",",")+"/"+p.max;
+function ppaLine(p){
+  return el("li",{class:"entry "+(p.result==="ok"?"ppa-ok":"ppa-ko")},
+    el("span",{class:"tag"},p.result==="ok"?"Délivré":"Refusé"),
+    el("div",{class:"txt"},fmtScore(p)+(p.elim?" · question éliminatoire ratée":"")+(p.job?" · "+p.job:""),
+      el("span",{class:"meta"},fmtDate(p.date)+(p.examiner?" · examinateur : "+p.examiner:""))),
+    perm("admin")?el("button",{class:"x",type:"button","aria-label":"Supprimer ce passage",title:"Supprimer ce passage",onclick:ev=>{ev.stopPropagation();delPpa(p)}},"✕"):el("span"));
+}
+async function delPpa(p){
+  if(!perm("admin"))return;
+  if(delPpa.armed!==p.id){delPpa.armed=p.id;toast("Clique encore sur ✕ pour supprimer ce passage du PPA.");setTimeout(()=>{if(delPpa.armed===p.id)delPpa.armed=null},4000);return}
+  delPpa.armed=null;
+  try{await db.doc("ppa/"+p.id).delete();toast("Passage supprimé")}catch(e){fail(e)}
+}
+function setPpaTab(t){
+  ppaTab=t;
+  $("#ppa-exam").hidden=t!=="exam";$("#ppa-cours").hidden=t!=="cours";$("#ppa-hist").hidden=t!=="hist";
+  document.querySelectorAll("#ppa-tabs .chip").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.t===t)));
+  renderPpaExtras();
+}
+function renderPpaExtras(){
+  if(!$("#ppa-type"))return;
+  // menu des agents
+  const sel=$("#ppa-agent"),cur=sel.value;
+  sel.replaceChildren(el("option",{value:""},"— Choisir l'agent —"),...agentOpts(agents,cur));
+  sel.value=agents.some(a=>a.id===cur)?cur:"";
+  const isAgent=$("#ppa-type").value==="agent";
+  sel.hidden=!isAgent;$("#ppa-f-name").hidden=isAgent;
+  // passages précédents de la personne choisie
+  const w=ppaWho(),box=$("#ppa-person");box.replaceChildren();
+  if(w.name){
+    const list=ppaOf(w);
+    box.append(el("div",{class:"ppa-person-head"},el("b",{},w.name),el("span",{class:"fchip"},PPA_TYPES[w.type]),
+      el("span",{class:"sup-line"},list.length?"A déjà passé le PPA "+(list.length>1?list.length+" fois":"une fois")+" :":"Premier passage du PPA.")));
+    if(list.length)box.append(el("ul",{class:"entries"},list.slice(0,5).map(ppaLine)));
+  }
+  box.hidden=!w.name;
+  updatePpaSave();
+  if(ppaTab==="hist")renderPpaHist();
+}
+function updatePpaSave(){
+  const t=$("#ppa-save-txt"),b=$("#ppa-save-btn");if(!t||!b)return;
+  const r=ppaResult(),w=ppaWho();
+  const key=JSON.stringify([w.type,w.agentId,normName(w.name),r.ratings]);
+  let msg,can=false;
+  if(!w.name)msg=w.type==="agent"?"Choisis l'agent en haut du questionnaire pour pouvoir enregistrer son résultat.":"Écris le nom du civil en haut du questionnaire pour pouvoir enregistrer son résultat.";
+  else if(!r.done)msg="Note toutes les questions pour pouvoir enregistrer le résultat dans l'historique.";
+  else if(ppaSavedKey===key)msg="Résultat enregistré dans l'historique"+(w.type==="agent"?" et dans le registre de l'agent.":".");
+  else{msg=(r.ok?"Permis délivré":"Permis refusé")+" ("+String(r.score).replace(".",",")+"/"+r.max+(r.elim?", question éliminatoire ratée":"")+"). Enregistre-le dans l'historique"+(w.type==="agent"?" et le registre de l'agent.":".");can=true}
+  t.textContent=msg;b.disabled=!can||!perm("ppa");
+}
+async function savePpa(){
+  if(!perm("ppa"))return;
+  const r=ppaResult(),w=ppaWho();if(!w.name||!r.done)return;
+  const key=JSON.stringify([w.type,w.agentId,normName(w.name),r.ratings]);
+  if(ppaSavedKey===key)return;
+  const d={type:w.type,agentId:w.agentId||null,name:w.name,job:($("#ppa-f-job").value||"").trim(),
+    examiner:($("#ppa-f-examiner").value||"").trim()||me.name||me.id,date:$("#ppa-f-date").value||today(),
+    score:r.score,max:r.max,result:r.ok?"ok":"ko",elim:r.elim,answers:r.ratings.map(x=>x||""),createdAt:Date.now(),by:me.id,byName:me.name||me.id};
+  $("#ppa-save-btn").disabled=true;
+  try{
+    await db.collection("ppa").add(d);ppaSavedKey=key;
+    toast("PPA enregistré : "+(r.ok?"permis délivré":"permis refusé")+" pour "+w.name);
+    if(w.agentId){notify(w.agentId,"Ton test PPA : "+(r.ok?"permis délivré":"permis refusé")+" ("+fmtScore(d)+").",w.agentId);
+      const ag=agents.find(x=>x.id===w.agentId);if(ag&&ag.supervisor)notify(ag.supervisor,w.name+", que tu supervises, a passé le PPA : "+(r.ok?"délivré":"refusé")+".",w.agentId)}
+  }catch(e){fail(e)}
+  renderPpaExtras();
+}
+function renderPpaHist(){
+  const root=$("#ppa-hist-list");if(!root)return;
+  keepFocus(()=>{
+    root.replaceChildren();
+    const q=normName(ppaHistQ);
+    const groups=new Map();
+    ppas.forEach(p=>{const k=ppaKeyOf(p);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p)});
+    let list=[...groups.values()].map(l=>l.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)));
+    list=list.filter(l=>!q||normName(l[0].agentId?agentName(l[0].agentId)||l[0].name:l[0].name).includes(q));
+    list.sort((a,b)=>(b[0].createdAt||0)-(a[0].createdAt||0));
+    $("#ppa-hist-count").textContent=plural(ppas.length,"passage")+" · "+plural(groups.size,"personne");
+    if(!ppas.length){root.append(el("div",{class:"state"},"Aucun PPA enregistré pour l'instant. Termine un questionnaire puis clique sur « Enregistrer le résultat »."));return}
+    if(!list.length){root.append(el("div",{class:"state"},"Personne ne correspond à cette recherche."));return}
+    list.forEach(l=>{
+      const last=l[0],isAg=!!last.agentId&&agents.some(a=>a.id===last.agentId);
+      const nm=last.agentId?(agentName(last.agentId)||last.name):last.name;
+      root.append(el("article",{class:"agent ppa-card"},
+        el("div",{class:"agent-top"},el("div",{class:"mono-ini","aria-hidden":"true"},initials(nm)),
+          el("div",{class:"agent-id"},el("div",{class:"rank"},last.agentId?"Agent"+(isAg?" · "+gradeLabel((agents.find(a=>a.id===last.agentId)||{}).grade):""):"Civil"),el("h3",{},nm),
+            el("div",{class:"sup-line"},plural(l.length,"passage")+" · dernier le "+fmtDate(last.date))),
+          el("div",{class:"pills"},el("span",{class:"fchip "+(last.result==="ok"?"valide":"echec")},last.result==="ok"?"Permis délivré":"Permis refusé"))),
+        el("ul",{class:"entries",style:"padding-bottom:12px"},l.map(ppaLine)),
+        isAg?el("div",{class:"agent-foot"},el("button",{type:"button",onclick:()=>openAgent(last.agentId,null)},"Voir la fiche de l'agent")):null));
+    });
+  });
+}
+const PPA_COURS=`
+<div class="cours">
+  <section class="panel"><h3>Le permis de port d'arme (PPA)</h3>
+    <p>Le PPA autorise un civil ou un agent à porter une arme en ville. Avant de le délivrer, l'examinateur vérifie trois choses : que la personne a une <b>raison sérieuse</b> d'en avoir besoin, qu'elle <b>connaît la loi</b> (légitime défense, lieux interdits) et qu'elle sait <b>manipuler une arme sans danger</b> (ISTC, CEVITAL).</p>
+    <p>Le questionnaire compte 11 questions notées Correct (1 point), Partiel (0,5) ou Faux (0). Le permis est délivré à partir de <b>8,5/11</b>, sauf si une question <span class="elim">Éliminatoire</span> est notée Faux : dans ce cas il est refusé, quelle que soit la note.</p></section>
+
+  <section class="panel"><h3>La légitime défense</h3>
+    <p>On peut se défendre, soi-même ou quelqu'un d'autre, seulement si les quatre conditions sont réunies en même temps :</p>
+    <ul><li><b>Une attaque injuste</b> : la personne en face n'a aucun droit d'agir ainsi.</li>
+    <li><b>Actuelle</b> : la riposte a lieu pendant l'attaque, pas avant (« il allait peut-être tirer ») ni après (vengeance).</li>
+    <li><b>Nécessaire</b> : il n'y a pas d'autre moyen raisonnable de se protéger (fuir, se mettre à l'abri, appeler la police).</li>
+    <li><b>Proportionnée</b> : la riposte est à la mesure de la menace. On ne répond pas à une insulte ou à une bousculade par une arme à feu.</li></ul>
+    <p class="cours-warn">Ce n'est jamais de la légitime défense : tirer sur quelqu'un qui s'enfuit, répondre à des menaces verbales, sortir son arme pour impressionner.</p></section>
+
+  <section class="panel"><h3>ISTC : Instruction sur le Tir de Combat</h3>
+    <p>Les quatre règles de sécurité à respecter à chaque fois qu'on touche une arme :</p>
+    <ol><li><b>Une arme est toujours considérée comme chargée</b>, même si on vient de la vider.</li>
+    <li><b>Ne jamais pointer, ni laisser pointer, le canon</b> sur quelque chose ou quelqu'un qu'on ne veut pas détruire.</li>
+    <li><b>L'index reste hors de la détente</b>, le long de l'arme, tant que la visée n'est pas sur l'objectif.</li>
+    <li><b>Être sûr de son objectif et de son environnement</b> : savoir ce qu'il y a autour et derrière la cible.</li></ol></section>
+
+  <section class="panel"><h3>CEVITAL : les 7 temps du tir</h3>
+    <p>Le CEVITAL décrit l'ordre des gestes à faire pour tirer en sécurité. Chaque lettre est une étape :</p>
+    <table class="bulk-table cevital"><tbody>
+      <tr><td><b>C</b></td><td><b>Certitude</b></td><td>Identifier la cible : qui est-ce, à quelle distance, l'arme porte-t-elle jusque-là, le tir est-il possible sans danger pour les autres ? Décider de tirer ou non.</td></tr>
+      <tr><td><b>E</b></td><td><b>Élévation</b></td><td>Lever l'arme vers l'objectif, à deux mains, en revérifiant la situation.</td></tr>
+      <tr><td><b>V</b></td><td><b>Visée</b></td><td>Aligner les organes de visée sur la cible.</td></tr>
+      <tr><td><b>I</b></td><td><b>Index</b></td><td>Placer l'index sur la détente, seulement maintenant que la visée est alignée.</td></tr>
+      <tr><td><b>T</b></td><td><b>Tir</b></td><td>Presser la détente de façon continue jusqu'au départ du coup.</td></tr>
+      <tr><td><b>A</b></td><td><b>Analyse</b></td><td>Sortir l'index de la détente, baisser l'arme à 45° et regarder si la menace est arrêtée. Décider de reprendre le tir ou non.</td></tr>
+      <tr><td><b>L</b></td><td><b>Latéral</b></td><td>Balayer l'environnement à gauche et à droite : y a-t-il une autre menace, un blessé, un témoin ? Selon les serveurs, le L veut aussi dire « Liaison » : prévenir par radio et rendre compte.</td></tr>
+    </tbody></table></section>
+
+  <section class="panel"><h3>Lieux où l'arme est interdite</h3>
+    <p>Même avec un permis, on n'entre pas armé dans les bâtiments publics (commissariat, mairie, tribunal, hôpital), dans les banques, ni dans tout lieu signalé comme interdit aux armes. Ces règles peuvent varier selon la loi de la ville : l'examinateur les adapte si besoin.</p></section>
+
+  <section class="panel"><h3>Les bons réflexes du porteur d'arme</h3>
+    <ul><li><b>Alcool et drogue</b> : jamais d'arme sur soi après avoir bu ou consommé. Si on sait qu'on va boire, on laisse l'arme chez soi.</li>
+    <li><b>Contrôle de police</b> : annoncer tout de suite qu'on est armé et où se trouve l'arme, garder les mains visibles, ne pas toucher l'arme, suivre les instructions et présenter son permis.</li>
+    <li><b>L'arme est personnelle</b> : on ne la prête jamais, même « quelques jours ». Une perte ou un vol se déclare tout de suite à la police.</li>
+    <li><b>Menaces ou insultes</b> : on ne sort pas l'arme. On s'éloigne, on évite le conflit et on appelle la police si ça continue.</li>
+    <li><b>Braquage ou fusillade</b> : sa sécurité d'abord. On se met à l'abri, on ne joue pas au héros, on ne poursuit personne. L'arme ne sert qu'en cas de danger de mort immédiat.</li></ul></section>
+
+  <section class="panel"><h3>Pour un agent du LSPD</h3>
+    <p>Après un tir, l'agent prévient immédiatement à la radio et son superviseur. Il fait ensuite un rapport. La légitime défense s'applique à lui comme à tout le monde : la riposte reste nécessaire et proportionnée.</p></section>
+</div>`;
+
 buildExam("ppa");buildExam("rookie");
+(function(){
+  // onglets du Test PPA : Questionnaire / Cours / Historique
+  const root=$("#v-ppa"),head=root.querySelector(".view-head");
+  const exam=el("div",{id:"ppa-exam"});[...root.children].filter(c=>c!==head).forEach(c=>exam.append(c));
+  const tabs=el("div",{class:"filters",id:"ppa-tabs",role:"group","aria-label":"Partie du Test PPA",style:"margin:0 0 14px"},
+    [["exam","Questionnaire"],["cours","Cours"],["hist","Historique"]].map(([t,l])=>el("button",{class:"chip",type:"button","data-t":t,"aria-pressed":String(t==="exam"),onclick:()=>setPpaTab(t)},l)));
+  const cours=el("div",{id:"ppa-cours",hidden:true});cours.innerHTML=PPA_COURS;
+  const q=el("input",{type:"search",id:"ppa-hq",placeholder:"Rechercher une personne…","aria-label":"Rechercher une personne"});
+  q.addEventListener("input",()=>{ppaHistQ=q.value;renderPpaHist()});
+  const hist=el("div",{id:"ppa-hist",hidden:true},el("div",{class:"toolbar"},q,el("span",{class:"sup-line",id:"ppa-hist-count"})),el("div",{class:"grid",id:"ppa-hist-list"}));
+  root.append(tabs,exam,cours,hist);
+  // champ Civil / agent
+  const nameIn=$("#ppa-f-name"),field=nameIn.closest(".field");
+  const type=el("select",{id:"ppa-type","aria-label":"Civil ou agent"},el("option",{value:"civil"},"Civil"),el("option",{value:"agent"},"Agent (forces de l'ordre)"));
+  const ag=el("select",{id:"ppa-agent","aria-label":"Agent",hidden:true});
+  field.append(el("div",{class:"ppa-who"},type,nameIn,ag));
+  type.addEventListener("change",()=>{ppaSavedKey="";renderPpaExtras()});
+  ag.addEventListener("change",()=>{ppaSavedKey="";renderPpaExtras()});
+  nameIn.addEventListener("input",()=>renderPpaExtras());
+  $("#v-ppa .candidate").after(el("div",{class:"ppa-person",id:"ppa-person",hidden:true}));
+  // enregistrement du résultat
+  $("#v-ppa .note").before(el("section",{class:"sheet create-fiche",style:"margin-top:2rem"},
+    el("span",{class:"grow",id:"ppa-save-txt"}),
+    el("button",{class:"primary",type:"button",id:"ppa-save-btn",onclick:savePpa},"Enregistrer le résultat")));
+  updatePpaSave();
+})();
 (function(){
   const lab={style:"display:flex;gap:6px;align-items:center;font-size:.8rem;color:var(--muted)"};
   const sel=el("select",{id:"rk-sup","aria-label":"Officier superviseur du futur Rookie",onchange:()=>{sel.dataset.touched="1"}});
@@ -1695,7 +1904,7 @@ document.addEventListener("click",ev=>{const p=$("#notif-panel");if(!p.hidden&&!
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("#notif-panel").hidden)toggleNotifPanel(false)});
 
 /* ---------- démarrage ---------- */
-function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];loaded.acc=false;detail=null;if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";loaded.acc=false;detail=null;if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
@@ -1717,6 +1926,7 @@ function startListeners(){
   },e=>{console.error(e);$("#l-err").textContent="Impossible de charger les comptes. Vérifie les règles Firestore.";}));
   unsubs.push(db.collection("agents").onSnapshot(s=>{agents=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>toast("Impossible de charger les agents.")));
   unsubs.push(db.collection("criteria").onSnapshot(s=>{criteria={};s.docs.forEach(d=>criteria[d.id]=d.data());renderShell()},()=>{}));
+  unsubs.push(db.collection("ppa").onSnapshot(s=>{ppas=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("blames").onSnapshot(s=>{blames=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>{}));
   unsubs.push(db.collection("entries").onSnapshot(s=>{entries=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>toast("Impossible de charger les notes.")));
 
