@@ -1,43 +1,48 @@
 rules_version = '2';
-// Règles de sécurité Firestore pour l'Intranet LSPD.
+// Règles de sécurité Firestore pour l'Intranet LSPD (version sécurisée).
 // À coller dans Firebase > Firestore Database > Règles, puis « Publier ».
+// Tout ce qui n'est pas autorisé ici est refusé.
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // ---------- identité ----------
     function signedIn() { return request.auth != null; }
-    // Propriétaire principal
     function isMainOwner() { return signedIn() && request.auth.uid == "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2"; }
-    // Propriétaire principal ou copropriétaire (coché par le propriétaire principal)
-    function isOwner() {
-      return isMainOwner() || (hasUser() && myAccount().get('coowner', false) == true && myAccount().get('disabled', false) != true);
-    }
-    function coRole(d) { return d.get('coowner', false) == true; }
     function hasUser() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function myLogin() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.login; }
+    function myAccountExists() { return exists(/databases/$(database)/documents/accounts/$(myLogin())); }
     function myAccount() { return get(/databases/$(database)/documents/accounts/$(myLogin())).data; }
-    function active() { return hasUser() && myAccount().get('disabled', false) != true; }
+    // le lien uid -> identifiant doit correspondre au compte (empêche de « se brancher » sur le compte d'un autre)
+    function linked() { return hasUser() && myAccountExists() && myAccount().get('uid', '') == request.auth.uid; }
+    function active() { return linked() && myAccount().get('disabled', false) != true; }
+    function isOwner() { return isMainOwner() || (active() && myAccount().get('coowner', false) == true); }
     function can(p) {
       return isOwner() || (active() && (
         myAccount().get('perms', {}).get('admin', false) == true ||
         myAccount().get('perms', {}).get(p, false) == true));
     }
-    // Rôle à part (jamais donné automatiquement par « Panel administration »)
-    function hasRole(p) {
-      return isOwner() || (active() && myAccount().get('perms', {}).get(p, false) == true);
-    }
-    // « Voir les mots de passe » ne peut être donné ou retiré que par le propriétaire
-    function pwRole(d) { return d.get('perms', {}).get('pwview', false) == true; }
-
-    // Fiche agent reliée au compte connecté
+    // rôle à part (jamais donné automatiquement par « Panel administration »)
+    function hasRole(p) { return isOwner() || (active() && myAccount().get('perms', {}).get(p, false) == true); }
     function myAgent() { return myAccount().get('agentId', null); }
-    // Le compte connecté est-il l'officier superviseur de cette fiche ?
+
+    // ---------- outils ----------
+    function str(v, max) { return v is string && v.size() <= max; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function coRole(d) { return d.get('coowner', false) == true; }
+    function ownerDoc(d) { return d.get('owner', false) == true; }
+    function pwRole(d) { return d.get('perms', {}).get('pwview', false) == true; }
+    function privileged(d) {
+      return ownerDoc(d) || coRole(d) || pwRole(d) ||
+        d.get('perms', {}).get('admin', false) == true || d.get('perms', {}).get('blame', false) == true;
+    }
+    function acc(login) { return get(/databases/$(database)/documents/accounts/$(login)).data; }
+    function accExists(login) { return exists(/databases/$(database)/documents/accounts/$(login)); }
+
     function supervises(agentId) {
       return active() && myAgent() != null && agentId != myAgent() &&
         exists(/databases/$(database)/documents/agents/$(agentId)) &&
         get(/databases/$(database)/documents/agents/$(agentId)).data.get('supervisor', null) == myAgent();
     }
-
-    // Ordre des grades (doit correspondre à la liste GRADES de index.html)
     function gi(g) {
       return {'rookie': 0, 'officier1': 1, 'officier2': 2, 'officier3': 3, 'slo': 4, 'sergent': 5,
               'sergentchef': 6, 'lieutenant': 7, 'lieutenantchef': 8, 'capitaine': 9, 'commandant': 10}.get(g, -1);
@@ -46,122 +51,154 @@ service cloud.firestore {
       return myAgent() != null && exists(/databases/$(database)/documents/agents/$(myAgent()))
         ? gi(get(/databases/$(database)/documents/agents/$(myAgent())).data.grade) : -1;
     }
-    // Montée en grade d'un cran, faite par un supérieur (grade au-dessus du nouveau grade)
     function promotes(id) {
       return active() && id != myAgent() &&
         gi(request.resource.data.grade) == gi(resource.data.grade) + 1 &&
         myGradeIdx() > gi(request.resource.data.grade) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['grade', 'status', 'lastPromotion']);
+        changed().hasOnly(['grade', 'status', 'lastPromotion']);
     }
 
-    // Lien entre le compte Firebase (uid) et l'identifiant
+    // ---------- lien uid -> identifiant ----------
+    // Créé seulement après le compte, et seulement s'il pointe vers le bon compte.
     match /users/{uid} {
-      allow read: if signedIn();
-      allow write: if can('admin');
+      allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if can('admin') &&
+        request.resource.data.keys().hasOnly(['login']) && str(request.resource.data.login, 40) &&
+        accExists(request.resource.data.login) && acc(request.resource.data.login).get('uid', '') == uid;
+      // on ne peut supprimer qu'un lien devenu inutile (compte supprimé ou mot de passe réinitialisé)
+      allow delete: if isMainOwner() || (can('admin') &&
+        (!accExists(resource.data.login) || acc(resource.data.login).get('uid', '') != uid));
     }
 
-    // Identifiant -> adresse de connexion (change après une réinitialisation de mot de passe).
-    // Lisible avant la connexion, un identifiant à la fois (pas de liste).
+    // ---------- identifiant -> adresse de connexion ----------
     match /logins/{login} {
       allow get: if true;
       allow list: if false;
-      allow write: if can('admin');
+      allow create, update: if can('admin') &&
+        (isOwner() || !accExists(login) || !(ownerDoc(acc(login)) || coRole(acc(login)))) &&
+        request.resource.data.keys().hasOnly(['email']) && str(request.resource.data.email, 120);
+      allow delete: if can('admin') &&
+        (isOwner() || !accExists(login) || !(ownerDoc(acc(login)) || coRole(acc(login))));
     }
 
-    // Comptes : lisibles par les connectés, gérés par les admins.
-    // Le compte du propriétaire ne peut être supprimé que par lui.
-    // Un agent peut seulement passer son propre "mustChange" à false.
+    // ---------- comptes ----------
     match /accounts/{login} {
-      allow read: if signedIn();
-      allow create: if can('admin') && (isOwner() || !pwRole(request.resource.data)) &&
-        (isMainOwner() || !coRole(request.resource.data));
-      // propriétaire principal : tout ; les autres ne suppriment ni le propriétaire ni un copropriétaire
-      allow delete: if isMainOwner() || (can('admin') && resource.data.get('owner', false) != true && !coRole(resource.data));
-      // seul le propriétaire principal donne/retire « Copropriétaire » ; un copropriétaire n'est modifiable que par un propriétaire
+      allow read: if active() || isOwner();
+      allow create: if can('admin') && login.matches('^[a-z0-9._-]{2,40}$') &&
+        str(request.resource.data.name, 60) && str(request.resource.data.uid, 128) &&
+        (isOwner() || !pwRole(request.resource.data)) &&
+        (isMainOwner() || (!coRole(request.resource.data) && !ownerDoc(request.resource.data)));
+      allow delete: if isMainOwner() || (can('admin') && !ownerDoc(resource.data) && !coRole(resource.data) && login != myLogin());
       allow update: if (can('admin') &&
+          // « Voir les mots de passe » : seulement un propriétaire
           (isOwner() || pwRole(request.resource.data) == pwRole(resource.data)) &&
-          (isMainOwner() || coRole(request.resource.data) == coRole(resource.data)) &&
-          (isOwner() || !coRole(resource.data))) || (
-        active() && myLogin() == login &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChange']) &&
-        request.resource.data.mustChange == false);
+          // « Copropriétaire » et « propriétaire » : seulement le propriétaire principal
+          (isMainOwner() || (coRole(request.resource.data) == coRole(resource.data) && ownerDoc(request.resource.data) == ownerDoc(resource.data))) &&
+          // un admin ne touche pas aux comptes des propriétaires
+          (isOwner() || (!coRole(resource.data) && !ownerDoc(resource.data))) &&
+          // un admin ne modifie pas son propre compte (pas d'auto-promotion)
+          (isOwner() || login != myLogin()) &&
+          // réinitialiser le mot de passe d'un compte à responsabilités : seulement un propriétaire
+          (isOwner() || !changed().hasAny(['uid']) || !privileged(resource.data)) &&
+          (!changed().hasAny(['name']) || str(request.resource.data.name, 60))
+        ) || (
+          // l'agent lui-même : seulement passer « mot de passe provisoire » à non
+          active() && myLogin() == login &&
+          changed().hasOnly(['mustChange']) && request.resource.data.mustChange == false);
     }
 
-    // Fiches agents
-    //  - propriétaire / « Panel administration » : tout, y compris corriger un grade
-    //  - « Modifier les fiches » : tout sauf le grade
-    //  - supérieur : montée en grade d'un cran
-    //  - « Entretien Rookie » : peut créer une fiche Rookie depuis l'entretien
-    //  - formations (champ formations) : propriétaire et « Panel administration » uniquement
-    //  - superviseur : remarques, critères acquis et statut des agents qu'il supervise
+    // ---------- fiches agents ----------
     match /agents/{id} {
       allow read: if active() || isOwner();
-      allow create: if can('edit') || (can('rookie') && request.resource.data.grade == 'rookie');
-      allow update: if can('admin') || promotes(id) ||
-        (can('edit') && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['grade', 'lastPromotion', 'formations'])) ||
-        (supervises(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acquired', 'status']));
+      allow create: if str(request.resource.data.name, 60) && request.resource.data.name.size() > 0 &&
+        (request.resource.data.get('matricule', null) == null || str(request.resource.data.matricule, 20)) &&
+        (can('edit') || (can('rookie') && request.resource.data.grade == 'rookie' &&
+          request.resource.data.keys().hasOnly(['name', 'grade', 'order', 'supervisor', 'discord', 'interview'])));
+      allow update: if (!changed().hasAny(['name']) || (str(request.resource.data.name, 60) && request.resource.data.name.size() > 0)) &&
+        (!changed().hasAny(['matricule']) || request.resource.data.matricule == null || str(request.resource.data.matricule, 20)) &&
+        (can('admin') || promotes(id) ||
+          (can('edit') && !changed().hasAny(['grade', 'lastPromotion', 'formations'])) ||
+          (supervises(id) && changed().hasOnly(['acquired', 'status'])));
       allow delete: if can('edit');
     }
 
-    // Remarques (générales ou liées à une formation)
+    // ---------- remarques ----------
     match /entries/{id} {
       allow read: if active() || isOwner();
-      // remarque générale : « Modifier les fiches » ou superviseur ; remarque de formation : admins
-      allow create: if request.resource.data.get('formation', null) == null
-        ? (can('edit') || supervises(request.resource.data.agentId))
-        : can('admin');
-      allow update: if can('admin');
+      allow create: if str(request.resource.data.note, 1000) && request.resource.data.agentId is string &&
+        (isOwner() || request.resource.data.by == myLogin()) &&
+        (request.resource.data.get('formation', null) == null
+          ? (can('edit') || supervises(request.resource.data.agentId))
+          : can('admin'));
+      allow update: if can('admin') && str(request.resource.data.note, 1000);
       allow delete: if resource.data.get('formation', null) == null
         ? (can('edit') || supervises(resource.data.agentId))
         : can('admin');
     }
 
-    // Blâmes : donnés et retirés uniquement avec le rôle « Blâmes » (et par le propriétaire)
+    // ---------- blâmes : rôle « Blâmes » ----------
     match /blames/{id} {
       allow read: if active() || isOwner();
-      allow create: if hasRole('blame') && request.resource.data.reason is string && request.resource.data.reason.size() > 0;
+      allow create: if hasRole('blame') && str(request.resource.data.reason, 500) &&
+        request.resource.data.reason.size() > 0 && request.resource.data.agentId is string &&
+        (isOwner() || request.resource.data.agentId != myAgent());
       allow update: if false;
       allow delete: if hasRole('blame');
     }
 
-    // Critères de passage (id = grade) et modules de formation (id = f-marie, f-henri, f-bravo)
+    // ---------- critères de grade et modules de formation ----------
     match /criteria/{id} {
       allow read: if active() || isOwner();
-      allow write: if id.matches('f-.*') ? can('admin') : can('edit');
+      allow create, update: if request.resource.data.items is list && request.resource.data.items.size() <= 60 &&
+        (id.matches('f-.*') ? can('admin') : can('edit'));
+      allow delete: if id.matches('f-.*') ? can('admin') : can('edit');
     }
 
-    // Notifications : chacun lit, marque comme lues et supprime les siennes (celles de sa fiche agent)
+    // ---------- notifications ----------
     match /notifications/{id} {
       allow read: if isOwner() || (active() && resource.data.agentId == myAgent());
       allow create: if (active() || isOwner()) &&
+        request.resource.data.keys().hasOnly(['agentId', 'text', 'link', 'createdAt', 'by', 'read']) &&
         request.resource.data.agentId is string &&
-        request.resource.data.text is string && request.resource.data.text.size() <= 400 &&
-        request.resource.data.read == false;
-      allow update: if (isOwner() || (active() && resource.data.agentId == myAgent())) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+        exists(/databases/$(database)/documents/agents/$(request.resource.data.agentId)) &&
+        str(request.resource.data.text, 400) && request.resource.data.read == false;
+      allow update: if (isOwner() || (active() && resource.data.agentId == myAgent())) && changed().hasOnly(['read']);
       allow delete: if isOwner() || (active() && resource.data.agentId == myAgent());
     }
 
-    // Historique des tests PPA : lisible par tous les connectés, enregistré avec la permission « Test PPA »,
-    // supprimé par les admins
+    // ---------- historique des PPA ----------
     match /ppa/{id} {
       allow read: if active() || isOwner();
-      allow create: if can('ppa') && request.resource.data.name is string &&
-        request.resource.data.score is number && request.resource.data.result in ['ok', 'ko'];
+      allow create: if can('ppa') && str(request.resource.data.name, 60) &&
+        request.resource.data.score is number && request.resource.data.result in ['ok', 'ko'] &&
+        (isOwner() || request.resource.data.by == myLogin());
       allow update: if false;
       allow delete: if can('admin');
     }
 
-    // Mots de passe provisoires : lisibles par le propriétaire et le rôle « Voir les mots de passe »
-    // Civils : armes (numéros de série) des civils ayant réussi le PPA
+    // ---------- civils et armes ----------
     match /civils/{id} {
       allow read: if active() || isOwner();
-      allow write: if can('ppa');
+      allow create, update: if can('ppa') && str(request.resource.data.name, 60) &&
+        request.resource.data.weapons is list && request.resource.data.weapons.size() <= 50;
+      allow delete: if can('ppa');
     }
 
+    // ---------- journal de sécurité (personne ne peut le modifier) ----------
+    match /audit/{id} {
+      allow read: if isOwner();
+      allow create: if (active() || isOwner()) &&
+        request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time &&
+        str(request.resource.data.action, 200) && str(request.resource.data.target, 200);
+      allow update: if false;
+      allow delete: if isMainOwner();
+    }
+
+    // ---------- mots de passe provisoires ----------
     match /pwview/{login} {
       allow read: if hasRole('pwview');
-      allow write: if can('admin');
+      allow create, update: if can('admin') && (isOwner() || !accExists(login) || !privileged(acc(login)));
+      allow delete: if can('admin') && (isOwner() || !accExists(login) || !privileged(acc(login)));
     }
   }
 }

@@ -7,6 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <meta name="theme-color" content="#0f1d3b">
+<!-- Sécurité : le navigateur n'accepte que les sources utiles au site (scripts Firebase, polices Google) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 [hidden]{display:none!important}
@@ -358,6 +361,15 @@ button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad
 .bulk-table td{padding:6px 8px;border-bottom:1px solid var(--line)}
 .bulk-table code{font-family:var(--f-mono);color:var(--gold-ink)}
 .bulk-table tr.err td{color:var(--bad)}
+.audit-box{margin-bottom:18px}
+.audit-box summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;list-style:none}
+.audit-box summary::-webkit-details-marker{display:none}
+.audit-box summary::before{content:"▸";color:var(--gold)}
+.audit-box[open] summary::before{content:"▾"}
+.audit-box[open] summary{margin-bottom:10px}
+.audit-table{max-height:420px;display:block;overflow:auto}
+.audit-table td{vertical-align:top}
+.audit-table .nowrap{white-space:nowrap;font-family:var(--f-code);font-size:.8rem}
 .reset-row{padding-top:10px;border-top:1px dashed var(--line)}
 .reset-row .grow{flex:1;min-width:180px}
 .foot-note{color:var(--muted);font-size:.82rem;margin-top:18px;max-width:70ch}
@@ -626,6 +638,12 @@ select option:disabled{color:#93a0b9!important}
         <div class="acc-row" style="margin-top:10px"><button type="button" id="bulk-copy">Copier la liste</button></div>
       </div>
     </section>
+    <details class="panel audit-box" id="audit-box" hidden>
+      <summary><b>Journal de sécurité</b><span class="sup-line" id="audit-count"></span></summary>
+      <p class="bulk-txt">Les actions sensibles sont enregistrées ici : connexions, comptes créés ou supprimés, permissions modifiées, mots de passe réinitialisés, blâmes, suppressions. Personne ne peut modifier ni effacer ces lignes, sauf le propriétaire principal. Seuls le propriétaire et les copropriétaires voient ce journal.</p>
+      <div class="toolbar" style="margin-bottom:10px"><input type="search" id="audit-q" placeholder="Rechercher une personne ou une action…" aria-label="Rechercher dans le journal"></div>
+      <div id="audit-list"></div>
+    </details>
     <div class="notice" id="import-box" hidden>
       Le registre est vide. Tu peux importer les agents et les critères de l'ancienne version du site.
       <button type="button" id="import-btn" style="margin-left:8px">Importer l'ancien registre</button>
@@ -663,6 +681,8 @@ select option:disabled{color:#93a0b9!important}
 <div class="toast" id="toast" hidden></div>
 
 <script>
+/* Sécurité : le site refuse d'être affiché à l'intérieur d'un autre site (piège à clics) */
+if(window.top!==window.self){document.documentElement.style.display="none";try{window.top.location=window.self.location.href}catch(e){}}
 /* Filet de sécurité : si le script principal ne démarre pas, on affiche pourquoi au lieu de rester sur « Chargement… » */
 (function(){
   var shown=false;
@@ -688,7 +708,7 @@ select option:disabled{color:#93a0b9!important}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,initializeAuth,inMemoryPersistence,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword,updatePassword,reauthenticateWithCredential,EmailAuthProvider} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,doc,setDoc,deleteDoc,collection,addDoc,onSnapshot,deleteField,getDoc,query as fsQuery,where as fsWhere} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,doc,setDoc,deleteDoc,collection,addDoc,onSnapshot,deleteField,getDoc,serverTimestamp,query as fsQuery,where as fsWhere} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* =====================================================================
    CONFIGURATION — à remplir (voir LISEZMOI.md)
@@ -833,7 +853,8 @@ function renderShell(){
     signOut(auth);
   }
   const logged=!!me;
-  if(authUser){syncNotifListener();syncPwListener()}
+  if(authUser){syncNotifListener();syncPwListener();syncAuditListener()}
+  if(me&&pendingLoginAudit){pendingLoginAudit=false;audit("Connexion","")}
   $("#v-login").hidden=logged;$("#app").hidden=!logged;$("#who").hidden=!logged;
   if(!logged){if(detail)closeAgent();return}
   $("#who-name").textContent=me.name||me.id;
@@ -866,11 +887,12 @@ $("#login-form").addEventListener("submit",async ev=>{
   if(!id.includes("@")){try{const m=await db.doc("logins/"+id).get();if(m&&m.email)email=m.email}catch(e){console.error(e)}}
   try{
     idleStore.set(Date.now());lastAct=Date.now();
+    pendingLoginAudit=true;
     await signInWithEmailAndPassword(auth,email,pw);
     $("#l-pw").value="";
     if(!location.hash)location.hash="fiche";
   }catch(e){
-    console.error(e);
+    console.error(e);pendingLoginAudit=false;
     const c=e&&e.code||"";
     err.textContent=
       c==="auth/too-many-requests"?"Trop d'essais. Attends quelques minutes avant de réessayer.":
@@ -1271,12 +1293,12 @@ async function promote(ctx,a){
   s.confirmPromo=false;
   try{
     await db.doc("agents/"+a.id).update({grade:nextG.id,status:null,lastPromotion:{from:a.grade,to:nextG.id,by:me.name||me.id,date:today()}});
-    toast(a.name+" monte au grade "+nextG.label);
+    toast(a.name+" monte au grade "+nextG.label);audit("Montée en grade",a.name+" : "+gradeLabel(a.grade)+" → "+nextG.label);
     notify(a.id,"Félicitations : tu passes "+nextG.label+" (validé par "+(me.name||me.id)+").",a.id);
     if(a.supervisor)notify(a.supervisor,a.name+", que tu supervises, passe "+nextG.label+".",a.id);
   }catch(e){fail(e)}
 }
-async function changeGrade(a,g){if(!perm("admin"))return;try{await db.doc("agents/"+a.id).update({grade:g});toast(a.name+" → "+gradeLabel(g))}catch(e){fail(e)}}
+async function changeGrade(a,g){if(!perm("admin"))return;try{await db.doc("agents/"+a.id).update({grade:g});toast(a.name+" → "+gradeLabel(g));audit("Grade corrigé",a.name+" : "+gradeLabel(a.grade)+" → "+gradeLabel(g))}catch(e){fail(e)}}
 async function delAgent(ctx,a){
   if(!perm("edit"))return;
   const s=st(ctx+a.id);
@@ -1287,7 +1309,7 @@ async function delAgent(ctx,a){
       for(const b of blames.filter(x=>x.agentId===a.id))await db.doc("blames/"+b.id).delete();
       for(const ac of accounts.filter(x=>x.agentId===a.id))await db.doc("accounts/"+ac.id).update({agentId:null});
     }
-    await db.doc("agents/"+a.id).delete();toast(a.name+" retiré du registre");
+    await db.doc("agents/"+a.id).delete();toast(a.name+" retiré du registre");audit("Agent retiré du registre",a.name);
     if(detail&&detail.id===a.id)closeAgent();
   }catch(e){fail(e)}
 }
@@ -1320,7 +1342,7 @@ async function addBlame(ctx,a){
   if(!canBlame())return;
   const s=st(ctx+a.id);const reason=(s.blText||"").trim();
   if(!reason){toast("Écris le motif du blâme.");return}
-  try{await db.collection("blames").add({agentId:a.id,reason,date:s.blDate||today(),createdAt:Date.now(),by:me.name||me.id});s.blText="";renderShell();toast("Blâme donné à "+a.name);
+  try{await db.collection("blames").add({agentId:a.id,reason,date:s.blDate||today(),createdAt:Date.now(),by:me.name||me.id});s.blText="";renderShell();toast("Blâme donné à "+a.name);audit("Blâme donné",a.name+" : "+reason.slice(0,120));
     notify(a.id,"Tu as reçu un blâme : « "+reason.slice(0,100)+(reason.length>100?"…":"")+" »",a.id);
     if(a.supervisor)notify(a.supervisor,a.name+", que tu supervises, a reçu un blâme.",a.id)}catch(e){fail(e)}
 }
@@ -1329,7 +1351,7 @@ async function delBlame(ctx,a,bid){
   const s=st(ctx+a.id);
   if(s.confirmBlame!==bid){s.confirmBlame=bid;renderShell();setTimeout(()=>{s.confirmBlame=null;renderShell()},4000);return}
   s.confirmBlame=null;
-  try{await db.doc("blames/"+bid).delete();toast("Blâme retiré")}catch(e){fail(e)}
+  try{const b=blames.find(x=>x.id===bid);await db.doc("blames/"+bid).delete();toast("Blâme retiré");audit("Blâme retiré",a.name+(b?" : "+String(b.reason).slice(0,120):""))}catch(e){fail(e)}
 }
 
 /* ---------- onglet Formations ---------- */
@@ -1583,7 +1605,7 @@ async function delPpa(p){
   if(!canDelPpa())return;
   if(ppaArmed!==p.id){armPpa(p.id);return}
   ppaArmed=null;
-  try{await db.doc("ppa/"+p.id).delete();toast("PPA supprimé")}catch(e){fail(e)}
+  try{await db.doc("ppa/"+p.id).delete();toast("PPA supprimé");audit("PPA supprimé",(p.agentId?agentName(p.agentId)||p.name:p.name)+" · "+fmtDate(p.date)+" · "+(p.result==="ok"?"délivré":"refusé"))}catch(e){fail(e)}
 }
 // supprime tous les PPA d'une personne (civil ou agent) ; pour un civil, aussi ses armes si demandé
 async function delPpaPerson(key,label,withCivil){
@@ -1596,6 +1618,7 @@ async function delPpaPerson(key,label,withCivil){
     for(const p of list)await db.doc("ppa/"+p.id).delete();
     if(withCivil){const ck=civKey(label);if(civils[ck])await db.doc("civils/"+ck).delete()}
     toast(withCivil?label+" supprimé des civils":plural(list.length,"PPA")+" supprimé"+(list.length>1?"s":"")+" pour "+label);
+    audit(withCivil?"Civil supprimé (PPA et armes)":"Tous les PPA supprimés",label+" · "+plural(list.length,"PPA"));
   }catch(e){fail(e)}
 }
 function setPpaTab(t){
@@ -1746,7 +1769,7 @@ async function addCivilWeapon(name,serial,model){
 }
 async function delCivilWeapon(name,wid){
   const k=civKey(name),cur=(civils[k]&&civils[k].weapons)||[];
-  try{await db.doc("civils/"+k).set({name,weapons:cur.filter(x=>x.id!==wid)});toast("Numéro de série retiré")}catch(e){fail(e)}
+  try{const w=cur.find(x=>x.id===wid);await db.doc("civils/"+k).set({name,weapons:cur.filter(x=>x.id!==wid)});toast("Numéro de série retiré");audit("Numéro de série retiré",name+(w?" · "+w.serial:""))}catch(e){fail(e)}
 }
 function renderCivils(){
   const root=$("#v-civils");const can=canCivil();
@@ -1876,7 +1899,7 @@ function renderAdmin(){
   if(!perm("admin"))return;
   PERMS.filter(p=>p.ownerOnly).forEach(p=>{const cb=$("#na-p-"+p.id);if(cb){cb.disabled=!isOwner;if(!isOwner)cb.checked=false;cb.closest(".perm").hidden=!isOwner}});
   $("#import-box").hidden=!(me.owner&&!agents.length);
-  renderBulk();
+  renderBulk();renderAudit();
   const naSel=$("#na-agent");const cur=naSel.value;agentOptions(naSel,cur);
   if(naSel.options[0])naSel.options[0].textContent="— Créer une nouvelle fiche —";
   keepFocus(()=>{
@@ -1914,7 +1937,9 @@ function accCard(a){
       self?el("span",{class:"flag"},"Toi"):null,
       a.mustChange?el("span",{class:"flag"},"Mot de passe provisoire"):null,
       a.disabled?el("span",{class:"flag bad"},"Désactivé"):null)));
-  const sel=el("select",{id:"acc-ag-"+a.id,"aria-label":"Fiche agent de "+(a.name||a.id),onchange:ev=>saveAcc(a.id,{agentId:ev.target.value||null},"Fiche reliée")});
+  const selfLock=self&&!isOwner;
+  const privAcc=!!(a.perms&&(a.perms.admin||a.perms.pwview||a.perms.blame));
+  const sel=el("select",{id:"acc-ag-"+a.id,"aria-label":"Fiche agent de "+(a.name||a.id),disabled:selfLock,title:selfLock?"Seul un propriétaire peut modifier ton propre compte":false,onchange:ev=>saveAcc(a.id,{agentId:ev.target.value||null},"Fiche reliée")});
   agentOptions(sel,a.agentId);
   c.append(el("div",{class:"acc-row"},el("span",{class:"lbl"},"Fiche agent"),sel));
   if(mainAcc&&self){
@@ -1925,9 +1950,10 @@ function accCard(a){
   const tg=el("div",{class:"toggles",role:"group","aria-label":"Permissions"});
   PERMS.forEach(p=>{
     const ownerOnlyLock=p.ownerOnly&&!isOwner;
-    const on=ownerAcc||!!(a.perms&&a.perms[p.id]);const lock=ownerAcc||(self&&p.id==="admin")||ownerOnlyLock;
+    const on=ownerAcc||!!(a.perms&&a.perms[p.id]);const lock=ownerAcc||(self&&p.id==="admin")||ownerOnlyLock||selfLock;
     const cb=el("input",{type:"checkbox",id:"acc-p-"+a.id+"-"+p.id,disabled:lock,title:lock?"Tu ne peux pas retirer ton propre accès administrateur":false});cb.checked=on;
     if(ownerOnlyLock)cb.title="Seul le propriétaire peut donner ou retirer ce rôle";
+    if(selfLock)cb.title="Seul un propriétaire peut modifier tes propres accès";
     if(ownerAcc)cb.title="Le propriétaire a toujours tous les accès";
     cb.addEventListener("change",()=>saveAcc(a.id,{perms:{...(a.perms||{}),[p.id]:cb.checked}},p.label+(cb.checked?" accordé":" retiré")));
     tg.append(el("label",{class:"toggle"+(on?" on":"")+(lock?" dis":""),for:cb.id,title:p.desc},cb,p.label));
@@ -1951,7 +1977,8 @@ function accCard(a){
     c.append(box);
   }
   const manageable=!self&&!mainAcc&&(!a.coowner||isMainOwner);
-  if(manageable){
+  if(manageable&&privAcc&&!isOwner)c.append(el("p",{class:"sup-line"},"Compte à responsabilités : seul un propriétaire peut réinitialiser son mot de passe."));
+  if(manageable&&(!privAcc||isOwner)){
     const rp=el("input",{id:"acc-rp-"+a.id,class:"grow",type:"text",maxlength:"64",autocomplete:"off",placeholder:"Nouveau mot de passe provisoire (6 caractères min.)","aria-label":"Nouveau mot de passe provisoire pour "+(a.name||a.id)});
     rp.value=u.pw||"";rp.addEventListener("input",()=>{u.pw=rp.value});
     c.append(el("div",{class:"acc-row reset-row"},el("span",{class:"lbl"},"Réinitialiser"),rp,
@@ -1962,7 +1989,7 @@ function accCard(a){
     el("button",{type:"button",class:"x"+(u.confirmDel?" confirm":""),onclick:()=>delAcc(a)},u.confirmDel?"Confirmer la suppression":"Supprimer")));
   return c;
 }
-async function saveAcc(id,patch,msg){if(!perm("admin"))return;try{await db.doc("accounts/"+id).update(patch);if(msg)toast(msg)}catch(e){fail(e)}}
+async function saveAcc(id,patch,msg){if(!perm("admin"))return;try{await db.doc("accounts/"+id).update(patch);if(msg)toast(msg);audit(msg||"Compte modifié","@"+id)}catch(e){fail(e)}}
 /* ---------- création des comptes pour les agents déjà enregistrés ---------- */
 // identifiant = prénom + nom collés, sans accents ni espaces (ex. « Juan Scott » -> juanscott)
 const loginFromName=n=>String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,32);
@@ -1993,10 +2020,11 @@ async function bulkCreate(){
       let uid;
       try{const cred=await createUserWithEmailAndPassword(auth2,emailOf(login),pw);uid=cred.user.uid;await signOut(auth2)}
       catch(e){if(e&&e.code==="auth/email-already-in-use"){login=(base+"-"+Date.now().toString(36).slice(-3)).slice(0,32);const cred=await createUserWithEmailAndPassword(auth2,emailOf(login),pw);uid=cred.user.uid;await signOut(auth2)}else throw e}
-      await db.doc("users/"+uid).set({login});
-      try{await db.doc("logins/"+login).set({email:emailOf(login)})}catch(e){}
       const perms={};PERMS.forEach(p=>perms[p.id]=false);
       await db.doc("accounts/"+login).set({name:a.name,uid,agentId:a.id,perms,mustChange:true,createdAt:Date.now()});
+      await db.doc("users/"+uid).set({login});
+      try{await db.doc("logins/"+login).set({email:emailOf(login)})}catch(e){}
+      audit("Compte créé (création groupée)","@"+login);
       try{await db.doc("pwview/"+login).set({pw,at:Date.now()})}catch(e){}
       taken.add(login);bulkResult.push({name:a.name,login,pw});
     }catch(e){console.error(e);bulkResult.push({name:a.name,err:e&&e.code==="auth/too-many-requests"?"Trop de créations d'un coup : réessaie dans quelques minutes":"Échec ("+((e&&e.code)||"erreur")+")"})}
@@ -2022,9 +2050,10 @@ async function resetPw(a){
   try{
     const email=a.id+".r"+Date.now().toString(36)+"@"+EMAIL_DOMAIN;
     const cred=await createUserWithEmailAndPassword(auth2,email,p);const uid=cred.user.uid;await signOut(auth2);
+    await db.doc("accounts/"+a.id).update({uid,mustChange:true,resetAt:Date.now(),resetBy:me.name||me.id});
     await db.doc("users/"+uid).set({login:a.id});
     await db.doc("logins/"+a.id).set({email});
-    await db.doc("accounts/"+a.id).update({uid,mustChange:true,resetAt:Date.now(),resetBy:me.name||me.id});
+    audit("Mot de passe réinitialisé","@"+a.id);
     if(a.uid&&a.uid!==uid){try{await db.doc("users/"+a.uid).delete()}catch(e){console.error(e)}}
     try{await db.doc("pwview/"+a.id).set({pw:p,at:Date.now()})}catch(e){}
     u.pw="";toast("Mot de passe de @"+a.id+" réinitialisé. Transmets-lui le nouveau mot de passe provisoire.");
@@ -2041,7 +2070,7 @@ async function delAcc(a){
     if(a.uid){try{await db.doc("users/"+a.uid).delete()}catch(e){}}
     try{await db.doc("pwview/"+a.id).delete()}catch(e){}
     try{await db.doc("logins/"+a.id).delete()}catch(e){}
-    delete accUI[a.id];toast("Compte @"+a.id+" supprimé.");
+    delete accUI[a.id];toast("Compte @"+a.id+" supprimé.");audit("Compte supprimé","@"+a.id+" ("+(a.name||a.id)+")");
   }catch(e){fail(e)}
 }
 $("#new-acc").addEventListener("submit",async ev=>{
@@ -2064,9 +2093,10 @@ $("#new-acc").addEventListener("submit",async ev=>{
     let agentId=$("#na-agent").value||null;
     if(!agentId){const ref=await db.collection("agents").add({name:name||id,grade,order:99});agentId=ref&&ref.id?ref.id:null}
     else{const ag=agents.find(x=>x.id===agentId);if(ag&&ag.grade!==grade)await db.doc("agents/"+agentId).update({grade})}
+    await db.doc("accounts/"+id).set({name:name||id,uid,agentId,perms,mustChange:true,createdAt:Date.now()});
     await db.doc("users/"+uid).set({login:id});
     try{await db.doc("logins/"+id).set({email:emailOf(id)})}catch(e){}
-    await db.doc("accounts/"+id).set({name:name||id,uid,agentId,perms,mustChange:true,createdAt:Date.now()});
+    audit("Compte créé","@"+id+(Object.keys(perms).filter(k=>perms[k]).length?" · accès : "+PERMS.filter(p=>perms[p.id]).map(p=>p.label).join(", "):""));
     try{await db.doc("pwview/"+id).set({pw,at:Date.now()})}catch(e){}
     ["#na-id","#na-dn","#na-pw"].forEach(s=>$(s).value="");PERMS.forEach(p=>$("#na-p-"+p.id).checked=false);$("#na-agent").value="";$("#na-grade2").value="rookie";
     err.className="form-err form-ok";err.textContent="Compte @"+id+" créé. Transmets-lui son identifiant et son mot de passe provisoire.";
@@ -2113,6 +2143,32 @@ function fail(e){
   else if(e&&e.code==="resource-exhausted")toast("Le quota gratuit de Firebase est atteint pour aujourd'hui.");
   else toast("L'enregistrement a échoué. Réessaie dans un instant.");
 }
+
+/* ---------- journal de sécurité ---------- */
+let audits=[],auditUnsub=null,auditOn=false,auditQ="",pendingLoginAudit=false;
+function audit(action,target){
+  if(!authUser||!me)return;
+  db.collection("audit").add({action:String(action).slice(0,200),target:String(target||"").slice(0,200),by:me.id,byName:me.name||me.id,uid:authUser.uid,at:serverTimestamp()}).catch(e=>console.error(e));
+}
+function syncAuditListener(){
+  const want=!!me&&isOwner;
+  if(want===auditOn)return;
+  auditOn=want;if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}audits=[];
+  if(want)auditUnsub=db.collection("audit").onSnapshot(s=>{audits=s.docs.map(d=>({id:d.id,...d.data()}));if(view==="admin")renderAudit()},e=>console.error(e));
+}
+const tsMs=t=>!t?0:typeof t.toMillis==="function"?t.toMillis():t instanceof Date?t.getTime():+t||0;
+function fmtDateTime(ms){if(!ms)return"";const d=new Date(ms);return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
+function renderAudit(){
+  const box=$("#audit-box");box.hidden=!isOwner;if(!isOwner)return;
+  const q=normName(auditQ);
+  const list=audits.slice().sort((a,b)=>tsMs(b.at)-tsMs(a.at)).filter(a=>!q||normName((a.byName||"")+" "+(a.by||"")+" "+a.action+" "+(a.target||"")).includes(q));
+  $("#audit-count").textContent=plural(audits.length,"événement");
+  const root=$("#audit-list");root.replaceChildren();
+  if(!list.length){root.append(el("p",{class:"empty-entries",style:"padding:0"},audits.length?"Rien ne correspond à cette recherche.":"Aucun événement pour l'instant."));return}
+  root.append(el("table",{class:"bulk-table audit-table"},el("thead",{},el("tr",{},el("th",{},"Date"),el("th",{},"Qui"),el("th",{},"Action"),el("th",{},"Concerne"))),
+    el("tbody",{},list.slice(0,200).map(a=>el("tr",{},el("td",{class:"nowrap"},fmtDateTime(tsMs(a.at))),el("td",{},a.byName||a.by||"?",a.by?el("span",{class:"sup-line"}," @"+a.by):null),el("td",{},a.action),el("td",{},a.target||""))))));
+}
+$("#audit-q").addEventListener("input",ev=>{auditQ=ev.target.value;renderAudit()});
 
 /* ---------- mots de passe provisoires (propriétaire + rôle « Voir les mots de passe ») ---------- */
 let pwUnsub=null,pwOn=false,pwErr=false;
@@ -2199,7 +2255,7 @@ document.addEventListener("click",ev=>{const p=$("#notif-panel");if(!p.hidden&&!
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("#notif-panel").hidden)toggleNotifPanel(false)});
 
 /* ---------- démarrage ---------- */
-function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};loaded.acc=false;detail=null;if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};loaded.acc=false;detail=null;if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
@@ -2208,8 +2264,8 @@ async function ensureOwnerAccount(){
   if(accounts.some(a=>a.id===login))login=login+"-proprio";
   const perms={};PERMS.forEach(p=>perms[p.id]=true);
   try{
-    await db.doc("users/"+OWNER_UID).set({login});
     await db.doc("accounts/"+login).set({name:"Propriétaire",uid:OWNER_UID,agentId:null,perms,mustChange:false,owner:true,createdAt:Date.now()});
+    await db.doc("users/"+OWNER_UID).set({login});
   }catch(e){ownerSetup=false;console.error(e)}
 }
 function startListeners(){
@@ -2218,7 +2274,9 @@ function startListeners(){
     if(!s.metadata.fromCache)loaded.acc=true;
     if(loaded.acc&&isMainOwner)ensureOwnerAccount();
     renderShell();
-  },e=>{console.error(e);$("#l-err").textContent="Impossible de charger les comptes. Vérifie les règles Firestore.";}));
+  },e=>{console.error(e);
+    if(e&&e.code==="permission-denied"&&authUser&&authUser.uid!==OWNER_UID){$("#l-err").textContent="Accès refusé : ce compte est désactivé ou n'est relié à aucun identifiant. Contacte un administrateur.";signOut(auth)}
+    else $("#l-err").textContent="Impossible de charger les comptes. Vérifie les règles Firestore.";}));
   unsubs.push(db.collection("agents").onSnapshot(s=>{agents=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>toast("Impossible de charger les agents.")));
   unsubs.push(db.collection("criteria").onSnapshot(s=>{criteria={};s.docs.forEach(d=>criteria[d.id]=d.data());renderShell()},()=>{}));
   unsubs.push(db.collection("civils").onSnapshot(s=>{civils={};s.docs.forEach(d=>civils[d.id]=d.data());renderShell()},e=>console.error(e)));
