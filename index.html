@@ -308,6 +308,9 @@ button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad
 .notif-empty{padding:18px 12px;color:var(--muted);font-size:.9rem;text-align:center}
 .notif-foot{padding:10px 12px;font-size:.82rem;color:var(--muted)}
 .notif-foot button{font-size:.8rem;padding:5px 10px}
+.acc-grade{margin:14px 0 2px}
+.acc-grade:first-child{margin-top:0}
+.acc-grade h2{font-size:1.25rem}
 .bulk{margin-bottom:18px;border-top:3px solid var(--gold)}
 .bulk-txt{color:var(--muted);font-size:.9rem;margin:0 0 10px}
 .bulk-table{width:100%;border-collapse:collapse;font-size:.9rem}
@@ -1355,7 +1358,19 @@ function renderAdmin(){
     const accs=[...accounts].filter(a=>!q||a.id.includes(q)||String(a.name||"").toLowerCase().includes(q)).sort((a,b)=>(b.uid===OWNER_UID)-(a.uid===OWNER_UID)||String(a.name||a.id).localeCompare(b.name||b.id));
     if(!accounts.length)list.append(el("div",{class:"panel state"},"Aucun compte pour l'instant. Crée le premier avec le formulaire."));
     else if(!accs.length)list.append(el("div",{class:"panel state"},"Aucun compte ne correspond à cette recherche."));
-    accs.forEach(a=>list.append(accCard(a)));
+    // regroupés par grade (fiche agent reliée), du plus haut au plus bas
+    const groups=[];
+    const own=accs.filter(a=>a.uid===OWNER_UID);
+    if(own.length)groups.push({label:"Propriétaire",chev:0,list:own});
+    const rest=accs.filter(a=>a.uid!==OWNER_UID);
+    const gOf=a=>{const ag=agents.find(x=>x.id===a.agentId);return ag?ag.grade:null};
+    [...GRADES].reverse().forEach(g=>{const l=rest.filter(a=>gOf(a)===g.id);if(l.length)groups.push({label:g.label,chev:g.chev,list:l})});
+    const none=rest.filter(a=>!GRADES.some(g=>g.id===gOf(a)));
+    if(none.length)groups.push({label:"Sans fiche agent",chev:0,list:none});
+    groups.forEach(gr=>{
+      list.append(el("div",{class:"grade-head acc-grade"},el("h2",{},chev(gr.chev),gr.label),el("span",{class:"count"},plural(gr.list.length,"compte"))));
+      gr.list.forEach(a=>list.append(accCard(a)));
+    });
   });
 }
 function accCard(a){
