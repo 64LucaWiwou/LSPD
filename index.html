@@ -259,6 +259,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .pwbox button{font-size:.78rem;padding:4px 10px}
 .status button.promo:not(:disabled){border-color:var(--good);color:var(--good)}
 .status button.promo.confirm{background:var(--good);color:#06140b}
+.agent-id .rank .mat{margin-left:8px;font-family:var(--f-mono);font-size:.68rem;letter-spacing:.04em;color:var(--muted);text-transform:none;font-weight:500}
 .sup-line{font-size:.78rem;color:var(--muted);margin-top:2px}
 .sup-line b{color:var(--fg);font-weight:600}
 .create-fiche{margin-top:1rem;padding:12px 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -334,6 +335,7 @@ button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad
 .entry.ppa-ko{border-left-color:var(--bad)}.entry.ppa-ko .tag{color:var(--bad)}
 .ppa-card{padding-bottom:12px}
 .civ-card{padding-bottom:12px}
+.civ-form input{flex:1;min-width:150px}
 .entry.serial{border-left-color:var(--gold)}.entry.serial .tag{color:var(--gold-ink)}
 .serial-no{font-family:var(--f-mono);font-size:.95rem;letter-spacing:.04em;color:var(--fg)}
 .civ-add .add-row input{flex:1;min-width:120px}
@@ -446,12 +448,13 @@ button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad
     </div>
     <div id="reg-ro" class="notice" hidden>Tu peux consulter le registre, mais pas le modifier.</div>
     <div class="toolbar">
-      <input type="search" id="q" placeholder="Rechercher un agent…" aria-label="Rechercher un agent">
+      <input type="search" id="q" placeholder="Rechercher un agent ou un matricule…" aria-label="Rechercher un agent ou un matricule">
     </div>
     <div id="board"></div>
     <form class="panel newagent" id="newagent" hidden>
       <h3>Ajouter un agent</h3>
       <input id="na-name" placeholder="Prénom Nom" aria-label="Nom de l'agent" required maxlength="60">
+      <input id="na-mat" placeholder="Matricule (optionnel)" aria-label="Matricule" maxlength="20" style="max-width:190px;flex:0 1 190px;font-family:var(--f-mono)">
       <select id="na-grade" aria-label="Grade"></select>
       <button class="primary" type="submit">Ajouter</button>
     </form>
@@ -755,7 +758,7 @@ function agentOpts(list,selected){
   const out=[];
   [...GRADES].reverse().forEach(g=>{
     const l=list.filter(a=>a.grade===g.id).sort((x,y)=>String(x.name).localeCompare(String(y.name),"fr",{sensitivity:"base"}));
-    if(l.length)out.push(el("optgroup",{label:g.label},l.map(a=>{const o=el("option",{value:a.id},a.name);if(a.id===selected)o.selected=true;return o})));
+    if(l.length)out.push(el("optgroup",{label:g.label},l.map(a=>{const o=el("option",{value:a.id},a.name+(a.matricule?" ("+a.matricule+")":""));if(a.id===selected)o.selected=true;return o})));
   });
   const other=list.filter(a=>!GRADES.some(g=>g.id===a.grade)).sort((x,y)=>String(x.name).localeCompare(String(y.name),"fr"));
   if(other.length)out.push(el("optgroup",{label:"Autre"},other.map(a=>{const o=el("option",{value:a.id},a.name);if(a.id===selected)o.selected=true;return o})));
@@ -819,7 +822,7 @@ function renderRegistre(){
     if(!agents.length){board.append(el("div",{class:"state"},canWrite?"Aucun agent dans le registre. Ajoute le premier avec le formulaire ci-dessous.":"Aucun agent dans le registre pour l'instant."));return}
     const q=query.trim().toLowerCase();
     for(const g of [...GRADES].reverse()){
-      const list=agents.filter(a=>a.grade===g.id&&(!q||String(a.name).toLowerCase().includes(q))).sort((a,b)=>(a.order??99)-(b.order??99)||String(a.name).localeCompare(b.name));
+      const list=agents.filter(a=>a.grade===g.id&&(!q||String(a.name).toLowerCase().includes(q)||String(a.matricule||"").toLowerCase().includes(q))).sort((a,b)=>(a.order??99)-(b.order??99)||String(a.name).localeCompare(b.name));
       if(!list.length&&q)continue;
       const sec=el("section",{class:"grade"},
         el("div",{class:"grade-head"},el("h2",{},chev(g.chev),g.label),el("span",{class:"count"},plural(list.length,"agent"))),
@@ -883,7 +886,7 @@ function preview(a,f){
   return el("article",{class:"agent preview"+(nB?" has-blame":""),tabindex:"0",role:"button","aria-label":"Ouvrir la fiche de "+a.name,onclick:open,onkeydown:ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();open()}}},
     el("div",{class:"agent-top"},
       el("div",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
-      el("div",{class:"agent-id"},el("div",{class:"rank"},gradeLabel(a.grade)),el("h3",{},a.name),
+      el("div",{class:"agent-id"},el("div",{class:"rank"},gradeLabel(a.grade),a.matricule?el("span",{class:"mat"},"Matricule "+a.matricule):null),el("h3",{},a.name),
         a.supervisor&&agentName(a.supervisor)?el("div",{class:"sup-line"},"Superviseur : ",el("b",{},agentName(a.supervisor))):null)),
     prog,
     el("div",{class:"pv-foot"},
@@ -919,7 +922,7 @@ function agentDetail(a,ctx,f){
   const nB=blames.filter(b=>b.agentId===a.id).length;
   wrap.append(el("div",{class:"agent-top"},
     el("div",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
-    el("div",{class:"agent-id"},el("div",{class:"rank"},gradeLabel(a.grade)),el("h3",{id:ctx==="dt"?"dt-name":null},a.name),stO?el("span",{class:"st-pill "+a.status},stO.label):null,
+    el("div",{class:"agent-id"},el("div",{class:"rank"},gradeLabel(a.grade),a.matricule?el("span",{class:"mat"},"Matricule "+a.matricule):null),el("h3",{id:ctx==="dt"?"dt-name":null},a.name),stO?el("span",{class:"st-pill "+a.status},stO.label):null,
       a.supervisor&&agentName(a.supervisor)?el("div",{class:"sup-line"},"Superviseur : ",el("b",{},agentName(a.supervisor))):null,
       a.lastPromotion?el("div",{class:"sup-line"},"Promu "+gradeLabel(a.lastPromotion.to)+(a.lastPromotion.date?" le "+fmtDate(a.lastPromotion.date):"")+(a.lastPromotion.by?" par ":""),a.lastPromotion.by?el("b",{},a.lastPromotion.by):null):null,
       a.interview?el("div",{class:"sup-line"},"Entretien : "+String(a.interview.score).replace(".",",")+"/"+(a.interview.max||20)+(a.interview.date?" · "+fmtDate(a.interview.date):"")+(a.interview.examiner?" · "+a.interview.examiner:"")):null,
@@ -985,6 +988,11 @@ function agentDetail(a,ctx,f){
     const oth=agents.filter(x=>x.id!==a.id).sort((x,y)=>String(x.name).localeCompare(y.name));
     const sup=el("select",{id:"sv-"+ctx+a.id,"aria-label":"Officier superviseur de "+a.name,onchange:ev=>setSupervisor(a,ev.target.value)},
       el("option",{value:""},"— Aucun —"),agentOpts(oth,a.supervisor));
+    const mt=el("input",{id:"mt-"+ctx+a.id,maxlength:"20",placeholder:"ex. 1042","aria-label":"Matricule de "+a.name,style:"width:110px;font-family:var(--f-mono)"});
+    mt.value=s.mat!=null?s.mat:(a.matricule||"");mt.addEventListener("input",()=>{s.mat=mt.value});
+    const saveMat=()=>{setMatricule(a,mt.value);s.mat=null};
+    mt.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();saveMat()}});
+    wrap.append(el("div",{class:"agent-foot"},el("label",lab,"Matricule",mt,el("button",{type:"button",onclick:saveMat,style:"padding:4px 10px;font-size:.8rem"},"Enregistrer"))));
     wrap.append(el("div",{class:"agent-foot"},sel?el("label",lab,"Grade",sel):null,el("label",lab,"Superviseur",sup),
       ctx!=="me"?el("button",{class:"x"+(s.confirmAgent?" confirm":""),type:"button",onclick:()=>delAgent(ctx,a)},s.confirmAgent?"Confirmer le retrait (remarques supprimées)":"Retirer l'agent"):null));
   }else if(supOf(a)){
@@ -1082,6 +1090,14 @@ async function setStatus(a,sid){
   const v=a.status===sid?null:sid;
   try{await db.doc("agents/"+a.id).update({status:v});toast(a.name+" : "+(v?STATUS.find(x=>x.id===v).label:"statut retiré"));
     if(v)notify(a.id,"Ton statut de montée en grade est maintenant « "+STATUS.find(x=>x.id===v).label+" ».",a.id)}catch(e){fail(e)}
+}
+async function setMatricule(a,v){
+  if(!perm("edit"))return;
+  const m=String(v||"").trim();
+  const other=m&&agents.find(x=>x.id!==a.id&&String(x.matricule||"").toLowerCase()===m.toLowerCase());
+  if(other){toast("Le matricule "+m+" est déjà utilisé par "+other.name+".");return}
+  if((a.matricule||"")===m)return;
+  try{await db.doc("agents/"+a.id).update({matricule:m||null});toast(m?"Matricule de "+a.name+" : "+m:"Matricule retiré pour "+a.name)}catch(e){fail(e)}
 }
 async function setSupervisor(a,sid){
   if(!perm("edit"))return;
@@ -1216,7 +1232,9 @@ function renderFormations(){
 $("#newagent").addEventListener("submit",async ev=>{
   ev.preventDefault();if(!perm("edit"))return;
   const name=$("#na-name").value.trim();if(!name)return;
-  try{await db.collection("agents").add({name,grade:$("#na-grade").value,order:99});$("#na-name").value="";toast(name+" ajouté")}catch(e){fail(e)}
+  const mat=($("#na-mat").value||"").trim();
+  if(mat&&agents.some(x=>String(x.matricule||"").toLowerCase()===mat.toLowerCase())){toast("Le matricule "+mat+" est déjà utilisé par "+agents.find(x=>String(x.matricule||"").toLowerCase()===mat.toLowerCase()).name+".");return}
+  try{await db.collection("agents").add({name,grade:$("#na-grade").value,order:99,matricule:mat||null});$("#na-name").value="";$("#na-mat").value="";toast(name+" ajouté")}catch(e){fail(e)}
 });
 $("#q").addEventListener("input",ev=>{query=ev.target.value;renderRegistre()});
 
@@ -1572,21 +1590,41 @@ function renderCivils(){
   // civils dont le dernier PPA est réussi
   const by=new Map();
   ppas.filter(p=>!p.agentId).forEach(p=>{const k=civKey(p.name);if(!by.has(k))by.set(k,[]);by.get(k).push(p)});
-  const rows=[...by.entries()].map(([k,l])=>{l.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));return {k,last:l[0],ok:l.find(p=>p.result==="ok"),count:l.length}})
-    .filter(r=>r.last.result==="ok").sort((a,b)=>String(a.last.name).localeCompare(String(b.last.name),"fr",{sensitivity:"base"}));
+  let rows=[...by.entries()].map(([k,l])=>{l.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));return {k,last:l[0],ok:l.find(p=>p.result==="ok"),count:l.length,ppaOk:l[0].result==="ok"}})
+    .filter(r=>r.last.result==="ok"||(((civils[r.k]||{}).weapons)||[]).length);
+  // civils avec une arme enregistrée mais sans PPA enregistré
+  Object.entries(civils).forEach(([k,c])=>{if(!rows.some(r=>r.k===k)&&(c.weapons||[]).length)rows.push({k,last:{name:c.name,date:null,job:c.job||"",examiner:"",score:null,max:null},count:0,ppaOk:false,noPpa:true})});
+  rows.sort((a,b)=>String(a.last.name).localeCompare(String(b.last.name),"fr",{sensitivity:"base"}));
   const q=normName(civQ);
   const shown=rows.filter(r=>{if(!q)return true;const ws=(civils[r.k]&&civils[r.k].weapons)||[];return normName(r.last.name).includes(q)||ws.some(w=>normName(w.serial).includes(q))});
   const nW=rows.reduce((t,r)=>t+(((civils[r.k]||{}).weapons)||[]).length,0);
   keepFocus(()=>{
     root.replaceChildren();
     root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Bureau des licences d'armes"),el("h2",{},"Civils"),
-      el("p",{class:"lede"},"Les civils qui ont réussi le permis de port d'arme, avec le numéro de série de leurs armes. La recherche marche aussi avec un numéro de série.")),
-      el("div",{class:"stats"},el("div",{class:"stat good"},el("b",{},String(rows.length)),el("span",{},"Permis valides")),el("div",{class:"stat"},el("b",{},String(nW)),el("span",{},"Armes enregistrées")))));
+      el("p",{class:"lede"},"Les civils qui ont réussi le permis de port d'arme et les armes enregistrées à leur nom. Enregistre un numéro de série avec le formulaire ou sur la carte du civil. La recherche marche aussi avec un numéro de série.")),
+      el("div",{class:"stats"},el("div",{class:"stat good"},el("b",{},String(rows.filter(r=>r.ppaOk).length)),el("span",{},"Permis valides")),el("div",{class:"stat"},el("b",{},String(nW)),el("span",{},"Armes enregistrées")))));
     if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter cette liste. Seuls ceux qui ont la permission « Test PPA » peuvent ajouter ou retirer un numéro de série."));
     const qi=el("input",{type:"search",id:"civ-q",placeholder:"Rechercher un civil ou un numéro de série…","aria-label":"Rechercher un civil ou un numéro de série",value:civQ});
     qi.addEventListener("input",()=>{civQ=qi.value;renderCivils()});
+    if(can){
+      const known=[...new Set([...rows.map(r=>r.last.name),...ppas.filter(p=>!p.agentId).map(p=>p.name)])].sort((a,b)=>a.localeCompare(b,"fr"));
+      const dl=el("datalist",{id:"civ-names"},known.map(n=>el("option",{value:n})));
+      const fn=el("input",{id:"civ-new-name",list:"civ-names",placeholder:"Nom et prénom du civil",maxlength:"60","aria-label":"Nom du civil"});fn.value=civUI.__new?civUI.__new.name:"";
+      const fs=el("input",{id:"civ-new-sn",placeholder:"N° de série",maxlength:"40",autocomplete:"off","aria-label":"Numéro de série",style:"font-family:var(--f-mono)"});fs.value=civUI.__new?civUI.__new.serial:"";
+      const fm=el("input",{id:"civ-new-md",placeholder:"Arme (optionnel), ex. Pistolet",maxlength:"40","aria-label":"Type d'arme"});fm.value=civUI.__new?civUI.__new.model:"";
+      const nu=civUI.__new||(civUI.__new={name:"",serial:"",model:""});
+      fn.addEventListener("input",()=>{nu.name=fn.value});fs.addEventListener("input",()=>{nu.serial=fs.value});fm.addEventListener("input",()=>{nu.model=fm.value});
+      const go=async ev=>{ev.preventDefault();
+        const n=nu.name.trim(),sn=nu.serial.trim();
+        if(!n||!sn){toast("Écris le nom du civil et le numéro de série.");return}
+        const owner=Object.values(civils).find(c=>(c.weapons||[]).some(w=>String(w.serial).toLowerCase()===sn.toLowerCase()));
+        if(owner&&civKey(owner.name)!==civKey(n)){toast("Ce numéro de série est déjà enregistré au nom de "+owner.name+".");return}
+        const pk=civKey(n),hasPpa=ppas.some(p=>!p.agentId&&civKey(p.name)===pk&&p.result==="ok");
+        try{if(await addCivilWeapon(n,sn,nu.model.trim())){civUI.__new={name:"",serial:"",model:""};if(!hasPpa)toast("Arme enregistrée. Attention : aucun PPA réussi n'est enregistré pour "+n+".");renderCivils()}}catch(e){fail(e)}};
+      root.append(el("form",{class:"panel newagent civ-form",onsubmit:go},el("h3",{},"Enregistrer une arme"),dl,fn,fs,fm,el("button",{class:"primary",type:"submit"},"Enregistrer")));
+    }
     root.append(el("div",{class:"toolbar"},qi));
-    if(!rows.length){root.append(el("div",{class:"state"},"Aucun civil n'a encore réussi le PPA. Les réussites s'ajoutent ici quand on enregistre le résultat d'un test PPA pour un civil."));return}
+    if(!rows.length){root.append(el("div",{class:"state"},"Aucun civil pour l'instant. Les civils apparaissent ici quand ils réussissent le PPA, ou quand on enregistre une arme à leur nom avec le formulaire ci-dessus."));return}
     if(!shown.length){root.append(el("div",{class:"state"},"Aucun civil ou numéro de série ne correspond à cette recherche."));return}
     const grid=el("div",{class:"grid"});
     shown.forEach(r=>{
@@ -1594,9 +1632,10 @@ function renderCivils(){
       const card=el("article",{class:"agent civ-card"},
         el("div",{class:"agent-top"},el("div",{class:"mono-ini","aria-hidden":"true"},initials(r.last.name)),
           el("div",{class:"agent-id"},el("div",{class:"rank"},"Civil"+(r.last.job?" · "+r.last.job:"")),el("h3",{},r.last.name),
-            el("div",{class:"sup-line"},"Permis délivré le "+fmtDate(r.last.date)+" ("+fmtScore(r.last)+")"+(r.last.examiner?" par ":""),r.last.examiner?el("b",{},r.last.examiner):null),
+            r.ppaOk?el("div",{class:"sup-line"},"Permis délivré le "+fmtDate(r.last.date)+" ("+fmtScore(r.last)+")"+(r.last.examiner?" par ":""),r.last.examiner?el("b",{},r.last.examiner):null)
+              :el("div",{class:"sup-line",style:"color:var(--bad)"},r.noPpa?"Aucun PPA enregistré pour ce civil":"Dernier PPA refusé le "+fmtDate(r.last.date)),
             r.count>1?el("div",{class:"sup-line"},plural(r.count,"passage")+" au PPA"):null),
-          el("div",{class:"pills"},el("span",{class:"fchip valide"},"PPA ✓"))),
+          el("div",{class:"pills"},el("span",{class:"fchip "+(r.ppaOk?"valide":"echec")},r.ppaOk?"PPA ✓":"Sans PPA valide"))),
         el("div",{class:"checks-head",style:"padding:4px 14px 0;margin:0"},"Armes ("+ws.length+")"));
       if(!ws.length)card.append(el("p",{class:"empty-entries"},"Aucun numéro de série enregistré."));
       else card.append(el("ul",{class:"entries"},ws.map(w=>el("li",{class:"entry serial"},el("span",{class:"tag"},"N° série"),
