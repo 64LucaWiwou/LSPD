@@ -448,7 +448,7 @@ button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad
           <input type="search" id="acc-q" placeholder="Rechercher un compte…" aria-label="Rechercher un compte">
         </div>
         <div class="accs" id="acc-list"></div>
-        <p class="foot-note">Un nouveau compte doit changer son mot de passe à la première connexion. Les mots de passe sont gérés par Firebase. Pour donner un nouveau mot de passe à quelqu'un qui a oublié le sien : supprime son compte ici, supprime aussi l'utilisateur dans la console Firebase (Authentication), puis recrée le compte avec le même identifiant. L'administration donne aussi tous les autres accès.</p>
+        <p class="foot-note">Un nouveau compte doit changer son mot de passe à la première connexion. Les mots de passe sont gérés par Firebase. Pour donner un nouveau mot de passe à quelqu'un qui a oublié le sien : supprime son compte ici, supprime aussi l'utilisateur dans la console Firebase (Authentication), puis recrée le compte avec le même identifiant. « Panel administration » donne aussi tous les autres accès, sauf les rôles « Blâmes » et « Voir les mots de passe », qui se donnent à part.</p>
       </section>
     </div>
   </main>
@@ -569,7 +569,11 @@ const PERMS=[
   {id:"viewAll",label:"Voir le registre",desc:"Consulter toutes les fiches, sans les modifier"},
   {id:"ppa",label:"Test PPA",desc:"Faire passer le test de port d'arme"},
   {id:"rookie",label:"Entretien Rookie",desc:"Faire passer l'entretien de recrutement"},
+  {id:"blame",label:"Blâmes",desc:"Donner et retirer des blâmes. Rôle à part : « Panel administration » ne le donne pas",strict:true},
+  {id:"pwview",label:"Voir les mots de passe",desc:"Voir les mots de passe provisoires de chaque compte. Seul le propriétaire peut donner ce rôle",strict:true,ownerOnly:true},
 ];
+// rôles à part : jamais donnés automatiquement par « Panel administration »
+const STRICT=new Set(PERMS.filter(p=>p.strict).map(p=>p.id));
 const gradeLabel=id=>(GRADES.find(g=>g.id===id)||{label:id}).label;
 let authUser=null,isOwner=false;
 let agents=[],entries=[],criteria={},accounts=[],pwv={},blames=[];const pwShow={};
@@ -589,7 +593,8 @@ function currentAccount(){
   if(!a||a.disabled)return null;
   return a;
 }
-const perm=p=>!!me&&(me.owner||!!(me.perms&&(me.perms.admin||me.perms[p])));
+const perm=p=>!!me&&(me.owner||!!(me.perms&&(me.perms[p]||(me.perms.admin&&!STRICT.has(p)))));
+const canSeePw=()=>isOwner||perm("pwview");
 // un superviseur peut noter / cocher / changer le statut des agents qu'il supervise
 const supOf=a=>!!me&&!!me.agentId&&!!a&&a.supervisor===me.agentId&&a.id!==me.agentId;
 const canEditAgent=a=>perm("edit")||supOf(a);
@@ -620,7 +625,7 @@ function renderShell(){
     signOut(auth);
   }
   const logged=!!me;
-  if(authUser)syncNotifListener();
+  if(authUser){syncNotifListener();syncPwListener()}
   $("#v-login").hidden=logged;$("#app").hidden=!logged;$("#who").hidden=!logged;
   if(!logged){if(detail)closeAgent();return}
   $("#who-name").textContent=me.name||me.id;
@@ -675,7 +680,7 @@ const fsLabel=id=>(FSTATUS.find(s=>s.id===id)||{label:id}).label;
 const fKey=f=>"f-"+f;
 // formations et blâmes : réservés au propriétaire et aux comptes « Panel administration »
 const canFormation=()=>perm("admin");
-const canBlame=()=>perm("admin");
+const canBlame=()=>perm("blame"); // rôle « Blâmes »
 const byDate=(x,y)=>(y.date||"").localeCompare(x.date||"")||(y.createdAt||0)-(x.createdAt||0);
 const agentEntries=id=>entries.filter(e=>e.agentId===id).sort(byDate);
 const agentBlames=id=>blames.filter(b=>b.agentId===id).sort(byDate);
@@ -909,7 +914,7 @@ function formationBlock(a,f,ctx,highlight){
   const box=el("div",{class:"fblock"+(highlight?" hl":"")});
   if(!fs){
     box.append(el("div",{class:"fb-head"},el("b",{},"Formation "+fLabel(f)),el("span",{class:"sup-line"},"Pas inscrit")),
-      can?el("div",{class:"acc-row"},el("button",{type:"button",class:"primary",onclick:()=>enroll(a,f,null)},"Inscrire en formation "+fLabel(f))):null);
+      can?el("div",{class:"acc-row"},el("button",{type:"button",class:"primary",onclick:()=>enroll(a,f,null)},"Inscrire en formation "+fLabel(f))):"");
     return box;
   }
   const items=critOf(fKey(f)),acq=fs.acquired||{},done=items.filter(x=>acq[x.id]).length;
@@ -948,7 +953,7 @@ function blameBlock(a,ctx){
     const conf=s.confirmBlame===b.id;
     return el("li",{class:"entry blame"},el("span",{class:"tag"},"Blâme"),
       el("div",{class:"txt"},b.reason,el("span",{class:"meta"},fmtDate(b.date)+(b.by?" · par "+b.by:""))),
-      perm("admin")?el("button",{class:"x"+(conf?" confirm":""),type:"button","aria-label":"Retirer ce blâme",onclick:()=>delBlame(ctx,a,b.id)},conf?"Confirmer":"✕"):el("span"));
+      canBlame()?el("button",{class:"x"+(conf?" confirm":""),type:"button","aria-label":"Retirer ce blâme",onclick:()=>delBlame(ctx,a,b.id)},conf?"Confirmer":"✕"):el("span"));
   })));
   if(canBlame()&&!(me.agentId&&me.agentId===a.id&&!me.owner)){
     const ta=el("textarea",{id:"bl-"+ctx+a.id,placeholder:"Motif du blâme…","aria-label":"Motif du blâme pour "+a.name,maxlength:"500"});
@@ -1077,7 +1082,7 @@ async function addBlame(ctx,a){
     if(a.supervisor)notify(a.supervisor,a.name+", que tu supervises, a reçu un blâme.",a.id)}catch(e){fail(e)}
 }
 async function delBlame(ctx,a,bid){
-  if(!perm("admin"))return;
+  if(!canBlame())return;
   const s=st(ctx+a.id);
   if(s.confirmBlame!==bid){s.confirmBlame=bid;renderShell();setTimeout(()=>{s.confirmBlame=null;renderShell()},4000);return}
   s.confirmBlame=null;
@@ -1317,6 +1322,7 @@ function agentOptions(sel,current){
 }
 function renderAdmin(){
   if(!perm("admin"))return;
+  PERMS.filter(p=>p.ownerOnly).forEach(p=>{const cb=$("#na-p-"+p.id);if(cb){cb.disabled=!isOwner;if(!isOwner)cb.checked=false;cb.closest(".perm").hidden=!isOwner}});
   $("#import-box").hidden=!(me.owner&&!agents.length);
   const naSel=$("#na-agent");const cur=naSel.value;agentOptions(naSel,cur);
   if(naSel.options[0])naSel.options[0].textContent="— Créer une nouvelle fiche —";
@@ -1353,21 +1359,23 @@ function accCard(a){
   }
   const tg=el("div",{class:"toggles",role:"group","aria-label":"Permissions"});
   PERMS.forEach(p=>{
-    const on=ownerAcc||!!(a.perms&&a.perms[p.id]);const lock=ownerAcc||(self&&p.id==="admin");
+    const ownerOnlyLock=p.ownerOnly&&!isOwner;
+    const on=ownerAcc||!!(a.perms&&a.perms[p.id]);const lock=ownerAcc||(self&&p.id==="admin")||ownerOnlyLock;
     const cb=el("input",{type:"checkbox",id:"acc-p-"+a.id+"-"+p.id,disabled:lock,title:lock?"Tu ne peux pas retirer ton propre accès administrateur":false});cb.checked=on;
+    if(ownerOnlyLock)cb.title="Seul le propriétaire peut donner ou retirer ce rôle";
     if(ownerAcc)cb.title="Le propriétaire a toujours tous les accès";
     cb.addEventListener("change",()=>saveAcc(a.id,{perms:{...(a.perms||{}),[p.id]:cb.checked}},p.label+(cb.checked?" accordé":" retiré")));
     tg.append(el("label",{class:"toggle"+(on?" on":"")+(lock?" dis":""),for:cb.id,title:p.desc},cb,p.label));
   });
   c.append(tg);
-  if(isOwner){
+  if(canSeePw()){
     const known=pwv[a.id]&&pwv[a.id].pw;const shown=!!pwShow[a.id];
     const box=el("div",{class:"pwbox"},el("span",{class:"lbl"},"Mot de passe"));
-    if(ownerAcc)box.append(el("small",{},"Ton mot de passe est géré par Firebase : il n'est enregistré nulle part en clair. Tu peux le changer dans « Ma fiche »."));
+    if(ownerAcc)box.append(el("small",{},self?"Ton mot de passe est géré par Firebase : il n'est enregistré nulle part en clair. Tu peux le changer dans « Ma fiche ».":"Le mot de passe du propriétaire n'est jamais visible."));
     else if(known){
-      box.append(el("code",{},shown?known:"••••••••"),
+      box.append(...[el("code",{},shown?known:"••••••••"),
         el("button",{type:"button",onclick:()=>{pwShow[a.id]=!shown;renderAdmin()}},shown?"Masquer":"Afficher"),
-        a.mustChange?null:el("small",{},"L'agent l'a changé depuis : celui-ci ne marche plus."));
+        a.mustChange?null:el("small",{},"L'agent l'a changé depuis : celui-ci ne marche plus.")].filter(Boolean));
     }else box.append(el("small",{},"Inconnu."));
     c.append(box);
   }
@@ -1457,6 +1465,15 @@ function fail(e){
   else toast("L'enregistrement a échoué. Réessaie dans un instant.");
 }
 
+/* ---------- mots de passe provisoires (propriétaire + rôle « Voir les mots de passe ») ---------- */
+let pwUnsub=null,pwOn=false;
+function syncPwListener(){
+  const want=!!me&&canSeePw();
+  if(want===pwOn)return;
+  pwOn=want;if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwv={};
+  if(want)pwUnsub=db.collection("pwview").onSnapshot(s=>{pwv={};s.docs.forEach(d=>pwv[d.id]=d.data());renderShell()},e=>console.error(e));
+}
+
 /* ---------- notifications ---------- */
 let notifs=[],notifAgent=null,notifUnsub=null,notifSeen=new Set(),notifFirst=true;
 // envoie une notification à la personne reliée à une fiche agent (jamais à soi-même)
@@ -1518,7 +1535,7 @@ document.addEventListener("click",ev=>{const p=$("#notif-panel");if(!p.hidden&&!
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("#notif-panel").hidden)toggleNotifPanel(false)});
 
 /* ---------- démarrage ---------- */
-function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];loaded.acc=false;detail=null;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];loaded.acc=false;detail=null;if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
@@ -1542,7 +1559,7 @@ function startListeners(){
   unsubs.push(db.collection("criteria").onSnapshot(s=>{criteria={};s.docs.forEach(d=>criteria[d.id]=d.data());renderShell()},()=>{}));
   unsubs.push(db.collection("blames").onSnapshot(s=>{blames=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>{}));
   unsubs.push(db.collection("entries").onSnapshot(s=>{entries=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>toast("Impossible de charger les notes.")));
-  if(isOwner)unsubs.push(db.collection("pwview").onSnapshot(s=>{pwv={};s.docs.forEach(d=>pwv[d.id]=d.data());renderShell()},()=>{}));
+
 }
 /* ---------- déconnexion après 10 minutes d'inactivité ---------- */
 const IDLE_MS=10*60*1000;

@@ -15,6 +15,13 @@ service cloud.firestore {
         myAccount().get('perms', {}).get('admin', false) == true ||
         myAccount().get('perms', {}).get(p, false) == true));
     }
+    // Rôle à part (jamais donné automatiquement par « Panel administration »)
+    function hasRole(p) {
+      return isOwner() || (active() && myAccount().get('perms', {}).get(p, false) == true);
+    }
+    // « Voir les mots de passe » ne peut être donné ou retiré que par le propriétaire
+    function pwRole(d) { return d.get('perms', {}).get('pwview', false) == true; }
+
     // Fiche agent reliée au compte connecté
     function myAgent() { return myAccount().get('agentId', null); }
     // Le compte connecté est-il l'officier superviseur de cette fiche ?
@@ -52,9 +59,9 @@ service cloud.firestore {
     // Un agent peut seulement passer son propre "mustChange" à false.
     match /accounts/{login} {
       allow read: if signedIn();
-      allow create: if can('admin');
+      allow create: if can('admin') && (isOwner() || !pwRole(request.resource.data));
       allow delete: if isOwner() || (can('admin') && resource.data.get('owner', false) != true);
-      allow update: if can('admin') || (
+      allow update: if (can('admin') && (isOwner() || pwRole(request.resource.data) == pwRole(resource.data))) || (
         active() && myLogin() == login &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChange']) &&
         request.resource.data.mustChange == false);
@@ -89,12 +96,12 @@ service cloud.firestore {
         : can('admin');
     }
 
-    // Blâmes : donnés et retirés uniquement par le propriétaire et les admins
+    // Blâmes : donnés et retirés uniquement avec le rôle « Blâmes » (et par le propriétaire)
     match /blames/{id} {
       allow read: if active() || isOwner();
-      allow create: if can('admin') && request.resource.data.reason is string && request.resource.data.reason.size() > 0;
+      allow create: if hasRole('blame') && request.resource.data.reason is string && request.resource.data.reason.size() > 0;
       allow update: if false;
-      allow delete: if can('admin');
+      allow delete: if hasRole('blame');
     }
 
     // Critères de passage (id = grade) et modules de formation (id = f-marie, f-henri, f-bravo)
@@ -115,9 +122,9 @@ service cloud.firestore {
       allow delete: if isOwner() || (active() && resource.data.agentId == myAgent());
     }
 
-    // Mots de passe provisoires : lisibles UNIQUEMENT par le propriétaire.
+    // Mots de passe provisoires : lisibles par le propriétaire et le rôle « Voir les mots de passe »
     match /pwview/{login} {
-      allow read: if isOwner();
+      allow read: if hasRole('pwview');
       allow write: if can('admin');
     }
   }
