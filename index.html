@@ -1430,13 +1430,30 @@ function ppaLine(p){
     el("span",{class:"tag"},p.result==="ok"?"Délivré":"Refusé"),
     el("div",{class:"txt"},fmtScore(p)+(p.elim?" · question éliminatoire ratée":"")+(p.job?" · "+p.job:""),
       el("span",{class:"meta"},fmtDate(p.date)+(p.examiner?" · examinateur : "+p.examiner:""))),
-    perm("admin")?el("button",{class:"x",type:"button","aria-label":"Supprimer ce passage",title:"Supprimer ce passage",onclick:ev=>{ev.stopPropagation();delPpa(p)}},"✕"):el("span"));
+    canDelPpa()?el("button",{class:"x"+(ppaArmed===p.id?" confirm":""),type:"button","aria-label":"Supprimer ce PPA",title:"Supprimer ce PPA",onclick:ev=>{ev.stopPropagation();delPpa(p)}},ppaArmed===p.id?"Confirmer":"Supprimer"):el("span"));
 }
+// suppression des PPA : propriétaire, copropriétaires et admins
+const canDelPpa=()=>perm("admin");
+let ppaArmed=null;
+function armPpa(key){ppaArmed=key;renderShell();clearTimeout(armPpa.h);armPpa.h=setTimeout(()=>{if(ppaArmed===key){ppaArmed=null;renderShell()}},5000)}
 async function delPpa(p){
-  if(!perm("admin"))return;
-  if(delPpa.armed!==p.id){delPpa.armed=p.id;toast("Clique encore sur ✕ pour supprimer ce passage du PPA.");setTimeout(()=>{if(delPpa.armed===p.id)delPpa.armed=null},4000);return}
-  delPpa.armed=null;
-  try{await db.doc("ppa/"+p.id).delete();toast("Passage supprimé")}catch(e){fail(e)}
+  if(!canDelPpa())return;
+  if(ppaArmed!==p.id){armPpa(p.id);return}
+  ppaArmed=null;
+  try{await db.doc("ppa/"+p.id).delete();toast("PPA supprimé")}catch(e){fail(e)}
+}
+// supprime tous les PPA d'une personne (civil ou agent) ; pour un civil, aussi ses armes si demandé
+async function delPpaPerson(key,label,withCivil){
+  if(!canDelPpa())return;
+  const armKey="all:"+key+(withCivil?":civ":"");
+  if(ppaArmed!==armKey){armPpa(armKey);return}
+  ppaArmed=null;
+  const list=ppas.filter(p=>ppaKeyOf(p)===key);
+  try{
+    for(const p of list)await db.doc("ppa/"+p.id).delete();
+    if(withCivil){const ck=civKey(label);if(civils[ck])await db.doc("civils/"+ck).delete()}
+    toast(withCivil?label+" supprimé des civils":plural(list.length,"PPA")+" supprimé"+(list.length>1?"s":"")+" pour "+label);
+  }catch(e){fail(e)}
 }
 function setPpaTab(t){
   ppaTab=t;
@@ -1520,7 +1537,10 @@ function renderPpaHist(){
             el("div",{class:"sup-line"},plural(l.length,"passage")+" · dernier le "+fmtDate(last.date))),
           el("div",{class:"pills"},el("span",{class:"fchip "+(last.result==="ok"?"valide":"echec")},last.result==="ok"?"Permis délivré":"Permis refusé"))),
         el("ul",{class:"entries",style:"padding-bottom:12px"},l.map(ppaLine)),
-        isAg?el("div",{class:"agent-foot"},el("button",{type:"button",onclick:()=>openAgent(last.agentId,null)},"Voir la fiche de l'agent")):null));
+        (isAg||canDelPpa())?el("div",{class:"agent-foot"},
+          isAg?el("button",{type:"button",onclick:()=>openAgent(last.agentId,null)},"Voir la fiche de l'agent"):el("span"),
+          canDelPpa()?el("button",{type:"button",class:"x"+(ppaArmed==="all:"+ppaKeyOf(last)?" confirm":""),onclick:()=>delPpaPerson(ppaKeyOf(last),nm,false)},
+            ppaArmed==="all:"+ppaKeyOf(last)?"Confirmer : supprimer "+plural(l.length,"PPA"):"Supprimer tous ses PPA"):null):null));
     });
   });
 }
@@ -1650,6 +1670,11 @@ function renderCivils(){
           try{if(await addCivilWeapon(r.last.name,v,u.model.trim())){u.serial="";u.model="";renderCivils()}}catch(e){fail(e)}};
         sn.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();add()}});
         card.append(el("div",{class:"add civ-add"},el("div",{class:"add-row"},sn,md,el("button",{type:"button",class:"primary",onclick:add},"Ajouter"))));
+      }
+      if(canDelPpa()){
+        const key="c:"+normName(r.last.name),armKey="all:"+key+":civ";
+        card.append(el("div",{class:"agent-foot"},el("span"),el("button",{type:"button",class:"x"+(ppaArmed===armKey?" confirm":""),onclick:()=>delPpaPerson(key,r.last.name,true)},
+          ppaArmed===armKey?"Confirmer : supprimer ce civil, ses PPA et ses armes":"Supprimer ce civil")));
       }
       grid.append(card);
     });
