@@ -312,6 +312,7 @@ button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad
 .notif-item .nm{display:block;font-family:var(--f-mono);font-size:.7rem;color:var(--muted);margin-top:2px}
 .notif-empty{padding:18px 12px;color:var(--muted);font-size:.9rem;text-align:center}
 .notif-foot{padding:10px 12px;font-size:.82rem;color:var(--muted)}
+.notif-foot{display:flex;flex-wrap:wrap;gap:8px}
 .notif-foot button{font-size:.8rem;padding:5px 10px}
 .acc-grade{margin:14px 0 2px}
 .owner-toggle{border-color:var(--gold)}
@@ -1663,6 +1664,7 @@ function renderNotifs(){
   $("#notif-readall").hidden=!unread;
   const cl=$("#notif-clear");cl.hidden=!notifs.length;cl.textContent=notifClearArmed?"Confirmer : tout effacer":"Tout effacer";cl.classList.toggle("confirm",notifClearArmed);
   const foot=$("#notif-foot");foot.replaceChildren();
+  if(notifs.length)foot.append(el("button",{type:"button",class:"danger",onclick:ev=>{ev.stopPropagation();$("#notif-clear").click()}},notifClearArmed?"Confirmer : retirer toutes les notifications":"Retirer les notifications"));
   if("Notification" in window&&Notification.permission==="default")
     foot.append(el("button",{type:"button",onclick:async()=>{try{await Notification.requestPermission()}catch(e){}renderNotifs()}},"Recevoir aussi les alertes du navigateur"));
 }
