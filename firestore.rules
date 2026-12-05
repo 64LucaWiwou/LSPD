@@ -153,6 +153,12 @@ service cloud.firestore {
     }
 
     // Mots de passe provisoires : lisibles par le propriétaire et le rôle « Voir les mots de passe »
+    // Civils : armes (numéros de série) des civils ayant réussi le PPA
+    match /civils/{id} {
+      allow read: if active() || isOwner();
+      allow write: if can('ppa');
+    }
+
     match /pwview/{login} {
       allow read: if hasRole('pwview');
       allow write: if can('admin');
