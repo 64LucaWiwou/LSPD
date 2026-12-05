@@ -286,6 +286,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <div class="field"><label for="l-pw">Mot de passe</label><input id="l-pw" type="password" autocomplete="current-password" required maxlength="64"></div>
     <button class="primary" type="submit" id="l-btn" disabled>Chargement…</button>
     <p class="form-err" id="l-err" role="alert"></p>
+    <p style="border-top:1px dashed var(--line);padding-top:12px;font-size:.85rem"><b style="color:var(--fg)">Propriétaire :</b> entre l'identifiant de ton compte créé dans Firebase (la partie avant <code>@skyline.local</code>) ou son adresse e-mail complète, avec son mot de passe.</p>
   </form>
 </main>
 
@@ -388,6 +389,29 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </div>
 <div class="toast" id="toast" hidden></div>
 
+<script>
+/* Filet de sécurité : si le script principal ne démarre pas, on affiche pourquoi au lieu de rester sur « Chargement… » */
+(function(){
+  var shown=false;
+  function show(msg){
+    if(shown)return;shown=true;
+    var e=document.getElementById("l-err"),b=document.getElementById("l-btn");
+    if(b){b.textContent="Erreur de démarrage";b.disabled=true}
+    if(e)e.textContent=msg;
+  }
+  window.addEventListener("error",function(ev){
+    if(window.__lspdStarted)return;
+    var m=(ev&&ev.message)||"";
+    if(/SyntaxError|Unexpected|already been declared|Invalid or unexpected/i.test(m))
+      show("Le site ne démarre pas : il y a une faute de frappe dans le bloc CONFIGURATION de index.html (souvent une virgule, un guillemet ou une accolade en trop, ou « const firebaseConfig = » collé deux fois). Détail : "+m);
+    else show("Le site ne démarre pas. Détail : "+m);
+  });
+  setTimeout(function(){
+    if(!window.__lspdStarted)show("Le site ne démarre pas. Vérifie le bloc CONFIGURATION de index.html, et que la page est ouverte depuis l'adresse GitHub Pages (pas en double-cliquant sur le fichier). Si ça continue, appuie sur F12, onglet Console, et envoie le message en rouge.");
+  },8000);
+})();
+</script>
+
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,initializeAuth,inMemoryPersistence,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword,updatePassword,reauthenticateWithCredential,EmailAuthProvider} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -398,27 +422,14 @@ import {getFirestore,doc,setDoc,deleteDoc,collection,addDoc,onSnapshot} from "ht
    1. Colle ici la configuration de ton application Web Firebase.
    2. Colle ici l'UID de ton compte propriétaire (Authentication > Users).
    ===================================================================== */
-// Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-import { getAnalytics } from "firebase/analytics";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
-
-// Your web app's Firebase configuration
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
   apiKey: "AIzaSyD-aSzccnGFSpl_aIyjBL706ah7nf23wb8",
   authDomain: "lspd-556a3.firebaseapp.com",
   projectId: "lspd-556a3",
   storageBucket: "lspd-556a3.firebasestorage.app",
   messagingSenderId: "946202757853",
-  appId: "1:946202757853:web:28dac088156f18f4096934",
-  measurementId: "G-LYF4FJEKTP"
+  appId: "1:946202757853:web:28dac088156f18f4096934"
 };
-
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
 const OWNER_UID = "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2";
 const EMAIL_DOMAIN = "skyline.local"; // ne pas changer après avoir créé des comptes
 /* ===================================================================== */
@@ -438,12 +449,16 @@ const emailOf=id=>id+"@"+EMAIL_DOMAIN;
 /* ---------- Firebase ---------- */
 const configured=!String(firebaseConfig.apiKey).startsWith("COLLE")&&!OWNER_UID.startsWith("COLLE");
 let fs=null,auth=null,auth2=null;
+let initError="";
+window.__lspdStarted=true;
 if(configured){
-  const app=initializeApp(firebaseConfig);
-  fs=getFirestore(app);auth=getAuth(app);
-  // seconde instance : sert à créer les comptes des autres sans déconnecter l'admin
-  const app2=initializeApp(firebaseConfig,"creation-comptes");
-  auth2=initializeAuth(app2,{persistence:inMemoryPersistence});
+  try{
+    const app=initializeApp(firebaseConfig);
+    fs=getFirestore(app);auth=getAuth(app);
+    // seconde instance : sert à créer les comptes des autres sans déconnecter l'admin
+    const app2=initializeApp(firebaseConfig,"creation-comptes");
+    auth2=initializeAuth(app2,{persistence:inMemoryPersistence});
+  }catch(e){console.error(e);initError="La configuration Firebase est invalide : recopie-la depuis Paramètres du projet > Vos applications. Détail : "+(e&&e.message||e)}
 }
 // petite couche qui garde la même façon d'écrire que la version précédente
 const db={
@@ -538,14 +553,24 @@ $("#login-form").addEventListener("submit",async ev=>{
   ev.preventDefault();
   const err=$("#l-err");err.textContent="";
   const id=normId($("#l-id").value),pw=$("#l-pw").value;
-  if(!validId(id)){err.textContent="Identifiant ou mot de passe incorrect.";return}
+  // on accepte l'identifiant seul (ex. proprio) ou l'adresse e-mail complète utilisée dans Firebase
+  const email=id.includes("@")?id:emailOf(id);
+  if(!id.includes("@")&&!validId(id)){err.textContent="Identifiant ou mot de passe incorrect.";return}
   $("#l-btn").disabled=true;
   try{
-    await signInWithEmailAndPassword(auth,emailOf(id),pw);
+    await signInWithEmailAndPassword(auth,email,pw);
     $("#l-pw").value="";
     if(!location.hash)location.hash="fiche";
   }catch(e){
-    err.textContent=e&&e.code==="auth/too-many-requests"?"Trop d'essais. Attends quelques minutes avant de réessayer.":"Identifiant ou mot de passe incorrect.";
+    console.error(e);
+    const c=e&&e.code||"";
+    err.textContent=
+      c==="auth/too-many-requests"?"Trop d'essais. Attends quelques minutes avant de réessayer.":
+      c==="auth/unauthorized-domain"||c==="auth/requests-from-referer-are-blocked"?"Cette adresse n'est pas autorisée : ajoute ton-pseudo.github.io dans Firebase > Authentication > Paramètres > Domaines autorisés.":
+      c==="auth/operation-not-allowed"?"La connexion par e-mail/mot de passe n'est pas activée dans Firebase > Authentication > Mode de connexion.":
+      c==="auth/invalid-api-key"||c==="auth/api-key-not-valid.-please-pass-a-valid-api-key."?"La clé apiKey du bloc CONFIGURATION est fausse.":
+      c==="auth/network-request-failed"?"Pas de connexion à Firebase. Vérifie ta connexion internet.":
+      "Identifiant ou mot de passe incorrect. Les anciens comptes (admin…) n'existent plus : connecte-toi avec le compte propriétaire créé dans Firebase.";
   }finally{$("#l-btn").disabled=false}
 });
 $("#logout").addEventListener("click",()=>{signOut(auth);history.replaceState(null,"",location.pathname+location.search)});
@@ -1012,7 +1037,11 @@ function startListeners(){
   if(isOwner)unsubs.push(db.collection("pwview").onSnapshot(s=>{pwv={};s.docs.forEach(d=>pwv[d.id]=d.data());renderShell()},()=>{}));
 }
 if(!configured){
-  $("#l-err").textContent="Le site n'est pas encore configuré : colle la configuration Firebase en haut du script (voir LISEZMOI.md).";
+  $("#l-btn").textContent="Non configuré";
+  $("#l-err").textContent="Le site n'est pas encore configuré : il reste un « COLLE_ICI » dans le bloc CONFIGURATION de index.html (config Firebase ou OWNER_UID). Voir LISEZMOI.md, étapes 4 et 5.";
+}else if(initError){
+  $("#l-btn").textContent="Erreur de configuration";
+  $("#l-err").textContent=initError;
 }else{
   $("#l-btn").disabled=false;$("#l-btn").textContent="Se connecter";
   onAuthStateChanged(auth,u=>{
