@@ -308,6 +308,8 @@ button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad
 .notif-empty{padding:18px 12px;color:var(--muted);font-size:.9rem;text-align:center}
 .notif-foot{padding:10px 12px;font-size:.82rem;color:var(--muted)}
 .notif-foot button{font-size:.8rem;padding:5px 10px}
+.reset-row{padding-top:10px;border-top:1px dashed var(--line)}
+.reset-row .grow{flex:1;min-width:180px}
 .foot-note{color:var(--muted);font-size:.82rem;margin-top:18px;max-width:70ch}
 </style>
 </head>
@@ -448,7 +450,7 @@ button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad
           <input type="search" id="acc-q" placeholder="Rechercher un compte…" aria-label="Rechercher un compte">
         </div>
         <div class="accs" id="acc-list"></div>
-        <p class="foot-note">Un nouveau compte doit changer son mot de passe à la première connexion. Les mots de passe sont gérés par Firebase. Pour donner un nouveau mot de passe à quelqu'un qui a oublié le sien : supprime son compte ici, supprime aussi l'utilisateur dans la console Firebase (Authentication), puis recrée le compte avec le même identifiant. « Panel administration » donne aussi tous les autres accès, sauf les rôles « Blâmes » et « Voir les mots de passe », qui se donnent à part.</p>
+        <p class="foot-note">Un nouveau compte doit changer son mot de passe à la première connexion. Les mots de passe sont gérés par Firebase. Si quelqu'un a oublié son mot de passe, utilise « Réinitialiser le mot de passe » sur sa carte : il reçoit un nouveau mot de passe provisoire et devra le changer à sa prochaine connexion. « Panel administration » donne aussi tous les autres accès, sauf les rôles « Blâmes » et « Voir les mots de passe », qui se donnent à part.</p>
       </section>
     </div>
   </main>
@@ -487,7 +489,7 @@ button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,initializeAuth,inMemoryPersistence,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword,updatePassword,reauthenticateWithCredential,EmailAuthProvider} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,doc,setDoc,deleteDoc,collection,addDoc,onSnapshot,deleteField,query as fsQuery,where as fsWhere} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,doc,setDoc,deleteDoc,collection,addDoc,onSnapshot,deleteField,getDoc,query as fsQuery,where as fsWhere} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* =====================================================================
    CONFIGURATION — à remplir (voir LISEZMOI.md)
@@ -535,6 +537,7 @@ if(configured){
 // petite couche qui garde la même façon d'écrire que la version précédente
 const db={
   doc:p=>({
+    get:async()=>{const d=await getDoc(doc(fs,p));return d.exists()?d.data():null},
     set:d=>setDoc(doc(fs,p),d),
     update:d=>setDoc(doc(fs,p),d,{merge:true}),
     delete:()=>deleteDoc(doc(fs,p)),
@@ -650,9 +653,11 @@ $("#login-form").addEventListener("submit",async ev=>{
   const err=$("#l-err");err.textContent="";
   const id=normId($("#l-id").value),pw=$("#l-pw").value;
   // on accepte l'identifiant seul (ex. proprio) ou l'adresse e-mail complète utilisée dans Firebase
-  const email=id.includes("@")?id:emailOf(id);
+  let email=id.includes("@")?id:emailOf(id);
   if(!id.includes("@")&&!validId(id)){err.textContent="Identifiant ou mot de passe incorrect.";return}
   $("#l-btn").disabled=true;
+  // après une réinitialisation, l'identifiant pointe vers un nouveau compte Firebase
+  if(!id.includes("@")){try{const m=await db.doc("logins/"+id).get();if(m&&m.email)email=m.email}catch(e){console.error(e)}}
   try{
     idleStore.set(Date.now());lastAct=Date.now();
     await signInWithEmailAndPassword(auth,email,pw);
@@ -667,7 +672,7 @@ $("#login-form").addEventListener("submit",async ev=>{
       c==="auth/operation-not-allowed"?"La connexion par e-mail/mot de passe n'est pas activée dans Firebase > Authentication > Mode de connexion.":
       c==="auth/invalid-api-key"||c==="auth/api-key-not-valid.-please-pass-a-valid-api-key."?"La clé apiKey du bloc CONFIGURATION est fausse.":
       c==="auth/network-request-failed"?"Pas de connexion à Firebase. Vérifie ta connexion internet.":
-      "Identifiant ou mot de passe incorrect. Les anciens comptes (admin…) n'existent plus : connecte-toi avec le compte propriétaire créé dans Firebase.";
+      "Identifiant ou mot de passe incorrect. Si tu l'as oublié, demande à un administrateur de le réinitialiser.";
   }finally{$("#l-btn").disabled=false}
 });
 $("#logout").addEventListener("click",()=>{signOut(auth);history.replaceState(null,"",location.pathname+location.search)});
@@ -1380,12 +1385,39 @@ function accCard(a){
     else box.append(el("small",{},"Pas enregistré : ce compte a été créé sans mot de passe provisoire visible. Pour le voir ici, recrée le compte avec un mot de passe provisoire."));
     c.append(box);
   }
+  if(!self&&!ownerAcc){
+    const rp=el("input",{id:"acc-rp-"+a.id,class:"grow",type:"text",maxlength:"64",autocomplete:"off",placeholder:"Nouveau mot de passe provisoire (6 caractères min.)","aria-label":"Nouveau mot de passe provisoire pour "+(a.name||a.id)});
+    rp.value=u.pw||"";rp.addEventListener("input",()=>{u.pw=rp.value});
+    c.append(el("div",{class:"acc-row reset-row"},el("span",{class:"lbl"},"Réinitialiser"),rp,
+      el("button",{type:"button",class:u.confirmReset?"primary":"",disabled:!!u.resetting,onclick:()=>resetPw(a)},u.resetting?"Réinitialisation…":u.confirmReset?"Confirmer la réinitialisation":"Réinitialiser le mot de passe")));
+  }
   if(!self&&!ownerAcc)c.append(el("div",{class:"acc-row"},
     el("button",{type:"button",onclick:()=>saveAcc(a.id,{disabled:!a.disabled},a.disabled?"Compte réactivé":"Compte désactivé")},a.disabled?"Réactiver":"Désactiver"),
     el("button",{type:"button",class:"x"+(u.confirmDel?" confirm":""),onclick:()=>delAcc(a)},u.confirmDel?"Confirmer la suppression":"Supprimer")));
   return c;
 }
 async function saveAcc(id,patch,msg){if(!perm("admin"))return;try{await db.doc("accounts/"+id).update(patch);if(msg)toast(msg)}catch(e){fail(e)}}
+// Réinitialisation : crée un nouveau compte Firebase pour le même identifiant avec un mot de passe
+// provisoire, puis débranche l'ancien (l'agent est déconnecté et doit utiliser le nouveau).
+async function resetPw(a){
+  if(!perm("admin")||a.uid===OWNER_UID||(me&&a.id===me.id))return;
+  const u=accUI[a.id]||(accUI[a.id]={});const p=(u.pw||"").trim();
+  if(p.length<6){toast("Écris un mot de passe provisoire d'au moins 6 caractères.");return}
+  if(!u.confirmReset){u.confirmReset=true;renderAdmin();clearTimeout(u.hr);u.hr=setTimeout(()=>{u.confirmReset=false;renderAdmin()},6000);return}
+  u.confirmReset=false;u.resetting=true;renderAdmin();
+  try{
+    const email=a.id+".r"+Date.now().toString(36)+"@"+EMAIL_DOMAIN;
+    const cred=await createUserWithEmailAndPassword(auth2,email,p);const uid=cred.user.uid;await signOut(auth2);
+    await db.doc("users/"+uid).set({login:a.id});
+    await db.doc("logins/"+a.id).set({email});
+    await db.doc("accounts/"+a.id).update({uid,mustChange:true,resetAt:Date.now(),resetBy:me.name||me.id});
+    if(a.uid&&a.uid!==uid){try{await db.doc("users/"+a.uid).delete()}catch(e){console.error(e)}}
+    try{await db.doc("pwview/"+a.id).set({pw:p,at:Date.now()})}catch(e){}
+    u.pw="";toast("Mot de passe de @"+a.id+" réinitialisé. Transmets-lui le nouveau mot de passe provisoire.");
+  }catch(e){
+    if(e&&e.code==="auth/weak-password")toast("Mot de passe trop faible : 6 caractères minimum.");else fail(e);
+  }finally{u.resetting=false;renderAdmin()}
+}
 async function delAcc(a){
   if(!perm("admin")||(me&&a.id===me.id)||a.uid===OWNER_UID)return;
   const u=accUI[a.id];
@@ -1394,7 +1426,8 @@ async function delAcc(a){
     await db.doc("accounts/"+a.id).delete();
     if(a.uid){try{await db.doc("users/"+a.uid).delete()}catch(e){}}
     try{await db.doc("pwview/"+a.id).delete()}catch(e){}
-    delete accUI[a.id];toast("Compte @"+a.id+" supprimé. Pense à supprimer aussi l'utilisateur dans la console Firebase.");
+    try{await db.doc("logins/"+a.id).delete()}catch(e){}
+    delete accUI[a.id];toast("Compte @"+a.id+" supprimé.");
   }catch(e){fail(e)}
 }
 $("#new-acc").addEventListener("submit",async ev=>{
@@ -1418,6 +1451,7 @@ $("#new-acc").addEventListener("submit",async ev=>{
     if(!agentId){const ref=await db.collection("agents").add({name:name||id,grade,order:99});agentId=ref&&ref.id?ref.id:null}
     else{const ag=agents.find(x=>x.id===agentId);if(ag&&ag.grade!==grade)await db.doc("agents/"+agentId).update({grade})}
     await db.doc("users/"+uid).set({login:id});
+    try{await db.doc("logins/"+id).set({email:emailOf(id)})}catch(e){}
     await db.doc("accounts/"+id).set({name:name||id,uid,agentId,perms,mustChange:true,createdAt:Date.now()});
     try{await db.doc("pwview/"+id).set({pw,at:Date.now()})}catch(e){}
     ["#na-id","#na-dn","#na-pw"].forEach(s=>$(s).value="");PERMS.forEach(p=>$("#na-p-"+p.id).checked=false);$("#na-agent").value="";$("#na-grade2").value="rookie";

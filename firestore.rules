@@ -54,6 +54,14 @@ service cloud.firestore {
       allow write: if can('admin');
     }
 
+    // Identifiant -> adresse de connexion (change après une réinitialisation de mot de passe).
+    // Lisible avant la connexion, un identifiant à la fois (pas de liste).
+    match /logins/{login} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if can('admin');
+    }
+
     // Comptes : lisibles par les connectés, gérés par les admins.
     // Le compte du propriétaire ne peut être supprimé que par lui.
     // Un agent peut seulement passer son propre "mustChange" à false.
