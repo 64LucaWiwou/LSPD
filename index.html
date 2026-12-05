@@ -50,6 +50,12 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);fon
 .tab:focus-visible{outline:2px solid var(--gold);outline-offset:-4px}
 
 /* commun */
+/* listes déroulantes lisibles partout (Windows/Chrome ouvre la liste sur fond blanc sinon) */
+select{color-scheme:dark;background-color:var(--surface)!important;color:var(--fg)}
+select option,select optgroup{background-color:#111318;color:#e6ebf5}
+select optgroup{font-weight:700;font-style:normal;color:#e0b44a}
+select option:checked{background-color:#3a2f14;color:#ffffff}
+select option:disabled{color:#93a0b9}
 input,select,textarea{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0}
 textarea{resize:vertical;min-height:62px;width:100%}
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
@@ -320,7 +326,7 @@ button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad
 .acc-grade h2{font-size:1.25rem}
 /* Test PPA */
 .ppa-who{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.candidate .ppa-who select{border:0;border-bottom:1.5px solid var(--line);border-radius:0;background:transparent;padding:.3rem 0;color:var(--fg)}
+.candidate .ppa-who select{border:1px solid var(--line);border-radius:6px;padding:.35rem .5rem;color:var(--fg);min-width:200px}
 .candidate .ppa-who input{flex:1;min-width:150px;width:auto}
 .ppa-person{margin-top:10px;padding:10px 0 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
 .ppa-person-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:0 14px 6px}
@@ -1345,6 +1351,7 @@ function rookieResult(){
 }
 function fillRookieSup(){
   const sel=$("#rk-sup");if(!sel)return;const cur=sel.value;
+  const sig=agentsSig();if(sel.dataset.sig===sig)return;sel.dataset.sig=sig;
   const list=agents.filter(a=>a.grade!=="rookie").sort((a,b)=>String(a.name).localeCompare(b.name));
   sel.replaceChildren(el("option",{value:""},"— Aucun pour l'instant —"),...agentOpts(list,null));
   if(cur&&list.some(a=>a.id===cur))sel.value=cur;else if(me&&me.agentId&&list.some(a=>a.id===me.agentId)&&!sel.dataset.touched)sel.value=me.agentId;
@@ -1378,6 +1385,7 @@ async function createRookieFiche(){
 /* ---------- Test PPA : civil / agent, enregistrement, historique et cours ---------- */
 let ppaTab="exam",ppaSavedKey="",ppaHistQ="",ppas=[];
 const PPA_TYPES={civil:"Civil",agent:"Agent"};
+const agentsSig=()=>agents.map(a=>a.id+":"+a.name+":"+a.grade).sort().join("|");
 const normName=n=>String(n||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/\s+/g," ").trim();
 function ppaResult(){
   const X=EXAMS.ppa,R=ratings.ppa||[],P={ok:1,mid:.5,ko:0};
@@ -1414,9 +1422,12 @@ function setPpaTab(t){
 function renderPpaExtras(){
   if(!$("#ppa-type"))return;
   // menu des agents
-  const sel=$("#ppa-agent"),cur=sel.value;
-  sel.replaceChildren(el("option",{value:""},"— Choisir l'agent —"),...agentOpts(agents,cur));
-  sel.value=agents.some(a=>a.id===cur)?cur:"";
+  // ne reconstruit la liste que si les agents ont changé (sinon le menu ouvert se refermait)
+  const sel=$("#ppa-agent"),cur=sel.value,sig=agentsSig();
+  if(sel.dataset.sig!==sig){
+    sel.replaceChildren(el("option",{value:""},"— Choisir l'agent —"),...agentOpts(agents,cur));
+    sel.value=agents.some(a=>a.id===cur)?cur:"";sel.dataset.sig=sig;
+  }
   const isAgent=$("#ppa-type").value==="agent";
   sel.hidden=!isAgent;$("#ppa-f-name").hidden=isAgent;
   // passages précédents de la personne choisie
