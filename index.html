@@ -287,6 +287,27 @@ body.modal-open{overflow:hidden}
 .entry.blame .tag{color:var(--bad)}
 button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad)}
 .detail-inline{padding-bottom:16px}
+/* notifications */
+.notif-wrap{position:relative}
+.notif-panel span,.notif-panel b{opacity:1;font-family:var(--f-body);font-size:inherit;display:inline}
+.notif-panel .nt{font-size:.9rem;line-height:1.35}
+.notif-panel .notif-item .nm{display:block;font-family:var(--f-mono);font-size:.7rem}
+.notif-panel .notif-head b{font-family:var(--f-display);font-size:1.1rem}
+.notif-panel .dot{display:block}
+.notif-btn{position:relative;display:grid;place-items:center;width:36px;height:34px;padding:0;background:transparent;color:var(--navy-fg);border-color:rgba(255,255,255,.25)}
+.notif-count{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:#1a0505;font:700 .7rem/18px var(--f-mono);text-align:center}
+.notif-panel{position:absolute;right:0;top:calc(100% + 8px);width:min(380px,calc(100vw - 24px));max-height:70vh;overflow-y:auto;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.6);z-index:45}
+.notif-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface)}
+.notif-head b{font-family:var(--f-display);font-size:1.1rem;text-transform:uppercase;letter-spacing:.04em}
+.notif-item{display:grid;grid-template-columns:10px 1fr;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:10px 12px;font-weight:400}
+.notif-item:hover{background:var(--surface-2)}
+.notif-item .dot{width:8px;height:8px;border-radius:50%;margin-top:7px;background:transparent}
+.notif-item.unread .dot{background:var(--gold)}
+.notif-item.unread .nt{font-weight:600}
+.notif-item .nm{display:block;font-family:var(--f-mono);font-size:.7rem;color:var(--muted);margin-top:2px}
+.notif-empty{padding:18px 12px;color:var(--muted);font-size:.9rem;text-align:center}
+.notif-foot{padding:10px 12px;font-size:.82rem;color:var(--muted)}
+.notif-foot button{font-size:.8rem;padding:5px 10px}
 .foot-note{color:var(--muted);font-size:.82rem;margin-top:18px;max-width:70ch}
 </style>
 </head>
@@ -304,6 +325,17 @@ button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad
       <p>Los Santos Police Department · Registre, examens et administration</p>
     </div>
     <div class="who" id="who" hidden>
+      <div class="notif-wrap">
+        <button type="button" id="notif-btn" class="notif-btn" aria-haspopup="true" aria-expanded="false" aria-label="Notifications">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg>
+          <span class="notif-count" id="notif-count" hidden>0</span>
+        </button>
+        <div class="notif-panel" id="notif-panel" hidden>
+          <div class="notif-head"><b>Notifications</b><button type="button" class="x" id="notif-readall">Tout marquer comme lu</button></div>
+          <div id="notif-list"></div>
+          <div class="notif-foot" id="notif-foot"></div>
+        </div>
+      </div>
       <div><b id="who-name"></b><span id="who-id"></span></div>
       <button type="button" id="logout">Déconnexion</button>
     </div>
@@ -455,7 +487,7 @@ button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,initializeAuth,inMemoryPersistence,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword,updatePassword,reauthenticateWithCredential,EmailAuthProvider} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,doc,setDoc,deleteDoc,collection,addDoc,onSnapshot,deleteField} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,doc,setDoc,deleteDoc,collection,addDoc,onSnapshot,deleteField,query as fsQuery,where as fsWhere} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* =====================================================================
    CONFIGURATION — à remplir (voir LISEZMOI.md)
@@ -507,6 +539,9 @@ const db={
     update:d=>setDoc(doc(fs,p),d,{merge:true}),
     delete:()=>deleteDoc(doc(fs,p)),
   }),
+  where:(p,field,val)=>({
+    onSnapshot:(cb,err)=>onSnapshot(fsQuery(collection(fs,p),fsWhere(field,"==",val)),s=>cb({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:s.metadata}),err),
+  }),
   collection:p=>({
     add:d=>addDoc(collection(fs,p),d),
     onSnapshot:(cb,err)=>onSnapshot(collection(fs,p),s=>cb({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:s.metadata}),err),
@@ -529,13 +564,11 @@ const GRADES=[
 ];
 const STATUS=[{id:"promu",label:"Montée en grade"},{id:"attente",label:"En attente"},{id:"refuse",label:"Refusé"}];
 const PERMS=[
-  {id:"admin",label:"Panel administration",desc:"Gérer les comptes et les permissions"},
+  {id:"admin",label:"Panel administration",desc:"Gérer les comptes et les permissions, les formations et les blâmes"},
   {id:"edit",label:"Modifier les fiches",desc:"Notes, statut, grade et critères de tous les agents"},
   {id:"viewAll",label:"Voir le registre",desc:"Consulter toutes les fiches, sans les modifier"},
   {id:"ppa",label:"Test PPA",desc:"Faire passer le test de port d'arme"},
   {id:"rookie",label:"Entretien Rookie",desc:"Faire passer l'entretien de recrutement"},
-  {id:"formation",label:"Formations",desc:"Inscrire les agents, cocher les modules et valider les formations Marie, Henri et Bravo"},
-  {id:"blame",label:"Blâmes",desc:"Donner un blâme à un agent (seuls les admins peuvent en retirer)"},
 ];
 const gradeLabel=id=>(GRADES.find(g=>g.id===id)||{label:id}).label;
 let authUser=null,isOwner=false;
@@ -572,7 +605,7 @@ function canPromote(a){
 const TABS=[
   {id:"fiche",label:"Ma fiche",can:()=>true},
   {id:"registre",label:"Registre",can:()=>perm("viewAll")||perm("edit")},
-  {id:"formations",label:"Formations",can:()=>perm("viewAll")||perm("edit")||perm("formation")},
+  {id:"formations",label:"Formations",can:()=>perm("viewAll")||perm("edit")},
   {id:"ppa",label:"Test PPA",can:()=>perm("ppa")},
   {id:"rookie",label:"Entretien Rookie",can:()=>perm("rookie")},
   {id:"admin",label:"Administration",can:()=>perm("admin"),cls:"admin"},
@@ -587,6 +620,7 @@ function renderShell(){
     signOut(auth);
   }
   const logged=!!me;
+  if(authUser)syncNotifListener();
   $("#v-login").hidden=logged;$("#app").hidden=!logged;$("#who").hidden=!logged;
   if(!logged){if(detail)closeAgent();return}
   $("#who-name").textContent=me.name||me.id;
@@ -639,8 +673,9 @@ const FSTATUS=[{id:"encours",label:"En formation"},{id:"valide",label:"Validée"
 const fLabel=id=>(FORMATIONS.find(f=>f.id===id)||{label:id}).label;
 const fsLabel=id=>(FSTATUS.find(s=>s.id===id)||{label:id}).label;
 const fKey=f=>"f-"+f;
-const canFormation=()=>perm("formation")||perm("edit");
-const canBlame=()=>perm("blame");
+// formations et blâmes : réservés au propriétaire et aux comptes « Panel administration »
+const canFormation=()=>perm("admin");
+const canBlame=()=>perm("admin");
 const byDate=(x,y)=>(y.date||"").localeCompare(x.date||"")||(y.createdAt||0)-(x.createdAt||0);
 const agentEntries=id=>entries.filter(e=>e.agentId===id).sort(byDate);
 const agentBlames=id=>blames.filter(b=>b.agentId===id).sort(byDate);
@@ -956,11 +991,13 @@ async function toggleAcq(a,cid,val){if(!canEditAgent(a))return;try{await db.doc(
 async function setStatus(a,sid){
   if(!canEditAgent(a))return;
   const v=a.status===sid?null:sid;
-  try{await db.doc("agents/"+a.id).update({status:v});toast(a.name+" : "+(v?STATUS.find(x=>x.id===v).label:"statut retiré"))}catch(e){fail(e)}
+  try{await db.doc("agents/"+a.id).update({status:v});toast(a.name+" : "+(v?STATUS.find(x=>x.id===v).label:"statut retiré"));
+    if(v)notify(a.id,"Ton statut de montée en grade est maintenant « "+STATUS.find(x=>x.id===v).label+" ».",a.id)}catch(e){fail(e)}
 }
 async function setSupervisor(a,sid){
   if(!perm("edit"))return;
-  try{await db.doc("agents/"+a.id).update({supervisor:sid||null});toast(sid?a.name+" supervisé par "+agentName(sid):"Superviseur retiré pour "+a.name)}catch(e){fail(e)}
+  try{await db.doc("agents/"+a.id).update({supervisor:sid||null});toast(sid?a.name+" supervisé par "+agentName(sid):"Superviseur retiré pour "+a.name);
+    if(sid){notify(sid,"Tu es maintenant l'officier superviseur de "+a.name+".",a.id);notify(a.id,"Ton officier superviseur est maintenant "+agentName(sid)+".",a.id)}}catch(e){fail(e)}
 }
 async function addEntry(ctx,a){
   const s=st(ctx+a.id);const note=s.text.trim();const f=s.rCtx||"";
@@ -968,7 +1005,8 @@ async function addEntry(ctx,a){
   if(!note){toast("Écris une remarque avant d'enregistrer.");return}
   const d={agentId:a.id,kind:"remarque",note,date:s.date||today(),createdAt:Date.now(),by:me.id,byName:me.name||me.id};
   if(f)d.formation=f;
-  try{await db.collection("entries").add(d);s.text="";renderShell();toast("Remarque enregistrée pour "+a.name)}catch(e){fail(e)}
+  try{await db.collection("entries").add(d);s.text="";renderShell();toast("Remarque enregistrée pour "+a.name);
+    notify(a.id,(me.name||me.id)+" a ajouté une remarque"+(f?" (formation "+fLabel(f)+")":"")+" sur ta fiche : « "+note.slice(0,80)+(note.length>80?"…":"")+" »",a.id)}catch(e){fail(e)}
 }
 async function delEntry(ctx,aid,eid){
   const a=agents.find(x=>x.id===aid),e=entries.find(x=>x.id===eid);if(!a||!e)return;
@@ -986,6 +1024,8 @@ async function promote(ctx,a){
   try{
     await db.doc("agents/"+a.id).update({grade:nextG.id,status:null,lastPromotion:{from:a.grade,to:nextG.id,by:me.name||me.id,date:today()}});
     toast(a.name+" monte au grade "+nextG.label);
+    notify(a.id,"Félicitations : tu passes "+nextG.label+" (validé par "+(me.name||me.id)+").",a.id);
+    if(a.supervisor)notify(a.supervisor,a.name+", que tu supervises, passe "+nextG.label+".",a.id);
   }catch(e){fail(e)}
 }
 async function changeGrade(a,g){if(!perm("admin"))return;try{await db.doc("agents/"+a.id).update({grade:g});toast(a.name+" → "+gradeLabel(g))}catch(e){fail(e)}}
@@ -1006,16 +1046,20 @@ async function delAgent(ctx,a){
 // formations
 async function enroll(a,f,trainer){
   if(!canFormation())return;
-  try{await db.doc("agents/"+a.id).update({formations:{[f]:{status:"encours",since:today(),trainer:trainer||null,acquired:{}}}});toast(a.name+" inscrit en formation "+fLabel(f))}catch(e){fail(e)}
+  try{await db.doc("agents/"+a.id).update({formations:{[f]:{status:"encours",since:today(),trainer:trainer||null,acquired:{}}}});toast(a.name+" inscrit en formation "+fLabel(f));
+    notify(a.id,"Tu es inscrit en formation "+fLabel(f)+(trainer?" avec "+agentName(trainer)+" comme formateur":"")+".",a.id);
+    if(trainer)notify(trainer,"Tu es le formateur de "+a.name+" pour la formation "+fLabel(f)+".",a.id)}catch(e){fail(e)}
 }
 async function fToggle(a,f,cid,val){if(!canFormation())return;try{await db.doc("agents/"+a.id).update({formations:{[f]:{acquired:{[cid]:val}}}})}catch(e){fail(e)}}
 async function fStatus(a,f,sid){
   if(!canFormation())return;
   const d={status:sid};
   if(sid==="valide"){d.validatedBy=me.name||me.id;d.validatedAt=today()}
-  try{await db.doc("agents/"+a.id).update({formations:{[f]:d}});toast("Formation "+fLabel(f)+" : "+fsLabel(sid)+" pour "+a.name)}catch(e){fail(e)}
+  try{await db.doc("agents/"+a.id).update({formations:{[f]:d}});toast("Formation "+fLabel(f)+" : "+fsLabel(sid)+" pour "+a.name);
+    if(sid!=="encours")notify(a.id,"Ta formation "+fLabel(f)+" est "+(sid==="valide"?"validée":"marquée comme échouée")+".",a.id)}catch(e){fail(e)}
 }
-async function fTrainer(a,f,t){if(!canFormation())return;try{await db.doc("agents/"+a.id).update({formations:{[f]:{trainer:t||null}}});toast(t?"Formateur : "+agentName(t):"Formateur retiré")}catch(e){fail(e)}}
+async function fTrainer(a,f,t){if(!canFormation())return;try{await db.doc("agents/"+a.id).update({formations:{[f]:{trainer:t||null}}});toast(t?"Formateur : "+agentName(t):"Formateur retiré");
+  if(t)notify(t,"Tu es le formateur de "+a.name+" pour la formation "+fLabel(f)+".",a.id)}catch(e){fail(e)}}
 async function unenroll(ctx,a,f){
   if(!canFormation())return;
   const s=st(ctx+a.id),key="un-"+f;
@@ -1028,7 +1072,9 @@ async function addBlame(ctx,a){
   if(!canBlame())return;
   const s=st(ctx+a.id);const reason=(s.blText||"").trim();
   if(!reason){toast("Écris le motif du blâme.");return}
-  try{await db.collection("blames").add({agentId:a.id,reason,date:s.blDate||today(),createdAt:Date.now(),by:me.name||me.id});s.blText="";renderShell();toast("Blâme donné à "+a.name)}catch(e){fail(e)}
+  try{await db.collection("blames").add({agentId:a.id,reason,date:s.blDate||today(),createdAt:Date.now(),by:me.name||me.id});s.blText="";renderShell();toast("Blâme donné à "+a.name);
+    notify(a.id,"Tu as reçu un blâme : « "+reason.slice(0,100)+(reason.length>100?"…":"")+" »",a.id);
+    if(a.supervisor)notify(a.supervisor,a.name+", que tu supervises, a reçu un blâme.",a.id)}catch(e){fail(e)}
 }
 async function delBlame(ctx,a,bid){
   if(!perm("admin"))return;
@@ -1054,7 +1100,7 @@ function renderFormations(){
         el("div",{class:"stat bad"},el("b",{},String(inF.filter(a=>a.formations[fd.id].status==="echec").length)),el("span",{},"Échouées")))));
     root.append(el("div",{class:"filters",role:"group","aria-label":"Choisir la formation",style:"margin:0 0 16px"},
       FORMATIONS.map(x=>el("button",{class:"chip",type:"button","aria-pressed":String(x.id===fd.id),onclick:()=>{fView=x.id;renderFormations()}},x.label+" · "+agents.filter(a=>(a.formations||{})[x.id]).length))));
-    if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter les formations, mais pas les modifier."));
+    if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter les formations. Seuls les administrateurs et le propriétaire peuvent inscrire, cocher les modules et valider."));
     root.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation.",ph:"Ajouter un module…"},can));
     if(can){
       const notIn=agents.filter(a=>!(a.formations||{})[fd.id]).sort((x,y)=>String(x.name).localeCompare(y.name));
@@ -1246,6 +1292,7 @@ async function createRookieFiche(){
       discord:($("#rookie-f-discord").value||"").trim(),
       interview:{score:r.score,max:r.max,date:$("#rookie-f-date").value||today(),examiner:($("#rookie-f-examiner").value||"").trim()}});
     rkCreatedName=name.toLowerCase();toast("Fiche Rookie créée pour "+name);
+    {const sv=$("#rk-sup").value;if(sv)notify(sv,"Tu supervises le nouveau Rookie "+name+".",null)}
   }catch(e){fail(e)}
   updateRookieCreate();
 }
@@ -1405,13 +1452,73 @@ $("#import-btn").addEventListener("click",async()=>{
 
 function fail(e){
   console.error(e);
-  if(e&&e.code==="permission-denied")toast("Tu n'as pas le droit d'enregistrer cette modification.");
+  if(e&&e.code==="permission-denied")toast(perm("admin")?"Firebase a refusé l'enregistrement. Vérifie que les dernières règles (firestore.rules) sont bien publiées dans Firebase.":"Tu n'as pas le droit d'enregistrer cette modification.");
   else if(e&&e.code==="resource-exhausted")toast("Le quota gratuit de Firebase est atteint pour aujourd'hui.");
   else toast("L'enregistrement a échoué. Réessaie dans un instant.");
 }
 
+/* ---------- notifications ---------- */
+let notifs=[],notifAgent=null,notifUnsub=null,notifSeen=new Set(),notifFirst=true;
+// envoie une notification à la personne reliée à une fiche agent (jamais à soi-même)
+function notify(agentId,text,link){
+  if(!agentId||!me||agentId===me.agentId||!agents.some(a=>a.id===agentId))return;
+  db.collection("notifications").add({agentId,text,link:link||null,createdAt:Date.now(),by:me.name||me.id,read:false}).catch(e=>console.error(e));
+}
+function syncNotifListener(){
+  const want=me&&me.agentId?me.agentId:null;
+  if(want===notifAgent)return;
+  if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}
+  notifAgent=want;notifs=[];notifSeen=new Set();notifFirst=true;
+  if(want)notifUnsub=db.where("notifications","agentId",want).onSnapshot(s=>{
+    notifs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+    // alerte du navigateur pour les nouvelles notifications reçues pendant la session
+    notifs.forEach(n=>{
+      if(!notifSeen.has(n.id)){notifSeen.add(n.id);
+        if(!notifFirst&&!n.read){toast(n.text);try{if("Notification" in window&&Notification.permission==="granted"&&document.hidden)new Notification("Intranet LSPD",{body:n.text})}catch(e){}}}
+    });
+    notifFirst=false;renderNotifs();
+  },e=>console.error(e));
+  renderNotifs();
+}
+function relTime(t){
+  const d=Math.round((Date.now()-(t||0))/60000);
+  if(d<1)return "à l'instant";if(d<60)return "il y a "+d+" min";
+  const h=Math.round(d/60);if(h<24)return "il y a "+h+" h";
+  const j=new Date(t);return "le "+String(j.getDate()).padStart(2,"0")+"/"+String(j.getMonth()+1).padStart(2,"0")+"/"+j.getFullYear();
+}
+function renderNotifs(){
+  const unread=notifs.filter(n=>!n.read).length;
+  const c=$("#notif-count");c.hidden=!unread;c.textContent=unread>99?"99+":String(unread);
+  $("#notif-btn").setAttribute("aria-label",unread?"Notifications ("+unread+" non lues)":"Notifications");
+  if($("#notif-panel").hidden)return;
+  const list=$("#notif-list");list.replaceChildren();
+  if(!me||!me.agentId)list.append(el("div",{class:"notif-empty"},"Relie ton compte à une fiche agent pour recevoir des notifications."));
+  else if(!notifs.length)list.append(el("div",{class:"notif-empty"},"Aucune notification pour l'instant."));
+  else notifs.slice(0,40).forEach(n=>list.append(el("button",{type:"button",class:"notif-item"+(n.read?"":" unread"),onclick:()=>openNotif(n)},
+    el("span",{class:"dot","aria-hidden":"true"}),el("span",{},el("span",{class:"nt"},n.text),el("span",{class:"nm"},relTime(n.createdAt)+(n.by?" · "+n.by:""))))));
+  $("#notif-readall").hidden=!unread;
+  const foot=$("#notif-foot");foot.replaceChildren();
+  if("Notification" in window&&Notification.permission==="default")
+    foot.append(el("button",{type:"button",onclick:async()=>{try{await Notification.requestPermission()}catch(e){}renderNotifs()}},"Recevoir aussi les alertes du navigateur"));
+}
+async function markRead(ids){for(const id of ids){try{await db.doc("notifications/"+id).update({read:true})}catch(e){console.error(e)}}}
+function openNotif(n){
+  if(!n.read)markRead([n.id]);
+  toggleNotifPanel(false);
+  if(n.link&&agents.some(a=>a.id===n.link))openAgent(n.link,null);
+}
+function toggleNotifPanel(open){
+  const p=$("#notif-panel");open=open==null?p.hidden:open;
+  p.hidden=!open;$("#notif-btn").setAttribute("aria-expanded",String(open));
+  if(open)renderNotifs();
+}
+$("#notif-btn").addEventListener("click",ev=>{ev.stopPropagation();toggleNotifPanel()});
+$("#notif-readall").addEventListener("click",()=>markRead(notifs.filter(n=>!n.read).map(n=>n.id)));
+document.addEventListener("click",ev=>{const p=$("#notif-panel");if(!p.hidden&&!ev.target.closest(".notif-wrap"))toggleNotifPanel(false)});
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("#notif-panel").hidden)toggleNotifPanel(false)});
+
 /* ---------- démarrage ---------- */
-function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];loaded.acc=false;detail=null;const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];loaded.acc=false;detail=null;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;

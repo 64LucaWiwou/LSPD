@@ -65,14 +65,13 @@ service cloud.firestore {
     //  - « Modifier les fiches » : tout sauf le grade
     //  - supérieur : montée en grade d'un cran
     //  - « Entretien Rookie » : peut créer une fiche Rookie depuis l'entretien
-    //  - « Formations » : inscriptions, modules et résultats des formations (champ formations)
+    //  - formations (champ formations) : propriétaire et « Panel administration » uniquement
     //  - superviseur : remarques, critères acquis et statut des agents qu'il supervise
     match /agents/{id} {
       allow read: if active() || isOwner();
       allow create: if can('edit') || (can('rookie') && request.resource.data.grade == 'rookie');
       allow update: if can('admin') || promotes(id) ||
-        (can('edit') && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['grade', 'lastPromotion'])) ||
-        (can('formation') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['formations'])) ||
+        (can('edit') && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['grade', 'lastPromotion', 'formations'])) ||
         (supervises(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acquired', 'status']));
       allow delete: if can('edit');
     }
@@ -80,17 +79,20 @@ service cloud.firestore {
     // Remarques (générales ou liées à une formation)
     match /entries/{id} {
       allow read: if active() || isOwner();
-      allow create: if can('edit') || supervises(request.resource.data.agentId) ||
-        (can('formation') && request.resource.data.get('formation', null) != null);
-      allow update: if can('edit');
-      allow delete: if can('edit') || supervises(resource.data.agentId) ||
-        (can('formation') && resource.data.get('formation', null) != null);
+      // remarque générale : « Modifier les fiches » ou superviseur ; remarque de formation : admins
+      allow create: if request.resource.data.get('formation', null) == null
+        ? (can('edit') || supervises(request.resource.data.agentId))
+        : can('admin');
+      allow update: if can('admin');
+      allow delete: if resource.data.get('formation', null) == null
+        ? (can('edit') || supervises(resource.data.agentId))
+        : can('admin');
     }
 
-    // Blâmes : donnés avec la permission « Blâmes », retirés seulement par un admin
+    // Blâmes : donnés et retirés uniquement par le propriétaire et les admins
     match /blames/{id} {
       allow read: if active() || isOwner();
-      allow create: if can('blame') && request.resource.data.reason is string && request.resource.data.reason.size() > 0;
+      allow create: if can('admin') && request.resource.data.reason is string && request.resource.data.reason.size() > 0;
       allow update: if false;
       allow delete: if can('admin');
     }
@@ -98,7 +100,19 @@ service cloud.firestore {
     // Critères de passage (id = grade) et modules de formation (id = f-marie, f-henri, f-bravo)
     match /criteria/{id} {
       allow read: if active() || isOwner();
-      allow write: if can('edit') || (can('formation') && id.matches('f-.*'));
+      allow write: if id.matches('f-.*') ? can('admin') : can('edit');
+    }
+
+    // Notifications : chacun lit, marque comme lues et supprime les siennes (celles de sa fiche agent)
+    match /notifications/{id} {
+      allow read: if isOwner() || (active() && resource.data.agentId == myAgent());
+      allow create: if (active() || isOwner()) &&
+        request.resource.data.agentId is string &&
+        request.resource.data.text is string && request.resource.data.text.size() <= 400 &&
+        request.resource.data.read == false;
+      allow update: if (isOwner() || (active() && resource.data.agentId == myAgent())) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if isOwner() || (active() && resource.data.agentId == myAgent());
     }
 
     // Mots de passe provisoires : lisibles UNIQUEMENT par le propriétaire.
