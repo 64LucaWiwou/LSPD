@@ -1440,7 +1440,7 @@ function renderShellNow(){
   const nReq=canFormation()?requests.filter(x=>x.status==="pending").length:0;
   tabs.filter(t=>!t.hidden).forEach(t=>nav.append(el("a",{class:"tab"+(t.cls?" "+t.cls:""),href:"#"+t.id,"aria-current":t.id===view?"page":false},t.label,
     t.id==="formations"&&nReq?el("span",{class:"tab-badge",title:plural(nReq,"demande")+" de formation en attente"},String(nReq)):null,
-    t.id==="suggestions"&&perm("admin")&&feedback.some(x=>(x.status||"new")==="new")?el("span",{class:"tab-badge",title:"Nouvelles suggestions ou bugs"},String(feedback.filter(x=>(x.status||"new")==="new").length)):null,
+    t.id==="suggestions"&&fbAdmin()&&feedback.some(x=>(x.status||"new")==="new")?el("span",{class:"tab-badge",title:"Nouvelles suggestions ou bugs"},String(feedback.filter(x=>(x.status||"new")==="new").length)):null,
     t.id==="contact"&&msgUnread()?el("span",{class:"tab-badge",title:plural(msgUnread(),"message")+" non lu"},String(msgUnread())):null)));
   $("#who-me").setAttribute("aria-current",view==="profil"?"page":"false");$("#who-me").classList.toggle("warn",!!me.mustChange);
   TABS.forEach(t=>$("#v-"+t.id).hidden=t.id!==view);
@@ -3408,6 +3408,8 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&view==="c
 let feedback=[],fbDraft={type:"suggestion",text:""},fbFilter="all",fbStatusF="open",fbDelArm=null,fbReply={};
 const FB_TYPES={suggestion:"💡 Suggestion",bug:"🐞 Bug"};
 const FB_STATUS={new:"Nouveau",seen:"Pris en compte",progress:"En cours",done:"Fait",refused:"Refusé"};
+// gèrent les suggestions : propriétaire, copropriétaires et administrateurs
+const fbAdmin=()=>!!me&&(isOwner||perm("admin"));
 const fbOpen=x=>["new","seen","progress"].includes(x.status||"new");
 async function fbSend(){
   const text=fbDraft.text.trim().slice(0,1500);
@@ -3424,11 +3426,11 @@ async function fbVote(x){
   try{await db.doc("feedback/"+x.id).update({votes:{[me.id]:mine?deleteField():true}})}catch(e){fail(e)}
 }
 async function fbSetStatus(x,st){
-  if(!perm("admin"))return;
+  if(!fbAdmin())return;
   try{await db.doc("feedback/"+x.id).update({status:st,handledBy:me.name||me.id});audit("Suggestion / bug : statut changé",FB_STATUS[st]+" · "+String(x.text).slice(0,120))}catch(e){fail(e)}
 }
 async function fbSaveReply(x){
-  if(!perm("admin"))return;const r=String(fbReply[x.id]??"").trim().slice(0,500);
+  if(!fbAdmin())return;const r=String(fbReply[x.id]??"").trim().slice(0,500);
   try{await db.doc("feedback/"+x.id).update({reply:r||null,handledBy:me.name||me.id});delete fbReply[x.id];toast("Réponse enregistrée");audit("Suggestion / bug : réponse",r.slice(0,150))}catch(e){fail(e)}
 }
 async function fbDelete(x){
@@ -3438,7 +3440,7 @@ async function fbDelete(x){
 }
 function renderFeedback(){
   const root=$("#v-suggestions");if(!root)return;
-  const admin=perm("admin");
+  const admin=fbAdmin();
   keepFocus(()=>{
     root.replaceChildren();
     const nOpen=feedback.filter(fbOpen).length;
