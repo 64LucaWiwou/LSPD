@@ -815,7 +815,8 @@ button.small{padding:5px 12px;font-size:.8rem}
 .civ-mine-list{display:flex;flex-wrap:wrap;gap:8px}
 .civ-mine-w{display:inline-flex;gap:8px;align-items:center;padding:5px 6px 5px 12px;border-radius:99px;border:1px solid rgba(91,156,240,.45);background:rgba(91,156,240,.1);font-size:.86rem}
 .civ-mine-w code{font-family:var(--f-mono);font-size:.8rem;color:var(--muted)}
-.civ-mine .acc-row input{flex:1 1 180px}
+.civ-mine .acc-row input,.civ-mine .acc-row select{flex:1 1 180px}
+.weapon-sel:invalid{color:var(--muted)}
 /* équipement */
 .eq-now{display:flex;gap:14px;align-items:center;padding:12px 16px;border-radius:16px;border:1px solid var(--dc);background:color-mix(in srgb,var(--dc) 12%,transparent);color:var(--fg);text-decoration:none;margin-bottom:18px}
 .eq-now .dn-lvl{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--dc);color:#0b0d12;font-weight:800;font-size:1.3rem;flex:none}
@@ -2746,6 +2747,7 @@ function updatePpaSave(){
 async function savePpa(){
   if(!perm("ppa"))return;
   const r=ppaResult(),w=ppaWho();if(!w.name||!r.done)return;
+  if(w.type==="civil"&&r.ok&&($("#ppa-serial").value||"").trim()&&!$("#ppa-model").value){toast("Choisis le type d'arme pour ce numéro de série.");return}
   const key=JSON.stringify([w.type,w.agentId,normName(w.name),r.ratings]);
   if(ppaSavedKey===key)return;
   const d={type:w.type,agentId:w.agentId||null,name:w.name,job:($("#ppa-f-job").value||"").trim(),
@@ -2756,7 +2758,7 @@ async function savePpa(){
   try{
     await db.collection("ppa").add(d);ppaSavedKey=key;$("#ppa-also").checked=false;sessClose("ppa");
     const serial=($("#ppa-serial").value||"").trim();
-    if(w.type==="civil"&&r.ok&&serial){await addCivilWeapon(w.name,serial,"");$("#ppa-serial").value=""}
+    if(w.type==="civil"&&r.ok&&serial){await addCivilWeapon(w.name,serial,$("#ppa-model").value);$("#ppa-serial").value="";$("#ppa-model").value=""}
     toast("PPA enregistré : "+(r.ok?"permis délivré":"permis refusé")+" pour "+w.name);audit("Test PPA enregistré",w.name+" ("+PPA_TYPES[w.type]+") : "+(r.ok?"délivré":"refusé")+" "+fmtScore(d));
     if(w.agentId){notify(w.agentId,"Ton test PPA : "+(r.ok?"permis délivré":"permis refusé")+" ("+fmtScore(d)+").",w.agentId);
       const ag=agents.find(x=>x.id===w.agentId);if(ag&&ag.supervisor)notify(ag.supervisor,w.name+", que tu supervises, a passé le PPA : "+(r.ok?"délivré":"refusé")+".",w.agentId)}
@@ -2845,7 +2847,14 @@ let civils={},civQ="",civType="all";const civUI={};
 const ppaName=p=>p.agentId?(agentName(p.agentId)||p.name):p.name;
 const civKey=n=>"c-"+normName(n).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80);
 const canCivil=()=>perm("ppa");
+// armes autorisées à l'enregistrement (choix obligatoire)
+const CIV_WEAPONS=["Glock 17","Tazer","MP5","M4","G36C","Fusil à sac de billes","Fusil à pompe"];
+function weaponSelect(id,value,onChange,label){
+  const s=el("select",{id,"aria-label":label||"Type d'arme",required:true,class:"weapon-sel"},el("option",{value:""},"— Choisir l'arme —"),CIV_WEAPONS.map(w=>el("option",{value:w},w)));
+  s.value=CIV_WEAPONS.includes(value)?value:"";s.addEventListener("change",()=>onChange(s.value));return s;
+}
 async function addCivilWeapon(name,serial,model,docId){
+  if(!CIV_WEAPONS.includes(model)){toast("Choisis le type d'arme dans la liste.");return false}
   const k=docId||civKey(name),cur=civils[k]&&Array.isArray(civils[k].weapons)?civils[k].weapons:[];
   if(cur.some(x=>String(x.serial).toLowerCase()===serial.toLowerCase())){toast("Ce numéro de série est déjà enregistré pour "+name+".");return false}
   await db.doc("civils/"+k).set({name,weapons:[...cur,{id:"w"+Date.now().toString(36),serial,model:model||"",date:today(),by:me.name||me.id}]});
@@ -2933,15 +2942,15 @@ function renderCivils(){
     if(myAg){
       const mdoc="agent-"+myAg.id,mine=((civils[mdoc]||{}).weapons)||[],mu=civUI.__mine||(civUI.__mine={serial:"",model:""});
       const armes=eqItems().filter(x=>x.cat==="arme").map(x=>x.name);
-      const mm=el("input",{id:"civ-my-model",list:"civ-my-models",placeholder:"Type d'arme, ex. Glock17",maxlength:"40","aria-label":"Type d'arme"});mm.value=mu.model;mm.addEventListener("input",()=>{mu.model=mm.value});
+      const mm=weaponSelect("civ-my-model",mu.model,v=>{mu.model=v});
       const ms=el("input",{id:"civ-my-sn",placeholder:"N° de série",maxlength:"40",autocomplete:"off","aria-label":"Numéro de série",style:"font-family:var(--f-mono)"});ms.value=mu.serial;ms.addEventListener("input",()=>{mu.serial=ms.value});
       const addMine=async()=>{const sn=mu.serial.trim(),md=mu.model.trim();
+        if(!md){toast("Choisis le type d'arme.");return}
         if(!sn){toast("Indique le numéro de série de ton arme.");return}
         try{if(await addCivilWeapon(myAg.name,sn,md,mdoc)){civUI.__mine={serial:"",model:mu.model};renderCivils()}}catch(e){fail(e)}};
       ms.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();addMine()}});
       root.append(el("section",{class:"panel civ-mine"},
         el("div",{class:"civ-mine-head"},el("h3",{},"Mes armes"),el("span",{class:"sup-line"},"Déclare toi-même tes armes de service : elles apparaissent ici, sur ta fiche et dans l'onglet Équipement.")),
-        el("datalist",{id:"civ-my-models"},armes.map(n=>el("option",{value:n}))),
         mine.length?el("div",{class:"civ-mine-list"},mine.map(w=>el("span",{class:"civ-mine-w"},el("b",{},w.model||"Arme"),el("code",{},"n° "+w.serial),
           el("button",{type:"button",class:"x",title:"Retirer cette arme","aria-label":"Retirer l'arme n° "+w.serial,onclick:()=>delCivilWeapon(myAg.name,w.id,mdoc)},"✕")))):el("p",{class:"sup-line",style:"margin:0"},"Aucune arme déclarée pour l'instant."),
         el("div",{class:"acc-row"},mm,ms,el("button",{type:"button",class:"primary",onclick:addMine},"Ajouter mon arme"))));
@@ -2956,17 +2965,18 @@ function renderCivils(){
       const fa=el("select",{id:"civ-new-agent","aria-label":"Agent du LSPD"},el("option",{value:""},"— Choisir l'agent —"),...agentOpts(agents,nu.agent));fa.hidden=nu.type!=="agent";
       const fn=el("input",{id:"civ-new-name",list:"civ-names",placeholder:"Nom et prénom du civil",maxlength:"60","aria-label":"Nom du civil"});fn.value=nu.name;fn.hidden=nu.type==="agent";
       const fs=el("input",{id:"civ-new-sn",placeholder:"N° de série",maxlength:"40",autocomplete:"off","aria-label":"Numéro de série",style:"font-family:var(--f-mono)"});fs.value=nu.serial;
-      const fm=el("input",{id:"civ-new-md",placeholder:"Arme (optionnel), ex. Pistolet",maxlength:"40","aria-label":"Type d'arme"});fm.value=nu.model;
+      const fm=weaponSelect("civ-new-md",nu.model,v=>{nu.model=v});
       ft.addEventListener("change",()=>{nu.type=ft.value;renderCivils()});fa.addEventListener("change",()=>{nu.agent=fa.value});
-      fn.addEventListener("input",()=>{nu.name=fn.value});fs.addEventListener("input",()=>{nu.serial=fs.value});fm.addEventListener("input",()=>{nu.model=fm.value});
+      fn.addEventListener("input",()=>{nu.name=fn.value});fs.addEventListener("input",()=>{nu.serial=fs.value});
       const go=async ev=>{ev.preventDefault();
         const isAg=nu.type==="agent",n=isAg?agentName(nu.agent):nu.name.trim(),sn=nu.serial.trim();
         if(!n||!sn){toast(isAg?"Choisis l'agent et écris le numéro de série.":"Écris le nom du civil et le numéro de série.");return}
+        if(!nu.model){toast("Choisis le type d'arme.");return}
         const doc=isAg?"agent-"+nu.agent:civKey(n);
         const owner=Object.entries(civils).find(([id,c])=>id!==doc&&(c.weapons||[]).some(w=>String(w.serial).toLowerCase()===sn.toLowerCase()));
         if(owner){toast("Ce numéro de série est déjà enregistré au nom de "+owner[1].name+".");return}
         const hasPpa=ppas.some(p=>p.result==="ok"&&(isAg?ppaAgentOf(p)===nu.agent:ppaCivil(p)&&civKey(ppaName(p))===doc));
-        try{if(await addCivilWeapon(n,sn,nu.model.trim(),doc)){civUI.__new={type:nu.type,agent:"",name:"",serial:"",model:""};if(!hasPpa)toast("Arme enregistrée. Attention : aucun PPA "+(isAg?"LSPD":"civil")+" réussi n'est enregistré pour "+n+".");renderCivils()}}catch(e){fail(e)}};
+        try{if(await addCivilWeapon(n,sn,nu.model,doc)){civUI.__new={type:nu.type,agent:"",name:"",serial:"",model:""};if(!hasPpa)toast("Arme enregistrée. Attention : aucun PPA "+(isAg?"LSPD":"civil")+" réussi n'est enregistré pour "+n+".");renderCivils()}}catch(e){fail(e)}};
       root.append(el("form",{class:"panel newagent civ-form",onsubmit:go},el("h3",{},"Enregistrer une arme"),dl,ft,fa,fn,fs,fm,el("button",{class:"primary",type:"submit"},"Enregistrer")));
     }
     root.append(el("div",{class:"toolbar"},qi,el("div",{class:"filters",role:"group","aria-label":"Afficher",style:"margin:0"},
@@ -2993,11 +3003,11 @@ function renderCivils(){
           u.confirm=null;delCivilWeapon(r.name,w.id,r.doc)}},u.confirm===w.id?"Confirmer":"✕"):el("span")))));
       if(can){
         const sn=el("input",{id:"civ-sn-"+r.k.replace(/[^a-z0-9-]/gi,"_"),placeholder:"N° de série",maxlength:"40",autocomplete:"off","aria-label":"Numéro de série pour "+r.name,style:"font-family:var(--f-mono)"});sn.value=u.serial;sn.addEventListener("input",()=>{u.serial=sn.value});
-        const md=el("input",{id:"civ-md-"+r.k.replace(/[^a-z0-9-]/gi,"_"),placeholder:"Arme (optionnel), ex. Pistolet",maxlength:"40","aria-label":"Type d'arme"});md.value=u.model;md.addEventListener("input",()=>{u.model=md.value});
-        const add=async()=>{const v=u.serial.trim();if(!v){toast("Écris le numéro de série.");return}
+        const md=weaponSelect("civ-md-"+r.k.replace(/[^a-z0-9-]/gi,"_"),u.model,v=>{u.model=v},"Type d'arme pour "+r.name);
+        const add=async()=>{const v=u.serial.trim();if(!u.model){toast("Choisis le type d'arme.");return}if(!v){toast("Écris le numéro de série.");return}
           const owner=Object.entries(civils).find(([id,c])=>id!==r.doc&&(c.weapons||[]).some(w=>String(w.serial).toLowerCase()===v.toLowerCase()));
           if(owner){toast("Ce numéro de série est déjà enregistré au nom de "+owner[1].name+".");return}
-          try{if(await addCivilWeapon(r.name,v,u.model.trim(),r.doc)){u.serial="";u.model="";renderCivils()}}catch(e){fail(e)}};
+          try{if(await addCivilWeapon(r.name,v,u.model,r.doc)){u.serial="";u.model="";renderCivils()}}catch(e){fail(e)}};
         sn.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();add()}});
         card.append(el("div",{class:"add civ-add"},el("div",{class:"add-row"},sn,md,el("button",{type:"button",class:"primary",onclick:add},"Ajouter"))));
       }
@@ -3146,7 +3156,7 @@ const eqFor=(g,l)=>eqItems().filter(it=>eqAllowed(it,g,l));
 const eqWhy=(it,l)=>{const m=eqMin(it,l);return m===EQ_NONE?"interdit en DEFCON "+l:"à partir de "+gradeLabel(m)};
 const agentWeapons=id=>((civils["agent-"+id]||{}).weapons)||[];
 // une arme enregistrée est « dans la liste » si son type ressemble au nom d'une arme autorisée
-const eqMatch=(model,list)=>{const m=normName(model||"");if(!m)return null;return list.some(it=>{const n=normName(it.name);return n&&(m.includes(n)||n.includes(m))})};
+const eqMatch=(model,list)=>{const z=v=>normName(v).replace(/[\s-]+/g,"").replace(/tazer/g,"taser");const m=z(model||"");if(!m)return null;return list.some(it=>{const n=z(it.name);return n&&(m.includes(n)||n.includes(m))})};
 const eqDefTitle=l=>((defconLevels().find(x=>x.lvl===l)||{}).title||"");
 async function saveEq(items,msg,target){
   if(!perm("admin"))return false;
@@ -3928,7 +3938,8 @@ buildExam("ppa");buildExam("rookie");
   $("#v-ppa .note").before(el("section",{class:"sheet create-fiche",style:"margin-top:2rem"},
     el("span",{class:"grow",id:"ppa-save-txt"}),
     el("label",{id:"ppa-serial-wrap",hidden:true,style:"display:flex;gap:6px;align-items:center;font-size:.8rem;color:var(--muted)"},"N° de série de l'arme",
-      el("input",{id:"ppa-serial",maxlength:"40",autocomplete:"off",placeholder:"optionnel",style:"width:170px;font-family:var(--f-mono)"})),
+      el("input",{id:"ppa-serial",maxlength:"40",autocomplete:"off",placeholder:"optionnel",style:"width:170px;font-family:var(--f-mono)"}),
+      weaponSelect("ppa-model","",()=>{},"Type d'arme")),
     el("label",{id:"ppa-also-wrap",hidden:true,style:"display:flex;gap:6px;align-items:center;font-size:.85rem;color:var(--fg);cursor:pointer"},
       el("input",{type:"checkbox",id:"ppa-also"}),"Compter aussi comme PPA civil"),
     el("button",{class:"primary",type:"button",id:"ppa-save-btn",onclick:savePpa},"Enregistrer le résultat")));
