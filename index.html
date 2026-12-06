@@ -817,6 +817,36 @@ button.small{padding:5px 12px;font-size:.8rem}
 .civ-mine-w code{font-family:var(--f-mono);font-size:.8rem;color:var(--muted)}
 .civ-mine .acc-row input,.civ-mine .acc-row select{flex:1 1 180px}
 .weapon-sel:invalid{color:var(--muted)}
+/* contrats */
+.ctr-editor{margin-bottom:16px;border-color:rgba(224,180,74,.5);display:flex;flex-direction:column;gap:12px}
+.ctr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 14px}
+.ctr-grid .field.wide{grid-column:1/-1}
+.ctr-grid input,.ctr-grid select,.ctr-grid textarea{width:100%}
+.ctr-grid textarea{min-height:180px}
+.ctr-grid-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:14px;align-items:start}
+@media (max-width:480px){.ctr-grid-list{grid-template-columns:1fr}}
+.panel.ctr-card{display:flex;flex-direction:column;gap:8px;border-top:3px solid #6fd394}
+.panel.ctr-card.st-attente{border-top-color:#5b9cf0}.panel.ctr-card.st-suspendu{border-top-color:#f0bb4a}.panel.ctr-card.st-termine{border-top-color:#8a93a6;opacity:.8}
+.panel.ctr-card.hidden-ctr{background:repeating-linear-gradient(135deg,rgba(255,255,255,.015) 0 10px,transparent 10px 20px),var(--glass)}
+.ctr-card h3{margin:0;font-size:1.15rem}
+.ctr-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ctr-st{font-size:.7rem;font-weight:700;padding:2px 9px;border-radius:99px;background:rgba(111,211,148,.2);color:#9fe3b6}
+.ctr-st.attente{background:rgba(91,156,240,.2);color:#a9c9ff}.ctr-st.suspendu{background:rgba(240,187,74,.2);color:#f5d27a}.ctr-st.termine{background:rgba(255,255,255,.08);color:var(--muted)}
+.ctr-vis{font-size:.72rem;font-weight:600;margin-left:auto}
+.ctr-vis.on{color:#9fe3b6}.ctr-vis.off{color:#ff9a9a}
+.ctr-meta{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0;font-size:.86rem}
+.ctr-meta dt{color:var(--muted)}.ctr-meta dd{margin:0;font-weight:600}
+.ctr-content{margin:0;white-space:pre-wrap;line-height:1.5;font-size:.92rem;overflow-wrap:anywhere}
+.ctr-more{align-self:flex-start;font-size:.85rem;color:var(--gold);font-weight:600}
+.ctr-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
+.ctr-switch{display:inline-flex;gap:8px;align-items:center;font-size:.84rem;cursor:pointer;user-select:none}
+.ctr-switch input{position:absolute;opacity:0;pointer-events:none}
+.ctr-switch .sw{width:36px;height:20px;border-radius:99px;background:rgba(255,255,255,.15);position:relative;transition:background .2s}
+.ctr-switch .sw::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .2s}
+.ctr-switch input:checked+.sw{background:#3fcf7c}
+.ctr-switch input:checked+.sw::after{transform:translateX(16px)}
+.ctr-switch input:focus-visible+.sw{outline:2px solid var(--gold);outline-offset:2px}
+.ctr-by{font-size:.72rem;color:var(--muted)}
 /* équipement */
 .eq-now{display:flex;gap:14px;align-items:center;padding:12px 16px;border-radius:16px;border:1px solid var(--dc);background:color-mix(in srgb,var(--dc) 12%,transparent);color:var(--fg);text-decoration:none;margin-bottom:18px}
 .eq-now .dn-lvl{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--dc);color:#0b0d12;font-weight:800;font-size:1.3rem;flex:none}
@@ -1141,6 +1171,7 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
   <main id="v-equipement" class="view wrap" hidden></main>
   <main id="v-contact" class="view wrap" hidden></main>
   <main id="v-suggestions" class="view wrap" hidden></main>
+  <main id="v-contrats" class="view wrap" hidden></main>
 
   <!-- Administration -->
   <main id="v-admin" class="view wrap" hidden>
@@ -1392,6 +1423,7 @@ const TABS=[
   {id:"civils",label:"Civils",can:()=>!!me},
   {id:"defcon",label:"DEFCON",can:()=>!!me},
   {id:"equipement",label:"Équipement",can:()=>!!me},
+  {id:"contrats",label:"Contrats",can:()=>!!me},
   {id:"contact",label:"Contact",can:()=>!!me},
   {id:"suggestions",label:"Suggestions",can:()=>!!me},
   {id:"admin",label:"Administration",can:()=>perm("admin"),cls:"admin"},
@@ -1430,7 +1462,7 @@ function renderShellNow(){
     signOut(auth);
   }
   const logged=!!me;
-  if(authUser){syncNotifListener();syncPwListener();syncAuditListener();syncMsgListener()}
+  if(authUser){syncNotifListener();syncPwListener();syncAuditListener();syncMsgListener();syncContractListener()}
   if(me&&pendingLoginAudit){pendingLoginAudit=false;audit("Connexion","")}
   $("#v-login").hidden=logged;$("#app").hidden=!logged;$("#who").hidden=!logged;
   if(!logged){lastView=null;$("#force-pw").hidden=true;if(detail)closeAgent();return}
@@ -1464,6 +1496,7 @@ function renderShellNow(){
   else if(view==="equipement")renderEquip();
   else if(view==="contact")renderContact();
   else if(view==="suggestions")renderFeedback();
+  else if(view==="contrats")renderContracts();
   else prefillExaminer(view);
   renderDefconChip();
   if(view!==lastView){lastView=view;animateView($("#v-"+view))}
@@ -3543,6 +3576,100 @@ function renderFeedback(){
   });
 }
 
+/* ---------- Contrats : mis en place par les administrateurs, visibles ou non par les agents ---------- */
+let contracts=[],ctrMode=null,ctrUnsub=null,ctrEdit=null,ctrOpen={},ctrDelArm=null,ctrQ="",ctrF="all";
+const ctrAdmin=()=>!!me&&(isOwner||perm("admin"));
+const CTR_STATUS={actif:"Actif",attente:"En préparation",suspendu:"Suspendu",termine:"Terminé"};
+function syncContractListener(){
+  const want=!me?null:ctrAdmin()?"all":"visible";
+  if(want===ctrMode)return;
+  if(ctrUnsub){try{ctrUnsub()}catch(e){}ctrUnsub=null}
+  ctrMode=want;contracts=[];if(!want)return;
+  const cb=s=>{contracts=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()};
+  // les agents ne lisent que les contrats rendus visibles (les règles Firebase l'imposent)
+  ctrUnsub=want==="all"?db.collection("contracts").onSnapshot(cb,e=>console.error(e)):db.where("contracts","visible",true).onSnapshot(cb,e=>console.error(e));
+}
+const ctrBlank=()=>({id:null,title:"",partner:"",content:"",amount:"",startDate:today(),endDate:"",status:"actif",visible:false});
+async function ctrSave(){
+  if(!ctrAdmin()||!ctrEdit)return;const u=ctrEdit;
+  const title=u.title.trim().slice(0,120);if(!title){toast("Donne un titre au contrat.");return}
+  if(u.endDate&&u.startDate&&u.endDate<u.startDate){toast("La date de fin est avant la date de début.");return}
+  const d={title,partner:u.partner.trim().slice(0,120),content:u.content.trim().slice(0,8000),amount:u.amount.trim().slice(0,120),
+    startDate:u.startDate||null,endDate:u.endDate||null,status:u.status,visible:!!u.visible,updatedAt:Date.now(),updatedBy:me.name||me.id};
+  try{
+    if(u.id){await db.doc("contracts/"+u.id).update(d);toast("Contrat enregistré");audit("Contrat modifié",title)}
+    else{await db.collection("contracts").add({...d,createdAt:Date.now(),createdBy:me.name||me.id});toast("Contrat créé");audit("Contrat créé",title+(d.visible?" · visible":" · caché"))}
+    ctrEdit=null;renderContracts();
+  }catch(e){fail(e)}
+}
+async function ctrToggleVisible(c){
+  if(!ctrAdmin())return;
+  try{await db.doc("contracts/"+c.id).update({visible:!c.visible,updatedAt:Date.now(),updatedBy:me.name||me.id});
+    toast(c.visible?"Contrat caché aux agents":"Contrat visible par les agents");audit(c.visible?"Contrat caché aux agents":"Contrat rendu visible",c.title)}catch(e){fail(e)}
+}
+async function ctrDelete(c){
+  if(!ctrAdmin())return;
+  if(ctrDelArm!==c.id){ctrDelArm=c.id;renderContracts();setTimeout(()=>{if(ctrDelArm===c.id){ctrDelArm=null;renderContracts()}},4000);return}
+  ctrDelArm=null;try{await db.doc("contracts/"+c.id).delete();toast("Contrat supprimé");audit("Contrat supprimé",c.title)}catch(e){fail(e)}
+}
+function ctrEditor(){
+  const u=ctrEdit;
+  const inp=(id,key,ph,max,type)=>{const i=el("input",{id,type:type||"text",placeholder:ph||"",maxlength:max||"120"});i.value=u[key]||"";i.addEventListener("input",()=>{u[key]=i.value});return i};
+  const st=el("select",{id:"ctr-status"},Object.entries(CTR_STATUS).map(([k,l])=>el("option",{value:k},l)));st.value=u.status;st.addEventListener("change",()=>{u.status=st.value});
+  const ta=el("textarea",{id:"ctr-content",maxlength:"8000",placeholder:"Clauses du contrat : engagements de chaque partie, conditions, durée, contacts…"});ta.value=u.content;ta.addEventListener("input",()=>{u.content=ta.value});
+  const vis=el("input",{type:"checkbox",id:"ctr-visible"});vis.checked=!!u.visible;vis.addEventListener("change",()=>{u.visible=vis.checked});
+  const f=(label,node,wide)=>el("div",{class:"field"+(wide?" wide":"")},el("label",{for:node.id},label),node);
+  return el("section",{class:"panel ctr-editor"},el("h3",{},u.id?"Modifier le contrat":"Nouveau contrat"),
+    el("div",{class:"ctr-grid"},f("Titre",inp("ctr-title","title","ex. Contrat de sécurité — Vanilla Unicorn"),true),f("Partenaire (entreprise, personne…)",inp("ctr-partner","partner","ex. Vanilla Unicorn")),
+      f("Montant / contrepartie",inp("ctr-amount","amount","ex. 15 000 $ par semaine")),f("Début",inp("ctr-start","startDate","","10","date")),f("Fin (facultatif)",inp("ctr-end","endDate","","10","date")),
+      f("Statut",st),f("Contenu du contrat",ta,true)),
+    el("label",{class:"check",for:"ctr-visible"},vis,el("span",{},el("b",{},"Visible par les agents"),"  — décoché, seuls les administrateurs le voient")),
+    el("div",{class:"acc-row"},el("span",{class:"grow"}),el("button",{type:"button",onclick:()=>{ctrEdit=null;renderContracts()}},"Annuler"),el("button",{type:"button",class:"primary",onclick:ctrSave},u.id?"Enregistrer":"Créer le contrat")));
+}
+function renderContracts(){
+  const root=$("#v-contrats");if(!root)return;
+  const admin=ctrAdmin();
+  keepFocus(()=>{
+    root.replaceChildren();
+    const nAct=contracts.filter(c=>c.status==="actif").length;
+    root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Partenariats"),el("h2",{},"Contrats"),
+      el("p",{class:"lede"},admin?"Les contrats passés par le LSPD. Choisis pour chacun s'il est visible par les agents ou réservé aux administrateurs.":"Les contrats en place avec le LSPD : ce qui a été convenu avec chaque partenaire.")),
+      el("div",{class:"stats"},el("div",{class:"stat good"},el("b",{},String(nAct)),el("span",{},"Actifs")),el("div",{class:"stat"},el("b",{},String(contracts.length)),el("span",{},admin?"Au total":"Visibles")),
+        admin?el("div",{class:"stat warn"},el("b",{},String(contracts.filter(c=>!c.visible).length)),el("span",{},"Cachés aux agents")):null)));
+    if(admin&&ctrEdit)root.append(ctrEditor());
+    const qi=el("input",{type:"search",id:"ctr-q",placeholder:"Rechercher un contrat ou un partenaire…","aria-label":"Rechercher un contrat",value:ctrQ});
+    qi.addEventListener("input",()=>{ctrQ=qi.value;renderContracts()});
+    root.append(el("div",{class:"toolbar"},qi,
+      el("div",{class:"filters",style:"margin:0"},[["all","Tous"],...Object.entries(CTR_STATUS)].map(([k,l])=>el("button",{type:"button",class:"chip","aria-pressed":String(ctrF===k),onclick:()=>{ctrF=k;renderContracts()}},l))),
+      admin&&!ctrEdit?el("button",{type:"button",class:"primary",onclick:()=>{ctrEdit=ctrBlank();renderContracts();setTimeout(()=>{const t=$("#ctr-title");if(t)t.focus()},0)}},"+ Nouveau contrat"):null));
+    const q=normName(ctrQ);
+    const order={actif:0,attente:1,suspendu:2,termine:3};
+    const list=contracts.filter(c=>(ctrF==="all"||c.status===ctrF)&&(!q||normName(c.title).includes(q)||normName(c.partner||"").includes(q)))
+      .sort((a,b)=>(order[a.status]??9)-(order[b.status]??9)||(b.createdAt||0)-(a.createdAt||0));
+    if(!list.length){root.append(el("div",{class:"state"},contracts.length?"Aucun contrat dans ce filtre.":admin?"Aucun contrat pour l'instant. Crée le premier avec « + Nouveau contrat ».":"Aucun contrat n'est partagé avec les agents pour l'instant."));return}
+    root.append(el("div",{class:"ctr-grid-list"},list.map(c=>{
+      const open=!!ctrOpen[c.id],long=String(c.content||"").length>280;
+      return el("article",{class:"panel ctr-card st-"+c.status+(c.visible?"":" hidden-ctr")},
+        el("div",{class:"ctr-top"},el("span",{class:"ctr-st "+c.status},CTR_STATUS[c.status]||c.status),
+          admin?el("span",{class:"ctr-vis "+(c.visible?"on":"off")},c.visible?"👁 Visible par les agents":"🔒 Caché aux agents"):null),
+        el("h3",{},c.title),
+        c.partner?el("div",{class:"sup-line"},"Partenaire : ",el("b",{},c.partner)):null,
+        el("dl",{class:"ctr-meta"},
+          c.startDate?[el("dt",{},"Début"),el("dd",{},fmtDate(c.startDate))]:null,
+          c.endDate?[el("dt",{},"Fin"),el("dd",{},fmtDate(c.endDate))]:null,
+          c.amount?[el("dt",{},"Montant"),el("dd",{},c.amount)]:null),
+        c.content?el("p",{class:"ctr-content"},open||!long?c.content:String(c.content).slice(0,280)+"…"):null,
+        long?el("button",{type:"button",class:"linkish ctr-more",onclick:()=>{ctrOpen[c.id]=!open;renderContracts()}},open?"Réduire":"Lire tout le contrat"):null,
+        admin?el("div",{class:"ctr-actions"},
+          el("label",{class:"ctr-switch",title:"Visible par les agents"},el("input",{type:"checkbox",checked:!!c.visible,onchange:()=>ctrToggleVisible(c)}),el("span",{class:"sw"}),"Visible agents"),
+          el("span",{class:"grow"}),
+          el("button",{type:"button",class:"small",onclick:()=>{ctrEdit={id:c.id,title:c.title||"",partner:c.partner||"",content:c.content||"",amount:c.amount||"",startDate:c.startDate||"",endDate:c.endDate||"",status:c.status||"actif",visible:!!c.visible};renderContracts();scrollTo({top:0,behavior:reduceMotion()?"auto":"smooth"})}},"Modifier"),
+          el("button",{type:"button",class:"x"+(ctrDelArm===c.id?" confirm":""),onclick:()=>ctrDelete(c)},ctrDelArm===c.id?"Confirmer":"Supprimer")):null,
+        el("span",{class:"ctr-by"},"Mis à jour "+relTime(c.updatedAt||c.createdAt)+(c.updatedBy||c.createdBy?" par "+(c.updatedBy||c.createdBy):"")));
+    })));
+  });
+}
+
 /* ---------- organigramme : qui supervise qui ---------- */
 // Lecture : de haut en bas. Consultation par défaut ; « Modifier l'organigramme » active le glisser-déposer et le placement par clic.
 let orgQ="",orgQSeen="",orgEdit=false,orgSel=null,orgUndo=null,orgLayout="tree",orgZoom=1,orgAutoFit=true;const orgFold=new Set();
@@ -4418,7 +4545,7 @@ document.addEventListener("pointerdown",e=>{
  const upd=()=>{q=false;const h=document.documentElement.scrollHeight-innerHeight;bar.style.width=(h>0?Math.min(100,scrollY/h*100):0)+"%"};
  addEventListener("scroll",()=>{if(!q){q=true;requestAnimationFrame(upd)}},{passive:true});addEventListener("resize",upd)}
 /* ---------- démarrage ---------- */
-function stopListeners(){msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];feedback=[];sess.ppa=[];sess.rookie=[];curSess.ppa=null;curSess.rookie=null;sessSub.ppa=sessSub.rookie=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;loaded.ag=loaded.ppa=loaded.cfg=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){if(ctrUnsub){try{ctrUnsub()}catch(e){}ctrUnsub=null}ctrMode=null;contracts=[];ctrEdit=null;msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];feedback=[];sess.ppa=[];sess.rookie=[];curSess.ppa=null;curSess.rookie=null;sessSub.ppa=sessSub.rookie=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;loaded.ag=loaded.ppa=loaded.cfg=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
