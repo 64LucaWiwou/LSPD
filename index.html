@@ -1063,6 +1063,7 @@ const PERMS=[
   {id:"admin",label:"Panel administration",desc:"Gérer les comptes et les permissions, les formations et les blâmes"},
   {id:"edit",label:"Modifier les fiches",desc:"Notes, statut, grade et critères de tous les agents"},
   {id:"viewAll",label:"Voir le registre",desc:"Consulter toutes les fiches, sans les modifier"},
+  {id:"org",label:"Organigramme",desc:"Modifier l'organigramme : choisir qui supervise qui"},
   {id:"ppa",label:"Test PPA",desc:"Faire passer le test de port d'arme"},
   {id:"rookie",label:"Entretien Rookie",desc:"Faire passer l'entretien de recrutement"},
   {id:"blame",label:"Blâmes",desc:"Donner et retirer des blâmes. Rôle à part : « Panel administration » ne le donne pas",strict:true},
@@ -1094,6 +1095,7 @@ function currentAccount(){
 }
 const perm=p=>!!me&&(me.owner||!!(me.perms&&(me.perms[p]||(me.perms.admin&&!STRICT.has(p)))));
 const canSeePw=()=>isOwner||perm("pwview");
+const canOrg=()=>perm("edit")||perm("org"); // modifier l'organigramme
 // un superviseur peut noter / cocher / changer le statut des agents qu'il supervise
 const supOf=a=>!!me&&!!me.agentId&&!!a&&a.supervisor===me.agentId&&a.id!==me.agentId;
 const canEditAgent=a=>perm("edit")||supOf(a);
@@ -1660,7 +1662,7 @@ async function setJoined(a,v){
   try{await db.doc("agents/"+a.id).update({joinedAt:v||null});toast(v?a.name+" : entrée au LSPD le "+fmtDate(v):"Date d'entrée retirée pour "+a.name);audit("Date d'entrée modifiée",a.name+" : "+(v?fmtDate(v):"retirée"))}catch(e){fail(e)}
 }
 async function setSupervisor(a,sid){
-  if(!perm("edit"))return;
+  if(!canOrg())return;
   try{await db.doc("agents/"+a.id).update({supervisor:sid||null});toast(sid?a.name+" supervisé par "+agentName(sid):"Superviseur retiré pour "+a.name);audit("Superviseur modifié",a.name+" : "+(sid?agentName(sid):"aucun"));
     if(sid){notify(sid,"Tu es maintenant l'officier superviseur de "+a.name+".",a.id);notify(a.id,"Ton officier superviseur est maintenant "+agentName(sid)+".",a.id)}}catch(e){fail(e)}
 }
@@ -2619,7 +2621,7 @@ function renderOrg(){
   const {supOfA,kids,below}=orgModel();
   const ord=(x,y)=>gIdx(y.grade)-gIdx(x.grade)||String(x.name).localeCompare(String(y.name),"fr",{sensitivity:"base"});
   const q=normName(orgQ),hit=a=>q&&(normName(a.name).includes(q)||normName(a.matricule||"").includes(q));
-  const canOpen=perm("viewAll")||perm("edit"),canMove=perm("edit");
+  const canOpen=perm("viewAll")||perm("edit"),canMove=canOrg();
   if(!canMove)orgEdit=false;
   const edit=orgEdit;
   if(orgSel&&!agents.some(a=>a.id===orgSel))orgSel=null;
@@ -2709,7 +2711,7 @@ async function orgMove(a,sid){
 }
 // placer un agent au-dessus d'un autre : il prend la place de la cible dans l'arbre et devient son superviseur
 async function orgPlaceAbove(a,tid){
-  const t=agents.find(x=>x.id===tid);if(!t||!perm("edit"))return;
+  const t=agents.find(x=>x.id===tid);if(!t||!canOrg())return;
   const newSup=t.supervisor&&t.supervisor!==a.id?t.supervisor:null;
   orgUndo={label:a.name+" placé au-dessus de "+t.name,changes:[[a.id,a.supervisor||null],[t.id,t.supervisor||null]]};
   try{
@@ -2721,7 +2723,7 @@ async function orgPlaceAbove(a,tid){
   }catch(e){fail(e)}
 }
 async function orgUndoLast(){
-  const u=orgUndo;if(!u||!perm("edit"))return;orgUndo=null;
+  const u=orgUndo;if(!u||!canOrg())return;orgUndo=null;
   try{for(const[id,sup]of u.changes)await db.doc("agents/"+id).update({supervisor:sup});
     toast("Changement annulé");audit("Organigramme : changement annulé",u.label)}catch(e){fail(e)}
   renderOrg();
