@@ -1280,6 +1280,11 @@ function agentDetail(a,ctx,f){
     mt.value=s.mat!=null?s.mat:(a.matricule||"");mt.addEventListener("input",()=>{s.mat=mt.value});
     const saveMat=()=>{setMatricule(a,mt.value);s.mat=null};
     mt.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();saveMat()}});
+    const nmI=el("input",{id:"nm-"+ctx+a.id,maxlength:"60","aria-label":"Nom de "+a.name,style:"width:200px"});
+    nmI.value=s.nm!=null?s.nm:a.name;nmI.addEventListener("input",()=>{s.nm=nmI.value});
+    const saveNm=()=>{renameAgent(a,nmI.value);s.nm=null};
+    nmI.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();saveNm()}});
+    wrap.append(el("div",{class:"agent-foot"},el("label",lab,"Nom",nmI,el("button",{type:"button",onclick:saveNm,style:"padding:4px 10px;font-size:.8rem"},"Renommer"))));
     wrap.append(el("div",{class:"agent-foot"},el("label",lab,"Matricule",mt,el("button",{type:"button",onclick:saveMat,style:"padding:4px 10px;font-size:.8rem"},"Enregistrer"))));
     wrap.append(el("div",{class:"agent-foot"},sel?el("label",lab,"Grade",sel):null,el("label",lab,"Superviseur",sup),
       ctx!=="me"?el("button",{class:"x"+(s.confirmAgent?" confirm":""),type:"button",onclick:()=>delAgent(ctx,a)},s.confirmAgent?"Confirmer le retrait (remarques supprimées)":"Retirer l'agent"):null));
@@ -1378,6 +1383,20 @@ async function setStatus(a,sid){
   const v=a.status===sid?null:sid;
   try{await db.doc("agents/"+a.id).update({status:v});toast(a.name+" : "+(v?STATUS.find(x=>x.id===v).label:"statut retiré"));audit("Statut modifié",a.name+" : "+(v?STATUS.find(x=>x.id===v).label:"aucun"));
     if(v)notify(a.id,"Ton statut de montée en grade est maintenant « "+STATUS.find(x=>x.id===v).label+" ».",a.id)}catch(e){fail(e)}
+}
+// corrige le nom d'un agent (faute de frappe…) ; le compte relié portant le même nom suit
+async function renameAgent(a,v){
+  if(!perm("edit"))return;
+  const n=String(v||"").trim().replace(/\s+/g," ");
+  if(n===a.name)return;
+  if(n.length<2){toast("Le nom doit faire au moins 2 caractères.");return}
+  if(agents.some(x=>x.id!==a.id&&normName(x.name)===normName(n))){toast("Un agent s'appelle déjà "+n+".");return}
+  try{
+    await db.doc("agents/"+a.id).update({name:n});
+    if(perm("admin"))for(const ac of accounts.filter(x=>x.agentId===a.id&&x.name===a.name&&!isOwnerAcc(x)))
+      try{await db.doc("accounts/"+ac.id).update({name:n})}catch(e){console.error(e)}
+    toast(a.name+" renommé en "+n);audit("Agent renommé",a.name+" → "+n);
+  }catch(e){fail(e)}
 }
 async function setMatricule(a,v){
   if(!perm("edit"))return;
@@ -2262,7 +2281,7 @@ function accCard(a){
   const sel=el("select",{id:"acc-ag-"+a.id,"aria-label":"Fiche agent de "+(a.name||a.id),disabled:selfLock,title:selfLock?"Seul un propriétaire peut modifier ton propre compte":false,onchange:ev=>saveAcc(a.id,{agentId:ev.target.value||null},"Fiche reliée")});
   agentOptions(sel,a.agentId);
   c.append(el("div",{class:"acc-row"},el("span",{class:"lbl"},"Fiche agent"),sel));
-  if(mainAcc&&self){
+  if((self&&isOwner)||(!self&&!mainAcc&&(!a.coowner||isMainOwner))){
     const nm=el("input",{id:"acc-nm-"+a.id,class:"grow",maxlength:"60","aria-label":"Nom affiché",value:a.name||""});
     c.append(el("div",{class:"acc-row"},el("span",{class:"lbl"},"Nom affiché"),nm,
       el("button",{type:"button",onclick:()=>{const v=nm.value.trim();if(v)saveAcc(a.id,{name:v},"Nom mis à jour")}},"Enregistrer")));
