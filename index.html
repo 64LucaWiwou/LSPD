@@ -732,7 +732,13 @@ button.small{padding:5px 12px;font-size:.8rem}
 .org-zone.no.up .oz-top,.org-zone.no.down .oz-bot{background:#ff5c5c;color:#fff}
 
 .org-box{overflow-x:auto;padding:6px 4px 18px;margin-bottom:14px;border:1px solid var(--stroke);border-radius:var(--r-lg);background:rgba(255,255,255,.02)}
-.org{display:inline-block;min-width:100%}
+.org{display:block;width:max-content;min-width:100%;margin:0 auto}
+.org li{flex:none}
+.org-box{cursor:grab}
+.org-box.panning{cursor:grabbing;user-select:none}
+.org-zoom{display:flex;gap:4px;align-items:center}
+.org-zoom button{padding:6px 10px;min-width:36px}
+.org-zoom span{font-size:.8rem;color:var(--muted);min-width:44px;text-align:center}
 .org ul{display:flex;justify-content:center;padding:22px 0 0;margin:0;position:relative}
 .org>ul{padding-top:6px}
 .org li{list-style:none;position:relative;padding:22px 6px 0;display:flex;flex-direction:column;align-items:center}
@@ -2847,7 +2853,7 @@ function renderEquip(){
 
 /* ---------- organigramme : qui supervise qui ---------- */
 // Lecture : de haut en bas. Consultation par défaut ; « Modifier l'organigramme » active le glisser-déposer et le placement par clic.
-let orgQ="",orgQSeen="",orgEdit=false,orgSel=null,orgUndo=null,orgLayout="tree";const orgFold=new Set();
+let orgQ="",orgQSeen="",orgEdit=false,orgSel=null,orgUndo=null,orgLayout="tree",orgZoom=1,orgAutoFit=true;const orgFold=new Set();
 const ORG_COL=["#9aa6bf","#6fd394","#5bc0a8","#5b9cf0","#7b8cff","#a77bff","#d27bff","#f0bb4a","#ff9f4a","#ff7a6b","#e0b44a"];
 const orgCol=g=>ORG_COL[gIdx(g)]||"#9aa6bf";
 function orgModel(){
@@ -2860,6 +2866,7 @@ function orgModel(){
 }
 function renderOrg(){
   const root=$("#v-organigramme");
+  const keepX=[...root.querySelectorAll(".org-box")].map(b=>b.scrollLeft);
   const {supOfA,kids,below}=orgModel();
   const ord=(x,y)=>gIdx(y.grade)-gIdx(x.grade)||String(x.name).localeCompare(String(y.name),"fr",{sensitivity:"base"});
   const q=normName(orgQ),hit=a=>q&&(normName(a.name).includes(q)||normName(a.matricule||"").includes(q));
@@ -2899,6 +2906,11 @@ function renderOrg(){
     const anyFold=orgFold.size>0;
     root.append(el("div",{class:"toolbar org-tools"},qi,
       kids.size?el("button",{type:"button",onclick:()=>{if(anyFold)orgFold.clear();else kids.forEach((v,k)=>orgFold.add(k));renderOrg()}},anyFold?"Tout afficher":"Tout replier"):null,
+      orgLayout==="tree"&&chiefs.length?el("div",{class:"org-zoom",role:"group","aria-label":"Zoom"},
+        el("button",{type:"button",title:"Dézoomer",onclick:()=>{orgZoom=Math.max(.3,Math.round((orgZoom-.1)*10)/10);orgApplyZoom()}},"−"),
+        el("span",{id:"org-zoom-v"},Math.round(orgZoom*100)+" %"),
+        el("button",{type:"button",title:"Zoomer",onclick:()=>{orgZoom=Math.min(1.4,Math.round((orgZoom+.1)*10)/10);orgApplyZoom()}},"+"),
+        el("button",{type:"button",title:"Tout voir d'un coup",onclick:()=>orgFit()},"Ajuster")):null,
       el("div",{class:"filters org-layout",role:"group","aria-label":"Affichage"},[["tree","Arbre"],["grade","Aligné par grade"]].map(([k,l])=>el("button",{type:"button",class:"chip","aria-pressed":String(orgLayout===k),onclick:()=>{orgLayout=k;renderOrg()}},l))),
       canMove?el("button",{type:"button",class:edit?"primary":"",id:"org-edit",onclick:()=>{orgEdit=!orgEdit;orgSel=null;renderOrg()}},edit?"Terminer les modifications":"✎ Modifier l'organigramme"):null));
     // légende des grades présents
@@ -2935,9 +2947,36 @@ function renderOrg(){
         edit?el("span",{class:"org-drop-hint"},alone.length?"Glisse ces agents sur un chef pour les placer. Dépose un agent ici pour le sortir de l'organigramme.":"Dépose un agent ici pour le sortir de l'organigramme."):null));
     }
   });
+  // chaque arbre : position gardée, sinon centré ; glisser le fond pour se déplacer
+  root.querySelectorAll(".org-box").forEach((b,i)=>{orgPan(b);const o=b.querySelector(".org");if(o)o.style.zoom=orgZoom;
+    b.scrollLeft=keepX[i]!=null?keepX[i]:Math.max(0,(b.scrollWidth-b.clientWidth)/2)});
+  // à la première ouverture, un arbre trop large est réduit pour tenir à l'écran (sans descendre sous 60 %)
+  if(orgAutoFit&&orgLayout==="tree"&&root.querySelector(".org-box")){orgAutoFit=false;orgFit(.6)}
   // la recherche amène le premier résultat à l'écran
   if(q&&q!==orgQSeen){orgQSeen=q;const h=root.querySelector(".org-card.hit");if(h)h.scrollIntoView({block:"center",inline:"center",behavior:reduceMotion()?"auto":"smooth"})}
   if(!q)orgQSeen="";
+}
+function orgApplyZoom(){
+  document.querySelectorAll("#v-organigramme .org-box").forEach(b=>{const o=b.querySelector(".org");if(!o)return;
+    const mid=(b.scrollLeft+b.clientWidth/2)/(b.scrollWidth||1);o.style.zoom=orgZoom;b.scrollLeft=mid*b.scrollWidth-b.clientWidth/2});
+  const v=$("#org-zoom-v");if(v)v.textContent=Math.round(orgZoom*100)+" %";
+}
+// zoom qui fait tenir l'arbre le plus large dans l'écran
+function orgFit(min){
+  let need=1;
+  document.querySelectorAll("#v-organigramme .org-box").forEach(b=>{const o=b.querySelector(".org");if(!o)return;
+    const z=o.style.zoom;o.style.zoom=1;const w=o.scrollWidth;o.style.zoom=z;need=Math.min(need,(b.clientWidth-16)/w)});
+  orgZoom=Math.max(typeof min==="number"?min:.3,Math.min(1,Math.floor(need*20)/20));orgApplyZoom();
+}
+// faire glisser le fond de l'arbre pour se déplacer (souris)
+function orgPan(b){
+  b.addEventListener("pointerdown",ev=>{
+    if(ev.pointerType!=="mouse"||ev.button!==0||ev.target.closest(".org-card,button,select,input"))return;
+    const x0=ev.clientX,y0=ev.clientY,sl=b.scrollLeft,st=scrollY;let moved=false;
+    const mv=e=>{const dx=e.clientX-x0,dy=e.clientY-y0;if(!moved&&Math.hypot(dx,dy)<4)return;moved=true;b.classList.add("panning");b.scrollLeft=sl-dx;scrollTo(scrollX,st-dy)};
+    const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);b.classList.remove("panning")};
+    addEventListener("pointermove",mv);addEventListener("pointerup",up);
+  });
 }
 function orgPlacePanel(a,below){
   if(!a)return null;
