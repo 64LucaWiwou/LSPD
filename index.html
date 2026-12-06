@@ -716,6 +716,11 @@ button.small{padding:5px 12px;font-size:.8rem}
 .sess-livebar{display:flex;align-items:center;gap:8px;font-size:.8rem;color:#bfeccd;background:rgba(111,211,148,.1);border:1px solid rgba(111,211,148,.4);border-radius:10px;padding:6px 10px}
 .sess-livebar .dot{width:8px;height:8px;border-radius:50%;background:#6fd394;box-shadow:0 0 0 0 rgba(111,211,148,.6);animation:livePulse 1.4s infinite}
 @keyframes livePulse{70%{box-shadow:0 0 0 8px rgba(111,211,148,0)}100%{box-shadow:0 0 0 0 rgba(111,211,148,0)}}
+/* nouvel arrivant + sans superviseur */
+.new-badge{align-self:flex-start;margin-left:auto;flex:none;font-size:.68rem;font-weight:700;letter-spacing:.04em;padding:3px 9px;border-radius:99px;color:#0b1a12;background:linear-gradient(135deg,#7ef0a8,#3fcf7c);box-shadow:0 0 0 0 rgba(111,211,148,.5);animation:livePulse 2s infinite;white-space:nowrap}
+.agent.preview.is-new{border-color:rgba(111,211,148,.55)}
+.agent.preview.no-sup{border-color:rgba(255,92,92,.7);background:linear-gradient(145deg,rgba(80,16,20,.55),rgba(20,10,12,.9));box-shadow:inset 0 0 0 1px rgba(255,92,92,.25),0 18px 40px -24px rgba(255,60,60,.6)}
+.sup-missing{color:#ff7a7a!important;font-weight:700}
 /* équipement */
 .eq-now{display:flex;gap:14px;align-items:center;padding:12px 16px;border-radius:16px;border:1px solid var(--dc);background:color-mix(in srgb,var(--dc) 12%,transparent);color:var(--fg);text-decoration:none;margin-bottom:18px}
 .eq-now .dn-lvl{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--dc);color:#0b0d12;font-weight:800;font-size:1.3rem;flex:none}
@@ -1615,6 +1620,16 @@ async function delCrit(key,cid){
 }
 
 /* ---------- aperçu d'une fiche (clic = détail) ---------- */
+// nouvel arrivant : pendant 24 h après sa création (ou le jour de son entrée au LSPD pour les anciennes fiches)
+function isNewcomer(a){
+  const now=Date.now();
+  if(typeof a.createdAt==="number")return now-a.createdAt<86400000&&now>=a.createdAt-60000;
+  if(/^\d{4}-\d{2}-\d{2}$/.test(a.joinedAt||"")){const t=new Date(a.joinedAt+"T00:00:00").getTime();return now>=t&&now-t<86400000}
+  return false;
+}
+// Rookie et Officier I sans superviseur : signalés en rouge
+const needsSup=a=>(a.grade==="rookie"||a.grade==="officier1")&&!(a.supervisor&&a.supervisor!==a.id&&agents.some(x=>x.id===a.supervisor));
+const newBadge=()=>el("span",{class:"new-badge",title:"Arrivé il y a moins de 24 h"},"Nouvel arrivant");
 function preview(a,f){
   const stO=STATUS.find(x=>x.id===a.status);
   const nR=entries.filter(e=>e.agentId===a.id).length,nB=blames.filter(b=>b.agentId===a.id).length;
@@ -1631,11 +1646,14 @@ function preview(a,f){
       el("div",{class:"bar"},el("i",{style:"width:"+Math.round(done/items.length*100)+"%"})));
   }
   const open=()=>openAgent(a.id,f||null);
-  return el("article",{class:"agent preview"+(nB?" has-blame":""),tabindex:"0",role:"button","aria-label":"Ouvrir la fiche de "+a.name,onclick:open,onkeydown:ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();open()}}},
+  const noSup=needsSup(a);
+  return el("article",{class:"agent preview"+(nB?" has-blame":"")+(noSup?" no-sup":"")+(isNewcomer(a)?" is-new":""),tabindex:"0",role:"button","aria-label":"Ouvrir la fiche de "+a.name,onclick:open,onkeydown:ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();open()}}},
     el("div",{class:"agent-top"},
       el("div",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
       el("div",{class:"agent-id"},el("div",{class:"rank"},gradeLabel(a.grade),a.matricule?el("span",{class:"mat"},"Matricule "+a.matricule):null),el("h3",{},a.name),
-        a.supervisor&&agentName(a.supervisor)?el("div",{class:"sup-line"},"Superviseur : ",el("b",{},agentName(a.supervisor))):null)),
+        a.supervisor&&agentName(a.supervisor)?el("div",{class:"sup-line"},"Superviseur : ",el("b",{},agentName(a.supervisor))):
+        noSup?el("div",{class:"sup-line sup-missing"},"⚠ Aucun superviseur"):null),
+      isNewcomer(a)?newBadge():null),
     prog,
     el("div",{class:"pv-foot"},
       stO?el("span",{class:"st-pill "+a.status},stO.label):null,
@@ -1679,7 +1697,9 @@ function agentDetail(a,ctx,f){
       a.supervisor&&agentName(a.supervisor)?el("div",{class:"sup-line"},"Superviseur : ",el("b",{},agentName(a.supervisor))):null,
       a.lastPromotion?el("div",{class:"sup-line"},"Promu "+gradeLabel(a.lastPromotion.to)+(a.lastPromotion.date?" le "+fmtDate(a.lastPromotion.date):"")+(a.lastPromotion.by?" par ":""),a.lastPromotion.by?el("b",{},a.lastPromotion.by):null):null,
       a.interview?el("div",{class:"sup-line"},"Entretien : "+String(a.interview.score).replace(".",",")+"/"+(a.interview.max||20)+(a.interview.date?" · "+fmtDate(a.interview.date):"")+(a.interview.examiner?" · "+a.interview.examiner:"")):null,
-      a.joinedAt?el("div",{class:"sup-line"},"Au LSPD depuis le "+fmtDate(a.joinedAt)+" · "+seniority(a.joinedAt)):null),
+      a.joinedAt?el("div",{class:"sup-line"},"Au LSPD depuis le "+fmtDate(a.joinedAt)+" · "+seniority(a.joinedAt)):null,
+      needsSup(a)?el("div",{class:"sup-line sup-missing"},"⚠ Aucun superviseur : à attribuer"):null),
+      isNewcomer(a)?newBadge():null,
     el("div",{class:"pills"},nB?el("span",{class:"pill bad"},plural(nB,"blâme")):null,el("span",{class:"pill"},plural(agentEntries(a.id).length,"remarque")))));
 
   // formation mise en avant quand on vient de l'onglet Formations
@@ -2117,7 +2137,7 @@ $("#newagent").addEventListener("submit",async ev=>{
   const mat=($("#na-mat").value||"").trim();
   if(mat&&agents.some(x=>String(x.matricule||"").toLowerCase()===mat.toLowerCase())){toast("Le matricule "+mat+" est déjà utilisé par "+agents.find(x=>String(x.matricule||"").toLowerCase()===mat.toLowerCase()).name+".");return}
   const join=$("#na-join").value||today();
-  try{await db.collection("agents").add({name,grade:$("#na-grade").value,order:99,matricule:mat||null,joinedAt:join});$("#na-name").value="";$("#na-mat").value="";$("#na-join").value=today();toast(name+" ajouté");audit("Agent ajouté au registre",name+" · "+gradeLabel($("#na-grade").value)+(mat?" · matricule "+mat:""))}catch(e){fail(e)}
+  try{await db.collection("agents").add({name,grade:$("#na-grade").value,order:99,matricule:mat||null,joinedAt:join,createdAt:Date.now()});$("#na-name").value="";$("#na-mat").value="";$("#na-join").value=today();toast(name+" ajouté");audit("Agent ajouté au registre",name+" · "+gradeLabel($("#na-grade").value)+(mat?" · matricule "+mat:""))}catch(e){fail(e)}
 });
 $("#q").addEventListener("input",ev=>{query=ev.target.value;renderRegistre()});
 $("#na-join").value=today();
@@ -2362,7 +2382,7 @@ async function createRookieFiche(){
   if(agents.some(a=>String(a.name).trim().toLowerCase()===name.toLowerCase())){toast("Une fiche au nom de "+name+" existe déjà.");return}
   const b=$("#rk-create-btn");b.disabled=true;
   try{
-    await db.collection("agents").add({name,grade:"rookie",order:99,supervisor:$("#rk-sup").value||null,
+    await db.collection("agents").add({name,grade:"rookie",order:99,supervisor:$("#rk-sup").value||null,createdAt:Date.now(),
       joinedAt:$("#rookie-f-date").value||today(),
       interview:{score:r.score,max:r.max,date:$("#rookie-f-date").value||today(),examiner:($("#rookie-f-examiner").value||"").trim()}});
     rkCreatedName=name.toLowerCase();sessClose("rookie");toast("Fiche Rookie créée pour "+name);audit("Fiche Rookie créée (entretien)",name+" : "+String(r.score).replace(".",",")+"/"+r.max);
