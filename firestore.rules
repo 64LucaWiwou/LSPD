@@ -196,7 +196,10 @@ service cloud.firestore {
     // ---------- civils et armes ----------
     match /civils/{id} {
       allow read: if active() || isOwner();
-      allow create, update: if can('ppa') && str(request.resource.data.name, 60) &&
+      allow create, update: if (can('ppa') ||
+          // chaque agent peut déclarer ses propres armes (fiche « agent-<son id> »)
+          (active() && myAgent() != null && id == 'agent-' + myAgent())) &&
+        str(request.resource.data.name, 60) &&
         request.resource.data.weapons is list && request.resource.data.weapons.size() <= 50;
       allow delete: if can('ppa');
     }

@@ -808,6 +808,14 @@ button.small{padding:5px 12px;font-size:.8rem}
 .fb-admin{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .fb-admin input{flex:1;min-width:180px}
 .fb-del{display:flex;justify-content:flex-end}
+/* civils : mes armes */
+.civ-mine{display:flex;flex-direction:column;gap:10px;margin-bottom:16px;border-color:rgba(224,180,74,.4)}
+.civ-mine-head{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.civ-mine-head h3{margin:0}
+.civ-mine-list{display:flex;flex-wrap:wrap;gap:8px}
+.civ-mine-w{display:inline-flex;gap:8px;align-items:center;padding:5px 6px 5px 12px;border-radius:99px;border:1px solid rgba(91,156,240,.45);background:rgba(91,156,240,.1);font-size:.86rem}
+.civ-mine-w code{font-family:var(--f-mono);font-size:.8rem;color:var(--muted)}
+.civ-mine .acc-row input{flex:1 1 180px}
 /* équipement */
 .eq-now{display:flex;gap:14px;align-items:center;padding:12px 16px;border-radius:16px;border:1px solid var(--dc);background:color-mix(in srgb,var(--dc) 12%,transparent);color:var(--fg);text-decoration:none;margin-bottom:18px}
 .eq-now .dn-lvl{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--dc);color:#0b0d12;font-weight:800;font-size:1.3rem;flex:none}
@@ -2919,7 +2927,25 @@ function renderCivils(){
       el("div",{class:"stats"},el("div",{class:"stat good"},el("b",{},String(rows.filter(r=>r.ppaOk&&r.kind==="civil").length)),el("span",{},"Permis civils")),
         el("div",{class:"stat good"},el("b",{},String(rows.filter(r=>r.ppaOk&&r.kind==="agent").length)),el("span",{},"Permis LSPD")),
         el("div",{class:"stat"},el("b",{},String(nW)),el("span",{},"Armes enregistrées")))));
-    if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter cette liste. Seuls ceux qui ont la permission « Test PPA » peuvent ajouter ou retirer un numéro de série."));
+    if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter cette liste et déclarer tes propres armes ci-dessous. Seuls ceux qui ont la permission « Test PPA » peuvent ajouter ou retirer les armes des autres."));
+    // chaque agent peut déclarer lui-même ses armes de service
+    const myAg=me&&me.agentId?agents.find(a=>a.id===me.agentId):null;
+    if(myAg){
+      const mdoc="agent-"+myAg.id,mine=((civils[mdoc]||{}).weapons)||[],mu=civUI.__mine||(civUI.__mine={serial:"",model:""});
+      const armes=eqItems().filter(x=>x.cat==="arme").map(x=>x.name);
+      const mm=el("input",{id:"civ-my-model",list:"civ-my-models",placeholder:"Type d'arme, ex. Glock17",maxlength:"40","aria-label":"Type d'arme"});mm.value=mu.model;mm.addEventListener("input",()=>{mu.model=mm.value});
+      const ms=el("input",{id:"civ-my-sn",placeholder:"N° de série",maxlength:"40",autocomplete:"off","aria-label":"Numéro de série",style:"font-family:var(--f-mono)"});ms.value=mu.serial;ms.addEventListener("input",()=>{mu.serial=ms.value});
+      const addMine=async()=>{const sn=mu.serial.trim(),md=mu.model.trim();
+        if(!sn){toast("Indique le numéro de série de ton arme.");return}
+        try{if(await addCivilWeapon(myAg.name,sn,md,mdoc)){civUI.__mine={serial:"",model:mu.model};renderCivils()}}catch(e){fail(e)}};
+      ms.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();addMine()}});
+      root.append(el("section",{class:"panel civ-mine"},
+        el("div",{class:"civ-mine-head"},el("h3",{},"Mes armes"),el("span",{class:"sup-line"},"Déclare toi-même tes armes de service : elles apparaissent ici, sur ta fiche et dans l'onglet Équipement.")),
+        el("datalist",{id:"civ-my-models"},armes.map(n=>el("option",{value:n}))),
+        mine.length?el("div",{class:"civ-mine-list"},mine.map(w=>el("span",{class:"civ-mine-w"},el("b",{},w.model||"Arme"),el("code",{},"n° "+w.serial),
+          el("button",{type:"button",class:"x",title:"Retirer cette arme","aria-label":"Retirer l'arme n° "+w.serial,onclick:()=>delCivilWeapon(myAg.name,w.id,mdoc)},"✕")))):el("p",{class:"sup-line",style:"margin:0"},"Aucune arme déclarée pour l'instant."),
+        el("div",{class:"acc-row"},mm,ms,el("button",{type:"button",class:"primary",onclick:addMine},"Ajouter mon arme"))));
+    }
     const qi=el("input",{type:"search",id:"civ-q",placeholder:"Rechercher une personne ou un numéro de série…","aria-label":"Rechercher une personne ou un numéro de série",value:civQ});
     qi.addEventListener("input",()=>{civQ=qi.value;renderCivils()});
     if(can){
