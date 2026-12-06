@@ -721,6 +721,39 @@ button.small{padding:5px 12px;font-size:.8rem}
 .agent.preview.is-new{border-color:rgba(111,211,148,.55)}
 .agent.preview.no-sup{border-color:rgba(255,92,92,.7);background:linear-gradient(145deg,rgba(80,16,20,.55),rgba(20,10,12,.9));box-shadow:inset 0 0 0 1px rgba(255,92,92,.25),0 18px 40px -24px rgba(255,60,60,.6)}
 .sup-missing{color:#ff7a7a!important;font-weight:700}
+/* contact */
+.ct-layout{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:16px;height:calc(100vh - 380px);min-height:440px}
+.ct-side{display:flex;flex-direction:column;gap:10px;padding:12px;min-height:0}
+.ct-side input{width:100%}
+.ct-list{display:flex;flex-direction:column;gap:4px;overflow-y:auto;min-height:0;margin:0 -4px;padding:0 4px}
+.ct-h{margin:10px 0 4px;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.ct-h:first-child{margin-top:0}
+.ct-row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:8px 10px;border-radius:12px;border:1px solid transparent;background:none;color:var(--fg);font:inherit;font-weight:400}
+.ct-row:hover{background:rgba(255,255,255,.05)}
+.ct-row.on{background:rgba(224,180,74,.12);border-color:rgba(224,180,74,.45)}
+.ct-row .mono-ini{width:34px;height:34px;font-size:.78rem;flex:none}
+.ct-txt{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.3}
+.ct-txt b{font-size:.92rem;display:flex;gap:6px;align-items:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ct-txt small{font-size:.76rem;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ct-row.unread .ct-txt small{color:var(--fg);font-weight:600}
+.ct-tag{font-size:.64rem;font-weight:600;color:var(--gold);border:1px solid rgba(224,180,74,.4);border-radius:99px;padding:0 6px}
+.ct-n{min-width:20px;height:20px;border-radius:99px;background:var(--gold);color:#1a1405;font-size:.72rem;font-weight:700;display:grid;place-items:center;padding:0 6px}
+.ct-main{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
+.ct-head{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--stroke)}
+.ct-head>div{display:flex;flex-direction:column}
+.ct-thread{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.ct-day{align-self:center;font-size:.72rem;color:var(--muted);background:rgba(255,255,255,.05);border-radius:99px;padding:2px 10px;margin:6px 0}
+.ct-msg{display:flex;flex-direction:column;max-width:72%}
+.ct-msg.me{align-self:flex-end;align-items:flex-end}
+.ct-msg.them{align-self:flex-start}
+.ct-bubble{padding:9px 13px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;font-size:.93rem}
+.ct-msg.me .ct-bubble{background:linear-gradient(135deg,var(--gold),var(--gold-2));color:#1a1405;border-bottom-right-radius:4px}
+.ct-msg.them .ct-bubble{background:rgba(255,255,255,.07);border:1px solid var(--stroke);border-bottom-left-radius:4px}
+.ct-meta{font-size:.68rem;color:var(--muted);margin-top:2px}
+.ct-empty{margin:auto;color:var(--muted)}
+.ct-compose{display:flex;gap:10px;align-items:flex-end;padding:12px;border-top:1px solid var(--stroke)}
+.ct-compose textarea{flex:1;min-height:46px;max-height:140px;resize:vertical}
+@media (max-width:800px){.ct-layout{grid-template-columns:1fr;height:auto}.ct-side{max-height:260px}.ct-main{height:70vh}}
 /* équipement */
 .eq-now{display:flex;gap:14px;align-items:center;padding:12px 16px;border-radius:16px;border:1px solid var(--dc);background:color-mix(in srgb,var(--dc) 12%,transparent);color:var(--fg);text-decoration:none;margin-bottom:18px}
 .eq-now .dn-lvl{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--dc);color:#0b0d12;font-weight:800;font-size:1.3rem;flex:none}
@@ -1043,6 +1076,7 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
   <main id="v-civils" class="view wrap" hidden></main>
   <main id="v-defcon" class="view wrap" hidden></main>
   <main id="v-equipement" class="view wrap" hidden></main>
+  <main id="v-contact" class="view wrap" hidden></main>
 
   <!-- Administration -->
   <main id="v-admin" class="view wrap" hidden>
@@ -1294,6 +1328,7 @@ const TABS=[
   {id:"civils",label:"Civils",can:()=>!!me},
   {id:"defcon",label:"DEFCON",can:()=>!!me},
   {id:"equipement",label:"Équipement",can:()=>!!me},
+  {id:"contact",label:"Contact",can:()=>!!me},
   {id:"admin",label:"Administration",can:()=>perm("admin"),cls:"admin"},
   {id:"profil",label:"Mon profil",can:()=>true,hidden:true},
 ];
@@ -1330,7 +1365,7 @@ function renderShellNow(){
     signOut(auth);
   }
   const logged=!!me;
-  if(authUser){syncNotifListener();syncPwListener();syncAuditListener()}
+  if(authUser){syncNotifListener();syncPwListener();syncAuditListener();syncMsgListener()}
   if(me&&pendingLoginAudit){pendingLoginAudit=false;audit("Connexion","")}
   $("#v-login").hidden=logged;$("#app").hidden=!logged;$("#who").hidden=!logged;
   if(!logged){lastView=null;$("#force-pw").hidden=true;if(detail)closeAgent();return}
@@ -1348,7 +1383,8 @@ function renderShellNow(){
   const nav=$("#tabs");nav.replaceChildren();
   const nReq=canFormation()?requests.filter(x=>x.status==="pending").length:0;
   tabs.filter(t=>!t.hidden).forEach(t=>nav.append(el("a",{class:"tab"+(t.cls?" "+t.cls:""),href:"#"+t.id,"aria-current":t.id===view?"page":false},t.label,
-    t.id==="formations"&&nReq?el("span",{class:"tab-badge",title:plural(nReq,"demande")+" de formation en attente"},String(nReq)):null)));
+    t.id==="formations"&&nReq?el("span",{class:"tab-badge",title:plural(nReq,"demande")+" de formation en attente"},String(nReq)):null,
+    t.id==="contact"&&msgUnread()?el("span",{class:"tab-badge",title:plural(msgUnread(),"message")+" non lu"},String(msgUnread())):null)));
   $("#who-me").setAttribute("aria-current",view==="profil"?"page":"false");$("#who-me").classList.toggle("warn",!!me.mustChange);
   TABS.forEach(t=>$("#v-"+t.id).hidden=t.id!==view);
   if(view==="fiche")renderFiche();
@@ -1360,6 +1396,7 @@ function renderShellNow(){
   else if(view==="defcon")renderDefcon();
   else if(view==="profil")renderProfil();
   else if(view==="equipement")renderEquip();
+  else if(view==="contact")renderContact();
   else prefillExaminer(view);
   renderDefconChip();
   if(view!==lastView){lastView=view;animateView($("#v-"+view))}
@@ -3179,6 +3216,107 @@ function renderEquip(){
   });
 }
 
+/* ---------- Contact : messagerie avec son superviseur et les superviseurs (Sergent et plus) ---------- */
+let msgsIn=[],msgsOut=[],msgAgent=null,msgUnsubs=[],ctSel=null,ctQ="",ctDraft={},ctScrollBottom=true;
+const SUP_MIN=gIdx("sergent");
+function syncMsgListener(){
+  const want=me&&me.agentId?me.agentId:null;
+  if(want===msgAgent)return;
+  msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=want;ctSel=null;
+  if(!want)return;
+  msgUnsubs.push(db.where("messages","to",want).onSnapshot(s=>{msgsIn=s.docs.map(d=>({id:d.id,...d.data()}));msgChanged()},e=>console.error(e)));
+  msgUnsubs.push(db.where("messages","from",want).onSnapshot(s=>{msgsOut=s.docs.map(d=>({id:d.id,...d.data()}));msgChanged()},e=>console.error(e)));
+}
+function msgChanged(){renderShell()}
+const msgUnread=()=>msgsIn.filter(m=>!m.read).length;
+// fil de discussion avec un agent
+const msgThread=id=>[...msgsIn.filter(m=>m.from===id),...msgsOut.filter(m=>m.to===id)].sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+// peut-on écrire à cet agent ? son superviseur, un Sergent ou plus, ses propres agents, ou n'importe qui si on est soi-même Sergent ou plus
+function canWriteTo(a){
+  if(!me||!me.agentId||!a||a.id===me.agentId)return false;
+  const mine=agents.find(x=>x.id===me.agentId);
+  if(mine&&mine.supervisor===a.id)return true;
+  if(gIdx(a.grade)>=SUP_MIN)return true;
+  if(a.supervisor===me.agentId)return true;
+  return !!mine&&gIdx(mine.grade)>=SUP_MIN;
+}
+async function sendMsg(){
+  const a=agents.find(x=>x.id===ctSel);if(!a||!canWriteTo(a))return;
+  const text=String(ctDraft[a.id]||"").trim().slice(0,1000);if(!text)return;
+  ctDraft[a.id]="";ctScrollBottom=true;
+  try{
+    await db.collection("messages").add({from:me.agentId,fromName:me.name||me.id,to:a.id,text,createdAt:Date.now(),read:false});
+    notify(a.id,"Nouveau message de "+(agentName(me.agentId)||me.name||me.id)+" : "+text.slice(0,80)+(text.length>80?"…":""),"messages");
+  }catch(e){ctDraft[a.id]=text;fail(e)}
+  renderContact();
+}
+function markThreadRead(id){
+  if(document.hidden)return;
+  msgsIn.filter(m=>m.from===id&&!m.read).forEach(m=>db.doc("messages/"+m.id).update({read:true}).catch(()=>{}));
+}
+function renderContact(){
+  const root=$("#v-contact");if(!root)return;
+  const mine=me&&me.agentId?agents.find(x=>x.id===me.agentId):null;
+  keepFocus(()=>{
+    const oldThread=root.querySelector(".ct-thread"),wasBottom=!oldThread||oldThread.scrollHeight-oldThread.scrollTop-oldThread.clientHeight<40;
+    root.replaceChildren();
+    root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Messagerie interne"),el("h2",{},"Contact"),
+      el("p",{class:"lede"},"Écris à ton superviseur attitré ou à un superviseur (Sergent et plus). Les messages arrivent en direct, avec une notification."))));
+    if(!mine){root.append(el("div",{class:"notice"},"Ton compte n'est relié à aucune fiche agent : demande à un administrateur de faire le lien pour pouvoir envoyer et recevoir des messages."));return}
+    const q=normName(ctQ),match=a=>!q||normName(a.name).includes(q)||normName(gradeLabel(a.grade)).includes(q);
+    const mySup=mine.supervisor&&mine.supervisor!==mine.id?agents.find(x=>x.id===mine.supervisor):null;
+    // conversations existantes (les plus récentes d'abord)
+    const lastBy={};[...msgsIn.map(m=>[m.from,m]),...msgsOut.map(m=>[m.to,m])].forEach(([id,m])=>{if(!lastBy[id]||(m.createdAt||0)>(lastBy[id].createdAt||0))lastBy[id]=m});
+    const convs=Object.keys(lastBy).map(id=>agents.find(a=>a.id===id)).filter(Boolean).sort((x,y)=>(lastBy[y.id].createdAt||0)-(lastBy[x.id].createdAt||0));
+    const sups=agents.filter(a=>a.id!==mine.id&&gIdx(a.grade)>=SUP_MIN).sort((x,y)=>gIdx(y.grade)-gIdx(x.grade)||byLastName(x,y));
+    const myAgents=agents.filter(a=>a.supervisor===mine.id&&a.id!==mine.id).sort(byLastName);
+    if(!ctSel)ctSel=(convs[0]||mySup||sups[0]||{}).id||null;
+    const row=(a,tag)=>{const n=msgsIn.filter(m=>m.from===a.id&&!m.read).length,l=lastBy[a.id];
+      return el("button",{type:"button",class:"ct-row"+(a.id===ctSel?" on":"")+(n?" unread":""),onclick:()=>{ctSel=a.id;ctScrollBottom=true;renderContact();setTimeout(()=>{const t=$("#ct-text");if(t)t.focus()},0)}},
+        el("span",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
+        el("span",{class:"ct-txt"},el("b",{},a.name,tag?el("span",{class:"ct-tag"},tag):null),
+          el("small",{},l?(l.from===mine.id?"Toi : ":"")+String(l.text).slice(0,60):gradeLabel(a.grade))),
+        n?el("span",{class:"ct-n"},String(n)):null)};
+    const sec=(title,list,tagOf)=>{const l=list.filter(match);return l.length?[el("h4",{class:"ct-h"},title),...l.map(a=>row(a,tagOf&&tagOf(a)))]:[]};
+    const qi=el("input",{type:"search",id:"ct-q",placeholder:"Rechercher…","aria-label":"Rechercher un contact",value:ctQ});
+    qi.addEventListener("input",()=>{ctQ=qi.value;renderContact()});
+    const side=el("aside",{class:"panel ct-side"},qi,el("div",{class:"ct-list"},
+      ...sec("Mon superviseur attitré",mySup?[mySup]:[]),
+      ...sec("Conversations",convs.filter(a=>!mySup||a.id!==mySup.id)),
+      ...sec("Superviseurs (Sergent et plus)",sups.filter(a=>!lastBy[a.id]&&(!mySup||a.id!==mySup.id))),
+      ...(gIdx(mine.grade)>=SUP_MIN?sec("Mes agents",myAgents.filter(a=>!lastBy[a.id])):[]),
+      !mySup&&!sups.length?el("p",{class:"sup-line"},"Aucun superviseur pour l'instant."):null));
+    // conversation ouverte
+    const a=agents.find(x=>x.id===ctSel);
+    const main=el("section",{class:"panel ct-main"});
+    if(!a)main.append(el("div",{class:"state"},"Choisis une personne à gauche pour lui écrire."));
+    else{
+      const th=msgThread(a.id);
+      main.append(el("div",{class:"ct-head"},el("span",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
+        el("div",{},el("b",{},a.name),el("span",{class:"sup-line"},gradeLabel(a.grade)+(mySup&&mySup.id===a.id?" · ton superviseur attitré":a.supervisor===mine.id?" · tu le supervises":"")))));
+      const thread=el("div",{class:"ct-thread"},th.length?th.flatMap((m,i)=>{const prev=th[i-1],day=new Date(m.createdAt).toDateString(),newDay=!prev||new Date(prev.createdAt).toDateString()!==day;
+        const d=new Date(m.createdAt),hm=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+        return[newDay?el("div",{class:"ct-day"},relDay(m.createdAt)):null,
+          el("div",{class:"ct-msg "+(m.from===mine.id?"me":"them")},el("div",{class:"ct-bubble"},m.text),
+            el("span",{class:"ct-meta"},hm+(m.from===mine.id?(m.read?" · lu":" · envoyé"):"")))]}):el("p",{class:"ct-empty"},"Aucun message pour l'instant. Écris le premier !"));
+      main.append(thread);
+      if(canWriteTo(a)){
+        const ta=el("textarea",{id:"ct-text",maxlength:"1000",placeholder:"Écris ton message à "+a.name+"… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)","aria-label":"Message à "+a.name});
+        ta.value=ctDraft[a.id]||"";ta.addEventListener("input",()=>{ctDraft[a.id]=ta.value});
+        ta.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&!ev.shiftKey){ev.preventDefault();sendMsg()}});
+        main.append(el("div",{class:"ct-compose"},ta,el("button",{type:"button",class:"primary",onclick:sendMsg},"Envoyer")));
+      }else main.append(el("p",{class:"sup-line",style:"padding:10px 14px"},"Tu ne peux pas écrire à cet agent."));
+      setTimeout(()=>{const t=root.querySelector(".ct-thread");if(t&&(ctScrollBottom||wasBottom))t.scrollTop=t.scrollHeight;ctScrollBottom=false},0);
+      if(view==="contact")markThreadRead(a.id);
+    }
+    root.append(el("div",{class:"ct-layout"},side,main));
+  });
+}
+function relDay(t){const d=new Date(t),n=new Date(),y=new Date(Date.now()-864e5);
+  if(d.toDateString()===n.toDateString())return"Aujourd'hui";if(d.toDateString()===y.toDateString())return"Hier";
+  return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear()}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&view==="contact"&&ctSel)markThreadRead(ctSel)});
+
 /* ---------- organigramme : qui supervise qui ---------- */
 // Lecture : de haut en bas. Consultation par défaut ; « Modifier l'organigramme » active le glisser-déposer et le placement par clic.
 let orgQ="",orgQSeen="",orgEdit=false,orgSel=null,orgUndo=null,orgLayout="tree",orgZoom=1,orgAutoFit=true;const orgFold=new Set();
@@ -4013,6 +4151,7 @@ function openNotif(n){
   toggleNotifPanel(false);
   if(n.link&&agents.some(a=>a.id===n.link))openAgent(n.link,null);
   else if(n.link==="formations")location.hash="formations";
+  else if(n.link==="messages"){const m=[...msgsIn].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).find(x=>!x.read)||msgsIn[0];if(m)ctSel=m.from;ctScrollBottom=true;location.hash="contact"}
 }
 function toggleNotifPanel(open){
   const p=$("#notif-panel");open=open==null?p.hidden:open;
@@ -4046,7 +4185,7 @@ document.addEventListener("pointerdown",e=>{
  const upd=()=>{q=false;const h=document.documentElement.scrollHeight-innerHeight;bar.style.width=(h>0?Math.min(100,scrollY/h*100):0)+"%"};
  addEventListener("scroll",()=>{if(!q){q=true;requestAnimationFrame(upd)}},{passive:true});addEventListener("resize",upd)}
 /* ---------- démarrage ---------- */
-function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];sess.ppa=[];sess.rookie=[];curSess.ppa=null;curSess.rookie=null;sessSub.ppa=sessSub.rookie=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];sess.ppa=[];sess.rookie=[];curSess.ppa=null;curSess.rookie=null;sessSub.ppa=sessSub.rookie=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
