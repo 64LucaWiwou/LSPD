@@ -259,6 +259,23 @@ service cloud.firestore {
         str(request.resource.data.reason, 60) && str(request.resource.data.by, 60) && request.resource.data.at is number;
     }
 
+    // ---------- suggestions et bugs : tout le monde écrit et vote, les admins répondent ----------
+    match /feedback/{id} {
+      allow read: if active() || isOwner();
+      allow create: if (active() || isOwner()) &&
+        request.resource.data.keys().hasOnly(['type', 'text', 'by', 'byName', 'createdAt', 'status', 'votes']) &&
+        request.resource.data.type in ['suggestion', 'bug'] && str(request.resource.data.text, 1500) && request.resource.data.text.size() > 0 &&
+        request.resource.data.by == myLogin() && str(request.resource.data.byName, 60) && request.resource.data.createdAt is number &&
+        request.resource.data.status == 'new' && request.resource.data.votes is map && request.resource.data.votes.size() == 0;
+      allow update: if (can('admin') && changed().hasOnly(['status', 'reply', 'handledBy']) &&
+          request.resource.data.status in ['new', 'seen', 'progress', 'done', 'refused'] &&
+          (request.resource.data.get('reply', null) == null || str(request.resource.data.reply, 500)) &&
+          str(request.resource.data.get('handledBy', ''), 60)) ||
+        ((active() || isOwner()) && changed().hasOnly(['votes']) && request.resource.data.votes is map &&
+          request.resource.data.votes.diff(resource.data.get('votes', {})).affectedKeys().hasOnly([myLogin()]));
+      allow delete: if can('admin') || (active() && resource.data.by == myLogin());
+    }
+
     // ---------- journal de sécurité (personne ne peut le modifier) ----------
     match /audit/{id} {
       allow read: if isOwner();

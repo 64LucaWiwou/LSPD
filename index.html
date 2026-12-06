@@ -780,6 +780,34 @@ button.small{padding:5px 12px;font-size:.8rem}
 .ct-compose{display:flex;gap:10px;align-items:flex-end;padding:12px;border-top:1px solid var(--stroke)}
 .ct-compose textarea{flex:1;min-height:46px;max-height:140px;resize:vertical}
 @media (max-width:800px){.ct-layout{grid-template-columns:1fr;height:auto}.ct-side{max-height:260px}.ct-main{height:70vh}}
+/* suggestions et bugs */
+.fb-layout{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:900px){.fb-layout{grid-template-columns:1fr}}
+.fb-form{position:sticky;top:calc(var(--nav-h) + 34px);display:flex;flex-direction:column;gap:10px}
+.fb-form textarea{min-height:150px;width:100%}
+.fb-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.fb-filt{margin:0;align-items:center}
+.fb-sep{width:1px;height:22px;background:var(--stroke);margin:0 4px}
+.fb-list{display:flex;flex-direction:column;gap:10px}
+.panel.fb-item{display:flex;gap:14px;padding:14px 16px;border-left:4px solid var(--gold)}
+.panel.fb-item.bug{border-left-color:#ff6b6b}
+.fb-item.st-done,.fb-item.st-refused{opacity:.75}
+.fb-vote{flex:none;align-self:flex-start;display:flex;flex-direction:column;align-items:center;gap:0;width:48px;padding:6px 0;border-radius:12px;font-size:.75rem;line-height:1.2}
+.fb-vote b{font-size:1.05rem}
+.fb-vote.on{border-color:var(--gold);background:rgba(224,180,74,.15);color:var(--gold)}
+.fb-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.fb-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fb-type{font-weight:700;font-size:.85rem}
+.fb-st{font-size:.7rem;font-weight:700;padding:2px 9px;border-radius:99px;background:rgba(255,255,255,.08)}
+.fb-st.fs-new{background:rgba(91,156,240,.2);color:#a9c9ff}
+.fb-st.fs-seen,.fb-st.fs-progress{background:rgba(240,187,74,.2);color:#f5d27a}
+.fb-st.fs-done{background:rgba(111,211,148,.2);color:#9fe3b6}
+.fb-st.fs-refused{background:rgba(255,92,92,.18);color:#ff9a9a}
+.fb-text{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.fb-reply{font-size:.88rem;padding:8px 12px;border-radius:10px;background:rgba(224,180,74,.08);border:1px solid rgba(224,180,74,.3);white-space:pre-wrap}
+.fb-admin{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fb-admin input{flex:1;min-width:180px}
+.fb-del{display:flex;justify-content:flex-end}
 /* équipement */
 .eq-now{display:flex;gap:14px;align-items:center;padding:12px 16px;border-radius:16px;border:1px solid var(--dc);background:color-mix(in srgb,var(--dc) 12%,transparent);color:var(--fg);text-decoration:none;margin-bottom:18px}
 .eq-now .dn-lvl{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--dc);color:#0b0d12;font-weight:800;font-size:1.3rem;flex:none}
@@ -1103,6 +1131,7 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
   <main id="v-defcon" class="view wrap" hidden></main>
   <main id="v-equipement" class="view wrap" hidden></main>
   <main id="v-contact" class="view wrap" hidden></main>
+  <main id="v-suggestions" class="view wrap" hidden></main>
 
   <!-- Administration -->
   <main id="v-admin" class="view wrap" hidden>
@@ -1355,6 +1384,7 @@ const TABS=[
   {id:"defcon",label:"DEFCON",can:()=>!!me},
   {id:"equipement",label:"Équipement",can:()=>!!me},
   {id:"contact",label:"Contact",can:()=>!!me},
+  {id:"suggestions",label:"Suggestions",can:()=>!!me},
   {id:"admin",label:"Administration",can:()=>perm("admin"),cls:"admin"},
   {id:"profil",label:"Mon profil",can:()=>true,hidden:true},
 ];
@@ -1410,6 +1440,7 @@ function renderShellNow(){
   const nReq=canFormation()?requests.filter(x=>x.status==="pending").length:0;
   tabs.filter(t=>!t.hidden).forEach(t=>nav.append(el("a",{class:"tab"+(t.cls?" "+t.cls:""),href:"#"+t.id,"aria-current":t.id===view?"page":false},t.label,
     t.id==="formations"&&nReq?el("span",{class:"tab-badge",title:plural(nReq,"demande")+" de formation en attente"},String(nReq)):null,
+    t.id==="suggestions"&&perm("admin")&&feedback.some(x=>(x.status||"new")==="new")?el("span",{class:"tab-badge",title:"Nouvelles suggestions ou bugs"},String(feedback.filter(x=>(x.status||"new")==="new").length)):null,
     t.id==="contact"&&msgUnread()?el("span",{class:"tab-badge",title:plural(msgUnread(),"message")+" non lu"},String(msgUnread())):null)));
   $("#who-me").setAttribute("aria-current",view==="profil"?"page":"false");$("#who-me").classList.toggle("warn",!!me.mustChange);
   TABS.forEach(t=>$("#v-"+t.id).hidden=t.id!==view);
@@ -1423,6 +1454,7 @@ function renderShellNow(){
   else if(view==="profil")renderProfil();
   else if(view==="equipement")renderEquip();
   else if(view==="contact")renderContact();
+  else if(view==="suggestions")renderFeedback();
   else prefillExaminer(view);
   renderDefconChip();
   if(view!==lastView){lastView=view;animateView($("#v-"+view))}
@@ -3372,6 +3404,81 @@ function relDay(t){const d=new Date(t),n=new Date(),y=new Date(Date.now()-864e5)
   return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear()}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&view==="contact"&&ctSel)markThreadRead(ctSel)});
 
+/* ---------- Suggestions et bugs : tout le monde écrit, les admins répondent et changent le statut ---------- */
+let feedback=[],fbDraft={type:"suggestion",text:""},fbFilter="all",fbStatusF="open",fbDelArm=null,fbReply={};
+const FB_TYPES={suggestion:"💡 Suggestion",bug:"🐞 Bug"};
+const FB_STATUS={new:"Nouveau",seen:"Pris en compte",progress:"En cours",done:"Fait",refused:"Refusé"};
+const fbOpen=x=>["new","seen","progress"].includes(x.status||"new");
+async function fbSend(){
+  const text=fbDraft.text.trim().slice(0,1500);
+  if(text.length<5){toast("Décris ta suggestion ou le bug en quelques mots.");return}
+  try{
+    await db.collection("feedback").add({type:fbDraft.type,text,by:me.id,byName:me.name||me.id,createdAt:Date.now(),status:"new",votes:{}});
+    toast(fbDraft.type==="bug"?"Merci, le bug est signalé !":"Merci pour ta suggestion !");
+    audit(fbDraft.type==="bug"?"Bug signalé":"Suggestion envoyée",text.slice(0,180));
+    fbDraft.text="";renderFeedback();
+  }catch(e){fail(e)}
+}
+async function fbVote(x){
+  const mine=!!(x.votes||{})[me.id];
+  try{await db.doc("feedback/"+x.id).update({votes:{[me.id]:mine?deleteField():true}})}catch(e){fail(e)}
+}
+async function fbSetStatus(x,st){
+  if(!perm("admin"))return;
+  try{await db.doc("feedback/"+x.id).update({status:st,handledBy:me.name||me.id});audit("Suggestion / bug : statut changé",FB_STATUS[st]+" · "+String(x.text).slice(0,120))}catch(e){fail(e)}
+}
+async function fbSaveReply(x){
+  if(!perm("admin"))return;const r=String(fbReply[x.id]??"").trim().slice(0,500);
+  try{await db.doc("feedback/"+x.id).update({reply:r||null,handledBy:me.name||me.id});delete fbReply[x.id];toast("Réponse enregistrée");audit("Suggestion / bug : réponse",r.slice(0,150))}catch(e){fail(e)}
+}
+async function fbDelete(x){
+  if(fbDelArm!==x.id){fbDelArm=x.id;renderFeedback();setTimeout(()=>{if(fbDelArm===x.id){fbDelArm=null;renderFeedback()}},4000);return}
+  fbDelArm=null;
+  try{await db.doc("feedback/"+x.id).delete();toast("Supprimé");audit("Suggestion / bug supprimé",String(x.text).slice(0,150))}catch(e){fail(e)}
+}
+function renderFeedback(){
+  const root=$("#v-suggestions");if(!root)return;
+  const admin=perm("admin");
+  keepFocus(()=>{
+    root.replaceChildren();
+    const nOpen=feedback.filter(fbOpen).length;
+    root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Améliorer le site"),el("h2",{},"Suggestions et bugs"),
+      el("p",{class:"lede"},"Une idée pour le site ou quelque chose qui ne marche pas ? Écris-le ici : tout le monde peut proposer, voter pour les idées des autres, et les administrateurs répondent.")),
+      el("div",{class:"stats"},el("div",{class:"stat"},el("b",{},String(nOpen)),el("span",{},"En attente")),el("div",{class:"stat good"},el("b",{},String(feedback.filter(x=>x.status==="done").length)),el("span",{},"Faits")))));
+    // formulaire
+    const ty=el("div",{class:"filters",role:"group","aria-label":"Type"},Object.entries(FB_TYPES).map(([k,l])=>el("button",{type:"button",class:"chip","aria-pressed":String(fbDraft.type===k),onclick:()=>{fbDraft.type=k;renderFeedback()}},l)));
+    const ta=el("textarea",{id:"fb-text",maxlength:"1500",placeholder:fbDraft.type==="bug"?"Décris le bug : sur quelle page, ce que tu as fait, ce qui s'est passé…":"Décris ton idée : ce que tu voudrais, et pourquoi ce serait utile…","aria-label":"Ton message"});
+    ta.value=fbDraft.text;ta.addEventListener("input",()=>{fbDraft.text=ta.value;cnt.textContent=ta.value.length+" / 1500"});
+    const cnt=el("span",{class:"sup-line"},fbDraft.text.length+" / 1500");
+    const form=el("section",{class:"panel fb-form"},el("h3",{},"Écrire"),ty,ta,
+      el("div",{class:"acc-row"},cnt,el("span",{class:"grow"}),el("button",{type:"button",class:"primary",onclick:fbSend},"Envoyer")),
+      el("p",{class:"sup-line"},"Ton nom est affiché avec ton message. Pour un bug, une capture d'écran envoyée sur Discord aide beaucoup."));
+    // liste
+    const filt=el("div",{class:"filters fb-filt"},
+      [["all","Tout"],["suggestion","Suggestions"],["bug","Bugs"]].map(([k,l])=>el("button",{type:"button",class:"chip","aria-pressed":String(fbFilter===k),onclick:()=>{fbFilter=k;renderFeedback()}},l)),
+      el("span",{class:"fb-sep"}),
+      [["open","En attente"],["closed","Terminés"],["any","Tous"]].map(([k,l])=>el("button",{type:"button",class:"chip","aria-pressed":String(fbStatusF===k),onclick:()=>{fbStatusF=k;renderFeedback()}},l)));
+    const list=feedback.filter(x=>(fbFilter==="all"||x.type===fbFilter)&&(fbStatusF==="any"||(fbStatusF==="open")===fbOpen(x)))
+      .sort((a,b)=>Object.keys(b.votes||{}).length-Object.keys(a.votes||{}).length||(b.createdAt||0)-(a.createdAt||0));
+    const items=list.map(x=>{
+      const nv=Object.keys(x.votes||{}).length,voted=!!(x.votes||{})[me.id],own=x.by===me.id,st=x.status||"new";
+      return el("article",{class:"panel fb-item "+x.type+" st-"+st},
+        el("button",{type:"button",class:"fb-vote"+(voted?" on":""),title:voted?"Retirer mon vote":"Je suis d'accord / ça m'arrive aussi","aria-pressed":String(voted),onclick:()=>fbVote(x)},el("span",{},"▲"),el("b",{},String(nv))),
+        el("div",{class:"fb-body"},
+          el("div",{class:"fb-top"},el("span",{class:"fb-type"},FB_TYPES[x.type]||x.type),el("span",{class:"fb-st fs-"+st},FB_STATUS[st]||st),
+            el("span",{class:"sup-line"},(x.byName||x.by)+" · "+relTime(x.createdAt))),
+          el("p",{class:"fb-text"},x.text),
+          x.reply?el("div",{class:"fb-reply"},el("b",{},"Réponse"+(x.handledBy?" de "+x.handledBy:"")+" : "),x.reply):null,
+          admin?(()=>{const sel=el("select",{"aria-label":"Statut",onchange:ev=>fbSetStatus(x,ev.target.value)},Object.entries(FB_STATUS).map(([k,l])=>el("option",{value:k},l)));sel.value=st;
+            const ri=el("input",{id:"fb-r-"+x.id,maxlength:"500",placeholder:"Répondre (visible par tous)…","aria-label":"Réponse"});ri.value=fbReply[x.id]??(x.reply||"");
+            ri.addEventListener("input",()=>{fbReply[x.id]=ri.value});ri.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();fbSaveReply(x)}});
+            return el("div",{class:"fb-admin"},sel,ri,el("button",{type:"button",class:"small",onclick:()=>fbSaveReply(x)},"Répondre"))})():null,
+          admin||own?el("div",{class:"fb-del"},el("button",{type:"button",class:"x"+(fbDelArm===x.id?" confirm":""),onclick:()=>fbDelete(x)},fbDelArm===x.id?"Confirmer la suppression":"Supprimer")):null));
+    });
+    root.append(el("div",{class:"fb-layout"},form,el("div",{class:"fb-col"},filt,items.length?el("div",{class:"fb-list"},items):el("div",{class:"state"},feedback.length?"Rien dans ce filtre.":"Aucune suggestion pour l'instant : sois le premier !"))));
+  });
+}
+
 /* ---------- organigramme : qui supervise qui ---------- */
 // Lecture : de haut en bas. Consultation par défaut ; « Modifier l'organigramme » active le glisser-déposer et le placement par clic.
 let orgQ="",orgQSeen="",orgEdit=false,orgSel=null,orgUndo=null,orgLayout="tree",orgZoom=1,orgAutoFit=true;const orgFold=new Set();
@@ -4246,7 +4353,7 @@ document.addEventListener("pointerdown",e=>{
  const upd=()=>{q=false;const h=document.documentElement.scrollHeight-innerHeight;bar.style.width=(h>0?Math.min(100,scrollY/h*100):0)+"%"};
  addEventListener("scroll",()=>{if(!q){q=true;requestAnimationFrame(upd)}},{passive:true});addEventListener("resize",upd)}
 /* ---------- démarrage ---------- */
-function stopListeners(){msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];sess.ppa=[];sess.rookie=[];curSess.ppa=null;curSess.rookie=null;sessSub.ppa=sessSub.rookie=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];feedback=[];sess.ppa=[];sess.rookie=[];curSess.ppa=null;curSess.rookie=null;sessSub.ppa=sessSub.rookie=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
@@ -4279,6 +4386,7 @@ function startListeners(){
     FORMATIONS=[...BASE_FORMATIONS,...cfg.formations.filter(f=>f&&f.id&&f.label)];
     refreshExams();renderShell();
   },e=>console.error(e)));
+  unsubs.push(db.collection("feedback").onSnapshot(s=>{feedback=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("requests").onSnapshot(s=>{requests=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("entries").onSnapshot(s=>{entries=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>toast("Impossible de charger les notes.")));
 
