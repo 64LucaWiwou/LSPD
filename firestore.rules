@@ -195,6 +195,15 @@ service cloud.firestore {
     }
 
     // ---------- mots de passe provisoires ----------
+    // configuration modifiable par les admins : formations ajoutées et questions ajoutées aux examens
+    match /config/{id} {
+      allow read: if active() || isOwner();
+      allow create, update: if can('admin') && id in ['formations', 'exam-ppa', 'exam-rookie'] &&
+        request.resource.data.keys().hasOnly(['items']) &&
+        request.resource.data.items is list && request.resource.data.items.size() <= 60;
+      allow delete: if false;
+    }
+
     match /pwview/{login} {
       allow read: if hasRole('pwview');
       allow create, update: if can('admin') && (isOwner() || !accExists(login) || !privileged(acc(login)));

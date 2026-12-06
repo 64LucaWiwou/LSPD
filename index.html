@@ -506,6 +506,49 @@ select option:disabled{color:#93a0b9!important}
 .toast{background:linear-gradient(145deg,rgba(24,42,82,.97),rgba(15,29,59,.97));border:1px solid rgba(224,180,74,.5);border-radius:999px;padding:12px 20px;box-shadow:0 18px 40px -12px rgba(0,0,0,.7);animation:toastIn .45s var(--spring)}
 @keyframes toastIn{from{opacity:0;transform:translate(-50%,14px) scale(.96)}}
 
+
+/* ═══ formations et questions ajoutées ═══ */
+.f-manage{margin:0 0 18px}
+.qadmin{margin-top:2rem}
+.qa-form{display:flex;flex-direction:column;gap:10px}
+.qa-form textarea{min-height:70px}
+.qadd{display:inline-block;font-family:var(--f-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-ink);background:var(--gold-soft);border-radius:6px;padding:.1rem .4rem;margin-right:.4rem;vertical-align:2px}
+
+/* ═══ fluidité et animations ═══ */
+html{scroll-behavior:smooth}
+:root{interpolate-size:allow-keywords}
+.view.view:not([hidden]){animation:none}
+.rise{animation:rise .55s var(--ease) both;animation-delay:calc(var(--i,0) * 45ms)}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}}
+.rise .bar i{animation:grow .9s var(--ease) .25s both;transform-origin:left}
+@keyframes grow{from{transform:scaleX(0)}}
+.hero{view-transition-name:entete}.tabs{view-transition-name:onglets}
+::view-transition-old(root){animation:vtOut .18s ease both}
+::view-transition-new(root){animation:vtIn .32s var(--ease) both}
+@keyframes vtOut{to{opacity:0;transform:translateY(-6px)}}
+@keyframes vtIn{from{opacity:0;transform:translateY(10px)}}
+.modal:not([hidden]){animation:fadeIn .22s ease both}
+.modal.closing{animation:fadeOut .17s ease forwards}
+.modal.closing .modal-card{animation:popOut .17s ease forwards}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes fadeOut{to{opacity:0}}
+@keyframes popOut{to{opacity:0;transform:translateY(14px) scale(.97)}}
+.notif-panel:not([hidden]){animation:dropIn .28s var(--spring) both;transform-origin:top right}
+@keyframes dropIn{from{opacity:0;transform:translateY(-8px) scale(.96)}}
+.answer:not([hidden]){animation:rise .3s var(--ease) both}
+.rate[aria-pressed="true"]{animation:pop .35s var(--spring)}
+@keyframes pop{45%{transform:scale(1.1)}}
+.q{transition:border-color .3s,transform .3s var(--spring),box-shadow .3s}
+.q:hover{transform:translateX(3px)}
+.entry{transition:background .2s,transform .25s var(--spring)}
+.entry:hover{background:rgba(255,255,255,.07);transform:translateX(2px)}
+.tab{transition:color .25s,background .3s,box-shadow .3s,transform .3s var(--spring)}
+.tab:active{transform:scale(.95)}
+.progress span{transition:width .45s var(--ease)}
+@supports selector(::details-content){
+  .crit::details-content,.audit-box::details-content{block-size:0;overflow-y:clip;transition:block-size .35s var(--ease),content-visibility .35s allow-discrete}
+  .crit[open]::details-content,.audit-box[open]::details-content{block-size:auto}
+}
 /* apparition douce des vues */
 .view:not([hidden]),.login:not([hidden]){animation:viewIn .5s var(--ease)}
 @keyframes viewIn{from{opacity:0;transform:translateY(12px)}}
@@ -842,9 +885,29 @@ const TABS=[
   {id:"admin",label:"Administration",can:()=>perm("admin"),cls:"admin"},
 ];
 function hashView(){const h=(location.hash||"").slice(1);return TABS.some(t=>t.id===h)?h:"fiche"}
-window.addEventListener("hashchange",()=>{view=hashView();renderShell();window.scrollTo({top:0})});
+const reduceMotion=()=>window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+window.addEventListener("hashchange",()=>{
+  const go=()=>{view=hashView();renderShellNow();window.scrollTo({top:0,behavior:"instant"})};
+  // fondu entre les onglets quand le navigateur le permet
+  if(document.startViewTransition&&!reduceMotion()&&!detail)document.startViewTransition(go);else go();
+});
+// les mises à jour Firebase arrivent par rafales : on redessine une seule fois par image
+let rsQueued=false,lastView=null;
+function renderShell(){if(rsQueued)return;rsQueued=true;requestAnimationFrame(()=>{rsQueued=false;renderShellNow()})}
+// apparition en cascade du contenu à l'ouverture d'un onglet
+function animateView(v){
+  if(!v||reduceMotion())return;
+  v.querySelectorAll(".view-head,.stat,.grade,.grid>*,.accs>*,.list>.q,.cours>.panel,.fiche-layout>*,.admin-layout>*,.sheet,.notice").forEach((n,i)=>{n.style.setProperty("--i",Math.min(i,16));n.classList.add("rise")});
+  v.querySelectorAll(".stat b").forEach(b=>{
+    const n=parseInt(b.textContent,10);if(!(n>1)||String(n)!==b.textContent.trim())return;
+    let last="0";b.textContent=last;const t0=performance.now();
+    const step=t=>{if(b.textContent!==last)return;const p=Math.min(1,(t-t0)/700),e=1-Math.pow(1-p,3);last=String(Math.round(n*e));b.textContent=last;if(p<1)requestAnimationFrame(step)};
+    requestAnimationFrame(step);
+  });
+  clearTimeout(animateView.t);animateView.t=setTimeout(()=>v.querySelectorAll(".rise").forEach(n=>n.classList.remove("rise")),1600);
+}
 
-function renderShell(){
+function renderShellNow(){
   isMainOwner=!!authUser&&authUser.uid===OWNER_UID;
   isOwner=isMainOwner||(!!authUser&&accounts.some(a=>a.uid===authUser.uid&&a.coowner===true&&!a.disabled));
   me=currentAccount();
@@ -856,7 +919,7 @@ function renderShell(){
   if(authUser){syncNotifListener();syncPwListener();syncAuditListener()}
   if(me&&pendingLoginAudit){pendingLoginAudit=false;audit("Connexion","")}
   $("#v-login").hidden=logged;$("#app").hidden=!logged;$("#who").hidden=!logged;
-  if(!logged){if(detail)closeAgent();return}
+  if(!logged){lastView=null;if(detail)closeAgent();return}
   $("#who-name").textContent=me.name||me.id;
   $("#who-id").textContent=me.owner?"propriétaire":"@"+me.id;
   const tabs=TABS.filter(t=>t.can());
@@ -871,6 +934,7 @@ function renderShell(){
   else if(view==="formations")renderFormations();
   else if(view==="civils")renderCivils();
   else prefillExaminer(view);
+  if(view!==lastView){lastView=view;animateView($("#v-"+view))}
   renderDetail();
 }
 
@@ -906,7 +970,11 @@ $("#login-form").addEventListener("submit",async ev=>{
 $("#logout").addEventListener("click",()=>{signOut(auth);history.replaceState(null,"",location.pathname+location.search)});
 
 /* ---------- formations & blâmes : données ---------- */
-const FORMATIONS=[{id:"marie",label:"Marie"},{id:"henri",label:"Henri"},{id:"bravo",label:"Bravo"}];
+const BASE_FORMATIONS=[{id:"marie",label:"Marie"},{id:"henri",label:"Henri"},{id:"bravo",label:"Bravo"}];
+// formations créées par les admins (Firestore config/formations), ajoutées aux trois de base
+let FORMATIONS=[...BASE_FORMATIONS];
+let cfg={formations:[],"exam-ppa":[],"exam-rookie":[]};
+const isCustomF=id=>cfg.formations.some(f=>f.id===id);
 const FSTATUS=[{id:"encours",label:"En formation"},{id:"valide",label:"Validée"},{id:"echec",label:"Échouée"}];
 const fLabel=id=>(FORMATIONS.find(f=>f.id===id)||{label:id}).label;
 const fsLabel=id=>(FSTATUS.find(s=>s.id===id)||{label:id}).label;
@@ -931,7 +999,7 @@ function agentOpts(list,selected){
 }
 const lab={style:"display:flex;gap:6px;align-items:center;font-size:.8rem;color:var(--muted)"};
 let detail=null; // {id, f} : fiche ouverte en détail
-let fView="marie",fQuery="";
+let fView="marie",fQuery="",fNewName="",fDelArmed=null;
 
 /* ---------- ma fiche ---------- */
 function renderFiche(){
@@ -967,7 +1035,7 @@ $("#pw-form").addEventListener("submit",async ev=>{
     await updatePassword(auth.currentUser,n);
     await db.doc("accounts/"+me.id).update({mustChange:false});
     ["#pw-old","#pw-new","#pw-new2"].forEach(s=>$(s).value="");
-    err.className="form-err form-ok";err.textContent="Mot de passe changé.";
+    err.className="form-err form-ok";err.textContent="Mot de passe changé.";audit("Mot de passe changé par l'agent","@"+me.id);
   }catch(e){fail(e)}
 });
 
@@ -1021,14 +1089,14 @@ const canCrit=key=>key.startsWith("f-")?canFormation():perm("edit");
 async function addCrit(key){
   if(!canCrit(key))return;
   const cu=critUI[key];const text=(cu.text||"").trim();if(!text)return;
-  try{await db.doc("criteria/"+key).set({items:[...critOf(key),{id:"c"+Date.now().toString(36),text}]});cu.text="";cu.open=true;toast("Ajouté")}catch(e){fail(e)}
+  try{await db.doc("criteria/"+key).set({items:[...critOf(key),{id:"c"+Date.now().toString(36),text}]});cu.text="";cu.open=true;toast("Ajouté");audit(key.startsWith("f-")?"Module ajouté":"Critère ajouté",(key.startsWith("f-")?"Formation "+fLabel(key.slice(2)):gradeLabel(key))+" : "+text)}catch(e){fail(e)}
 }
 async function delCrit(key,cid){
   if(!canCrit(key))return;
   const cu=critUI[key];
   if(cu.confirm!==cid){cu.confirm=cid;renderShell();setTimeout(()=>{cu.confirm=null;renderShell()},4000);return}
   cu.confirm=null;
-  try{await db.doc("criteria/"+key).set({items:critOf(key).filter(i=>i.id!==cid)});toast("Supprimé")}catch(e){fail(e)}
+  const it=critOf(key).find(i=>i.id===cid);try{await db.doc("criteria/"+key).set({items:critOf(key).filter(i=>i.id!==cid)});toast("Supprimé");audit(key.startsWith("f-")?"Module supprimé":"Critère supprimé",(key.startsWith("f-")?"Formation "+fLabel(key.slice(2)):gradeLabel(key))+" : "+(it?it.text:""))}catch(e){fail(e)}
 }
 
 /* ---------- aperçu d'une fiche (clic = détail) ---------- */
@@ -1066,12 +1134,17 @@ function preview(a,f){
 /* ---------- fiche détaillée ---------- */
 function openAgent(id,f){detail={id,f:f||null};lastFocus=document.activeElement;renderDetail();setTimeout(()=>{const b=$("#dt-close");if(b)b.focus()},0)}
 let lastFocus=null;
-function closeAgent(){detail=null;$("#detail").hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open");if(lastFocus&&lastFocus.isConnected)lastFocus.focus()}
+function closeAgent(){
+  detail=null;const m=$("#detail");document.body.classList.remove("modal-open");
+  const done=()=>{if(detail)return;m.hidden=true;m.classList.remove("closing");$("#detail-body").replaceChildren()};
+  if(m.hidden||reduceMotion())done();else if(!m.classList.contains("closing")){m.classList.add("closing");setTimeout(done,170)}
+  if(lastFocus&&lastFocus.isConnected)lastFocus.focus();
+}
 function renderDetail(){
   const m=$("#detail");
   const a=detail&&me?agents.find(x=>x.id===detail.id):null;
   if(!a){if(!m.hidden)closeAgent();return}
-  m.hidden=false;document.body.classList.add("modal-open");
+  m.hidden=false;m.classList.remove("closing");document.body.classList.add("modal-open");
   const sc=m.scrollTop;
   keepFocus(()=>{$("#detail-body").replaceChildren(agentDetail(a,"dt",detail.f))});
   m.scrollTop=sc;
@@ -1249,11 +1322,11 @@ function remarkBlock(a,ctx){
 }
 
 /* ---------- actions ---------- */
-async function toggleAcq(a,cid,val){if(!canEditAgent(a))return;try{await db.doc("agents/"+a.id).update({acquired:{[cid]:val}})}catch(e){fail(e)}}
+async function toggleAcq(a,cid,val){if(!canEditAgent(a))return;try{await db.doc("agents/"+a.id).update({acquired:{[cid]:val}});const cr=critOf(a.grade).find(x=>x.id===cid);audit(val?"Critère acquis":"Critère décoché",a.name+" : "+(cr?cr.text:cid))}catch(e){fail(e)}}
 async function setStatus(a,sid){
   if(!canEditAgent(a))return;
   const v=a.status===sid?null:sid;
-  try{await db.doc("agents/"+a.id).update({status:v});toast(a.name+" : "+(v?STATUS.find(x=>x.id===v).label:"statut retiré"));
+  try{await db.doc("agents/"+a.id).update({status:v});toast(a.name+" : "+(v?STATUS.find(x=>x.id===v).label:"statut retiré"));audit("Statut modifié",a.name+" : "+(v?STATUS.find(x=>x.id===v).label:"aucun"));
     if(v)notify(a.id,"Ton statut de montée en grade est maintenant « "+STATUS.find(x=>x.id===v).label+" ».",a.id)}catch(e){fail(e)}
 }
 async function setMatricule(a,v){
@@ -1262,11 +1335,11 @@ async function setMatricule(a,v){
   const other=m&&agents.find(x=>x.id!==a.id&&String(x.matricule||"").toLowerCase()===m.toLowerCase());
   if(other){toast("Le matricule "+m+" est déjà utilisé par "+other.name+".");return}
   if((a.matricule||"")===m)return;
-  try{await db.doc("agents/"+a.id).update({matricule:m||null});toast(m?"Matricule de "+a.name+" : "+m:"Matricule retiré pour "+a.name)}catch(e){fail(e)}
+  try{await db.doc("agents/"+a.id).update({matricule:m||null});toast(m?"Matricule de "+a.name+" : "+m:"Matricule retiré pour "+a.name);audit("Matricule modifié",a.name+" : "+(m||"retiré"))}catch(e){fail(e)}
 }
 async function setSupervisor(a,sid){
   if(!perm("edit"))return;
-  try{await db.doc("agents/"+a.id).update({supervisor:sid||null});toast(sid?a.name+" supervisé par "+agentName(sid):"Superviseur retiré pour "+a.name);
+  try{await db.doc("agents/"+a.id).update({supervisor:sid||null});toast(sid?a.name+" supervisé par "+agentName(sid):"Superviseur retiré pour "+a.name);audit("Superviseur modifié",a.name+" : "+(sid?agentName(sid):"aucun"));
     if(sid){notify(sid,"Tu es maintenant l'officier superviseur de "+a.name+".",a.id);notify(a.id,"Ton officier superviseur est maintenant "+agentName(sid)+".",a.id)}}catch(e){fail(e)}
 }
 async function addEntry(ctx,a){
@@ -1275,7 +1348,7 @@ async function addEntry(ctx,a){
   if(!note){toast("Écris une remarque avant d'enregistrer.");return}
   const d={agentId:a.id,kind:"remarque",note,date:s.date||today(),createdAt:Date.now(),by:me.id,byName:me.name||me.id};
   if(f)d.formation=f;
-  try{await db.collection("entries").add(d);s.text="";renderShell();toast("Remarque enregistrée pour "+a.name);
+  try{await db.collection("entries").add(d);s.text="";renderShell();toast("Remarque enregistrée pour "+a.name);audit("Remarque ajoutée",a.name+(f?" (formation "+fLabel(f)+")":"")+" : "+note.slice(0,120));
     notify(a.id,(me.name||me.id)+" a ajouté une remarque"+(f?" (formation "+fLabel(f)+")":"")+" sur ta fiche : « "+note.slice(0,80)+(note.length>80?"…":"")+" »",a.id)}catch(e){fail(e)}
 }
 async function delEntry(ctx,aid,eid){
@@ -1284,7 +1357,7 @@ async function delEntry(ctx,aid,eid){
   const s=st(ctx+aid);
   if(s.confirmDel!==eid){s.confirmDel=eid;renderShell();clearTimeout(s.h);s.h=setTimeout(()=>{s.confirmDel=null;renderShell()},4000);return}
   s.confirmDel=null;
-  try{await db.doc("entries/"+eid).delete();toast("Remarque supprimée")}catch(e){fail(e)}
+  try{await db.doc("entries/"+eid).delete();toast("Remarque supprimée");audit("Remarque supprimée",a.name+" : "+String(e.note||"").slice(0,120))}catch(e){fail(e)}
 }
 async function promote(ctx,a){
   if(!canPromote(a))return;
@@ -1316,26 +1389,26 @@ async function delAgent(ctx,a){
 // formations
 async function enroll(a,f,trainer){
   if(!canFormation())return;
-  try{await db.doc("agents/"+a.id).update({formations:{[f]:{status:"encours",since:today(),trainer:trainer||null,acquired:{}}}});toast(a.name+" inscrit en formation "+fLabel(f));
+  try{await db.doc("agents/"+a.id).update({formations:{[f]:{status:"encours",since:today(),trainer:trainer||null,acquired:{}}}});toast(a.name+" inscrit en formation "+fLabel(f));audit("Inscription en formation",a.name+" : "+fLabel(f));
     notify(a.id,"Tu es inscrit en formation "+fLabel(f)+(trainer?" avec "+agentName(trainer)+" comme formateur":"")+".",a.id);
     if(trainer)notify(trainer,"Tu es le formateur de "+a.name+" pour la formation "+fLabel(f)+".",a.id)}catch(e){fail(e)}
 }
-async function fToggle(a,f,cid,val){if(!canFormation())return;try{await db.doc("agents/"+a.id).update({formations:{[f]:{acquired:{[cid]:val}}}})}catch(e){fail(e)}}
+async function fToggle(a,f,cid,val){if(!canFormation())return;try{await db.doc("agents/"+a.id).update({formations:{[f]:{acquired:{[cid]:val}}}});const cr=critOf(fKey(f)).find(x=>x.id===cid);audit(val?"Module validé":"Module décoché",a.name+" : "+fLabel(f)+(cr?" · "+cr.text:""))}catch(e){fail(e)}}
 async function fStatus(a,f,sid){
   if(!canFormation())return;
   const d={status:sid};
   if(sid==="valide"){d.validatedBy=me.name||me.id;d.validatedAt=today()}
-  try{await db.doc("agents/"+a.id).update({formations:{[f]:d}});toast("Formation "+fLabel(f)+" : "+fsLabel(sid)+" pour "+a.name);
+  try{await db.doc("agents/"+a.id).update({formations:{[f]:d}});toast("Formation "+fLabel(f)+" : "+fsLabel(sid)+" pour "+a.name);audit("Résultat de formation",a.name+" : "+fLabel(f)+" "+fsLabel(sid));
     if(sid!=="encours")notify(a.id,"Ta formation "+fLabel(f)+" est "+(sid==="valide"?"validée":"marquée comme échouée")+".",a.id)}catch(e){fail(e)}
 }
-async function fTrainer(a,f,t){if(!canFormation())return;try{await db.doc("agents/"+a.id).update({formations:{[f]:{trainer:t||null}}});toast(t?"Formateur : "+agentName(t):"Formateur retiré");
+async function fTrainer(a,f,t){if(!canFormation())return;try{await db.doc("agents/"+a.id).update({formations:{[f]:{trainer:t||null}}});toast(t?"Formateur : "+agentName(t):"Formateur retiré");audit("Formateur modifié",a.name+" : "+fLabel(f)+" · "+(t?agentName(t):"aucun"));
   if(t)notify(t,"Tu es le formateur de "+a.name+" pour la formation "+fLabel(f)+".",a.id)}catch(e){fail(e)}}
 async function unenroll(ctx,a,f){
   if(!canFormation())return;
   const s=st(ctx+a.id),key="un-"+f;
   if(!s[key]){s[key]=true;renderShell();setTimeout(()=>{s[key]=false;renderShell()},5000);return}
   s[key]=false;
-  try{await db.doc("agents/"+a.id).update({formations:{[f]:deleteField()}});toast(a.name+" retiré de la formation "+fLabel(f))}catch(e){fail(e)}
+  try{await db.doc("agents/"+a.id).update({formations:{[f]:deleteField()}});toast(a.name+" retiré de la formation "+fLabel(f));audit("Retrait de formation",a.name+" : "+fLabel(f))}catch(e){fail(e)}
 }
 // blâmes
 async function addBlame(ctx,a){
@@ -1352,6 +1425,28 @@ async function delBlame(ctx,a,bid){
   if(s.confirmBlame!==bid){s.confirmBlame=bid;renderShell();setTimeout(()=>{s.confirmBlame=null;renderShell()},4000);return}
   s.confirmBlame=null;
   try{const b=blames.find(x=>x.id===bid);await db.doc("blames/"+bid).delete();toast("Blâme retiré");audit("Blâme retiré",a.name+(b?" : "+String(b.reason).slice(0,120):""))}catch(e){fail(e)}
+}
+
+/* ---------- formations créées par les admins ---------- */
+async function addFormation(){
+  if(!canFormation())return;
+  const name=fNewName.trim().slice(0,40);
+  if(!name){toast("Écris le nom de la nouvelle formation.");return}
+  if(FORMATIONS.some(f=>normName(f.label)===normName(name))){toast("La formation "+name+" existe déjà.");return}
+  if(cfg.formations.length>=30){toast("30 formations ajoutées au maximum.");return}
+  const id="x"+Date.now().toString(36);
+  try{await db.doc("config/formations").set({items:[...cfg.formations,{id,label:name}]});fNewName="";fView=id;toast("Formation "+name+" créée");audit("Formation créée",name)}catch(e){fail(e)}
+}
+async function delFormation(id){
+  if(!canFormation()||!isCustomF(id))return;
+  if(fDelArmed!==id){fDelArmed=id;renderFormations();setTimeout(()=>{if(fDelArmed===id){fDelArmed=null;renderFormations()}},5000);return}
+  fDelArmed=null;const label=fLabel(id);
+  try{
+    for(const a of agents.filter(x=>(x.formations||{})[id]))await db.doc("agents/"+a.id).update({formations:{[id]:deleteField()}});
+    await db.doc("config/formations").set({items:cfg.formations.filter(f=>f.id!==id)});
+    try{await db.doc("criteria/"+fKey(id)).delete()}catch(e){}
+    fView=BASE_FORMATIONS[0].id;toast("Formation "+label+" supprimée");audit("Formation supprimée",label);
+  }catch(e){fail(e)}
 }
 
 /* ---------- onglet Formations ---------- */
@@ -1372,6 +1467,15 @@ function renderFormations(){
       FORMATIONS.map(x=>el("button",{class:"chip",type:"button","aria-pressed":String(x.id===fd.id),onclick:()=>{fView=x.id;renderFormations()}},x.label+" · "+agents.filter(a=>(a.formations||{})[x.id]).length))));
     if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter les formations. Seuls les administrateurs et le propriétaire peuvent inscrire, cocher les modules et valider."));
     root.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation.",ph:"Ajouter un module…"},can));
+    if(can){
+      const ni=el("input",{id:"f-new-name",placeholder:"Nom de la nouvelle formation",maxlength:"40","aria-label":"Nom de la nouvelle formation"});ni.value=fNewName;
+      ni.addEventListener("input",()=>{fNewName=ni.value});
+      ni.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();addFormation()}});
+      root.append(el("div",{class:"panel newagent f-manage"},el("h3",{},"Gérer les formations"),ni,
+        el("button",{type:"button",class:"primary",onclick:addFormation},"Créer la formation"),
+        isCustomF(fd.id)?el("button",{type:"button",class:"x"+(fDelArmed===fd.id?" confirm":""),onclick:()=>delFormation(fd.id)},
+          fDelArmed===fd.id?"Confirmer : supprimer « "+fd.label+" » et ses inscriptions":"Supprimer la formation "+fd.label):null));
+    }
     if(can){
       const notIn=agents.filter(a=>!(a.formations||{})[fd.id]).sort((x,y)=>String(x.name).localeCompare(y.name));
       const sa=el("select",{id:"fe-agent","aria-label":"Agent à inscrire"},el("option",{value:""},"— Choisir un agent —"),agentOpts(notIn,null));
@@ -1399,7 +1503,7 @@ $("#newagent").addEventListener("submit",async ev=>{
   const name=$("#na-name").value.trim();if(!name)return;
   const mat=($("#na-mat").value||"").trim();
   if(mat&&agents.some(x=>String(x.matricule||"").toLowerCase()===mat.toLowerCase())){toast("Le matricule "+mat+" est déjà utilisé par "+agents.find(x=>String(x.matricule||"").toLowerCase()===mat.toLowerCase()).name+".");return}
-  try{await db.collection("agents").add({name,grade:$("#na-grade").value,order:99,matricule:mat||null});$("#na-name").value="";$("#na-mat").value="";toast(name+" ajouté")}catch(e){fail(e)}
+  try{await db.collection("agents").add({name,grade:$("#na-grade").value,order:99,matricule:mat||null});$("#na-name").value="";$("#na-mat").value="";toast(name+" ajouté");audit("Agent ajouté au registre",name+" · "+gradeLabel($("#na-grade").value)+(mat?" · matricule "+mat:""))}catch(e){fail(e)}
 });
 $("#q").addEventListener("input",ev=>{query=ev.target.value;renderRegistre()});
 
@@ -1458,27 +1562,103 @@ const EXAMS={
   }
 };
 const ratings={};
-function buildExam(k){
-  const X=EXAMS[k];const root=$("#v-"+k);ratings[k]=new Array(X.Q.length).fill(null);
-  let qs="";
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// questions de base + questions ajoutées par les admins (Firestore config/exam-ppa et config/exam-rookie)
+function examQ(k){
+  const X=EXAMS[k],cats=Object.keys(X.CATS);
+  return [...X.Q,...(cfg["exam-"+k]||[]).filter(q=>q&&q.q).map(q=>({c:cats.includes(q.c)?q.c:cats[cats.length-1],q:String(q.q),g:Array.isArray(q.g)?q.g:[],b:Array.isArray(q.b)?q.b:[],e:!!q.e,id:q.id}))];
+}
+const qKey=(it,i)=>it.id||"b"+i;
+const qKeys={};
+const examMax=k=>examQ(k).length;
+// le seuil de réussite suit le nombre de questions (arrondi au demi-point)
+const examPass=k=>{const X=EXAMS[k];return Math.round(X.pass/X.Q.length*examMax(k)*2)/2};
+function noteOf(k){
+  const X=EXAMS[k],n=examMax(k)-X.Q.length;
+  return esc(X.note)+(n?" "+esc(plural(n,"question")+" ajoutée"+(n>1?"s":"")+" par l'administration : la note est maintenant sur "+examMax(k)+" et le seuil de réussite passe à "+String(examPass(k)).replace(".",",")+"."):"");
+}
+function examQsHtml(k){
+  const X=EXAMS[k],Q=examQ(k);let qs="",n=0;
   for(const cat of Object.keys(X.CATS)){
-    qs+=`<section class="cat" data-cat="${cat}"><h2 class="section-title"><span class="stag">${X.CATS[cat].tag}</span>${X.CATS[cat].label}</h2><div class="list">`;
-    X.Q.forEach((it,i)=>{if(it.c!==cat)return;
-      qs+=`<article class="q" id="${k}-q${i}"><div class="num">${String(i+1).padStart(2,"0")}</div><div class="q-body">
-        <p class="q-text">${it.e?'<span class="elim">Éliminatoire</span>':""}${it.q}</p>
+    qs+=`<section class="cat" data-cat="${cat}"><h2 class="section-title"><span class="stag">${esc(X.CATS[cat].tag)}</span>${esc(X.CATS[cat].label)}</h2><div class="list">`;
+    Q.forEach((it,i)=>{if(it.c!==cat)return;n++;
+      qs+=`<article class="q" id="${k}-q${i}"><div class="num">${String(n).padStart(2,"0")}</div><div class="q-body">
+        <p class="q-text">${it.e?'<span class="elim">Éliminatoire</span>':""}${it.id?'<span class="qadd">Ajoutée</span>':""}${esc(it.q)}</p>
         <div class="q-actions"><button class="reveal" type="button" data-i="${i}" aria-expanded="false" aria-controls="${k}-a${i}">Voir quoi écouter</button><span class="spacer"></span>
         ${["ok","mid","ko"].map(r=>`<button class="rate ${r}" type="button" data-i="${i}" data-r="${r}" aria-pressed="false">${X.labels[r]}</button>`).join("")}</div>
-        <div class="answer" id="${k}-a${i}" hidden><div class="answer-grid"><div><h4 class="good">Bons signes</h4><ul>${it.g.map(x=>`<li>${x}</li>`).join("")}</ul></div><div><h4 class="bad">Signaux d'alerte</h4><ul>${it.b.map(x=>`<li>${x}</li>`).join("")}</ul></div></div></div>
+        <div class="answer" id="${k}-a${i}" hidden><div class="answer-grid"><div><h4 class="good">Bons signes</h4><ul>${it.g.map(x=>`<li>${esc(x)}</li>`).join("")||"<li>—</li>"}</ul></div><div><h4 class="bad">Signaux d'alerte</h4><ul>${it.b.map(x=>`<li>${esc(x)}</li>`).join("")||"<li>—</li>"}</ul></div></div></div>
       </div></article>`;});
     qs+=`</div></section>`;
   }
+  return qs;
+}
+// recharge les questions quand un admin en ajoute ou en retire, sans perdre les notes déjà données
+function refreshExams(){
+  for(const k of ["ppa","rookie"]){
+    if(!qKeys[k]||!$("#"+k+"-qs"))continue;
+    const keys=examQ(k).map(qKey);
+    if(keys.join("|")!==qKeys[k].join("|")){
+      const old=ratings[k]||[],oldKeys=qKeys[k];
+      ratings[k]=keys.map(key=>{const j=oldKeys.indexOf(key);return j>=0?old[j]:null});qKeys[k]=keys;
+      $("#"+k+"-qs").innerHTML=examQsHtml(k);
+      const cur=document.querySelector("#v-"+k+' .scorebar .chip[aria-pressed="true"]'),cat=cur?cur.dataset.cat:"all";
+      document.querySelectorAll("#"+k+"-qs .cat").forEach(x=>{x.hidden=cat!=="all"&&x.dataset.cat!==cat});
+      $("#"+k+"-note").innerHTML=noteOf(k);
+      updateExam(k);
+    }
+    renderQAdmin(k);
+  }
+}
+// éditeur des questions ajoutées (administrateurs uniquement)
+const qUI={ppa:{c:"",q:"",g:"",b:"",e:false,armed:null},rookie:{c:"",q:"",g:"",b:"",e:false,armed:null}};
+function renderQAdmin(k){
+  const box=$("#"+k+"-qadmin");if(!box)return;
+  const can=perm("admin"),list=cfg["exam-"+k]||[],u=qUI[k],X=EXAMS[k];
+  const sig=JSON.stringify([can,list,u.armed]);if(box.dataset.sig===sig)return;box.dataset.sig=sig;
+  box.replaceChildren();if(!can)return;
+  if(!u.c||!X.CATS[u.c])u.c=Object.keys(X.CATS)[0];
+  const sel=el("select",{id:k+"-qa-c","aria-label":"Section de la question"},Object.entries(X.CATS).map(([id,c])=>{const o=el("option",{value:id},c.tag+" · "+c.label);if(id===u.c)o.selected=true;return o}));
+  sel.addEventListener("change",()=>{u.c=sel.value});
+  const ta=(id,ph,key,max)=>{const t=el("textarea",{id:k+"-qa-"+id,placeholder:ph,"aria-label":ph,maxlength:max});t.value=u[key];t.addEventListener("input",()=>{u[key]=t.value});return t};
+  const q=ta("q","Intitulé de la question","q","300"),g=ta("g","Bons signes (un par ligne)","g","1500"),b=ta("b","Signaux d'alerte (un par ligne)","b","1500");
+  const e=el("input",{type:"checkbox",id:k+"-qa-e"});e.checked=u.e;e.addEventListener("change",()=>{u.e=e.checked});
+  box.append(el("section",{class:"panel qadmin"},el("h3",{},"Questions ajoutées ("+list.length+")"),
+    el("p",{class:"bulk-txt"},"Réservé aux administrateurs. Les questions ajoutées apparaissent à la fin de leur section et comptent dans la note : le seuil de réussite s'ajuste tout seul."),
+    list.length?el("ul",{class:"entries",style:"padding:0;margin-bottom:14px;max-height:none"},list.map(it=>el("li",{class:"entry remarque"},
+      el("span",{class:"tag"},(X.CATS[it.c]||{}).chip||"Question"),
+      el("div",{class:"txt"},(it.e?"Éliminatoire · ":"")+it.q),
+      el("button",{type:"button",class:"x"+(u.armed===it.id?" confirm":""),"aria-label":"Supprimer cette question",onclick:()=>delQuestion(k,it.id)},u.armed===it.id?"Confirmer":"✕")))):null,
+    el("div",{class:"qa-form"},sel,q,el("div",{class:"answer-grid"},g,b),
+      el("div",{class:"acc-row"},el("label",{...lab,for:e.id},e,"Éliminatoire (notée « "+X.labels.ko+" » = refus)"),el("span",{class:"grow"}),
+        el("button",{type:"button",class:"primary",onclick:()=>addQuestion(k)},"Ajouter la question")))));
+}
+async function addQuestion(k){
+  if(!perm("admin"))return;
+  const u=qUI[k],q=u.q.trim(),list=cfg["exam-"+k]||[];
+  if(!q){toast("Écris l'intitulé de la question.");return}
+  if(list.length>=40){toast("40 questions ajoutées au maximum.");return}
+  const lines=t=>String(t||"").split("\n").map(x=>x.trim()).filter(Boolean).slice(0,10).map(x=>x.slice(0,200));
+  const item={id:"q"+Date.now().toString(36),c:u.c,q:q.slice(0,300),g:lines(u.g),b:lines(u.b),e:!!u.e};
+  try{await db.doc("config/exam-"+k).set({items:[...list,item]});Object.assign(u,{q:"",g:"",b:"",e:false});$("#"+k+"-qadmin").dataset.sig="";
+    toast("Question ajoutée au "+EXAMS[k].title);audit("Question ajoutée ("+EXAMS[k].title+")",q.slice(0,150))}catch(e){fail(e)}
+}
+async function delQuestion(k,id){
+  if(!perm("admin"))return;
+  const u=qUI[k];
+  if(u.armed!==id){u.armed=id;renderQAdmin(k);clearTimeout(u.h);u.h=setTimeout(()=>{u.armed=null;renderQAdmin(k)},4000);return}
+  u.armed=null;const list=cfg["exam-"+k]||[],it=list.find(x=>x.id===id);
+  try{await db.doc("config/exam-"+k).set({items:list.filter(x=>x.id!==id)});toast("Question supprimée");audit("Question supprimée ("+EXAMS[k].title+")",it?String(it.q).slice(0,150):"")}catch(e){fail(e)}
+}
+function buildExam(k){
+  const X=EXAMS[k];const root=$("#v-"+k);ratings[k]=new Array(examMax(k)).fill(null);
+  const qs=examQsHtml(k);qKeys[k]=examQ(k).map(qKey);
   root.innerHTML=`<div class="view-head"><div><p class="eyebrow">${X.eyebrow}</p><h2>${X.title}</h2><p class="lede">${X.lede}</p></div></div>
     <section class="sheet candidate" aria-label="Informations du candidat">
       ${X.fields.map(f=>`<div class="field"><label for="${k}-f-${f.id}">${f.label}</label><input id="${k}-f-${f.id}" type="text" placeholder="${f.ph}"></div>`).join("")}
       <div class="field"><label for="${k}-f-date">Date</label><input id="${k}-f-date" type="date"></div>
     </section>
     <div class="scorebar"><div class="row">
-      <div class="score"><span id="${k}-score">0</span><small> / ${X.max}</small></div>
+      <div class="score"><span id="${k}-score">0</span><small> / <span id="${k}-max">${examMax(k)}</span></small></div>
       <span class="verdict" id="${k}-verdict">En cours</span>
       <div class="progress" aria-hidden="true"><span id="${k}-bar"></span></div>
       <span class="count" id="${k}-count"></span></div>
@@ -1487,15 +1667,15 @@ function buildExam(k){
         ${Object.entries(X.CATS).map(([id,c])=>`<button class="chip" type="button" data-cat="${id}" aria-pressed="false">${c.chip}</button>`).join("")}
         <button class="btn-ghost" type="button" id="${k}-reset">${X.reset}</button>
       </div></div>
-    <div>${qs}</div><p class="note">${X.note}</p>`;
+    <div id="${k}-qs">${qs}</div><div id="${k}-qadmin"></div><p class="note" id="${k}-note">${noteOf(k)}</p>`;
   $("#"+k+"-f-date").value=today();
   root.addEventListener("click",e=>{
     const rev=e.target.closest(".reveal");
     if(rev){const a=$("#"+k+"-a"+rev.dataset.i);a.hidden=!a.hidden;rev.setAttribute("aria-expanded",String(!a.hidden));rev.textContent=a.hidden?"Voir quoi écouter":"Masquer la réponse";return}
     const rate=e.target.closest(".rate");
     if(rate){const i=+rate.dataset.i;ratings[k][i]=ratings[k][i]===rate.dataset.r?null:rate.dataset.r;updateExam(k);return}
-    const chip=e.target.closest(".chip");
-    if(chip){root.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed",String(c===chip)));root.querySelectorAll(".cat").forEach(s=>{s.hidden=chip.dataset.cat!=="all"&&s.dataset.cat!==chip.dataset.cat})}
+    const chip=e.target.closest(".scorebar .chip");
+    if(chip){root.querySelectorAll(".scorebar .chip").forEach(c=>c.setAttribute("aria-pressed",String(c===chip)));root.querySelectorAll(".cat").forEach(s=>{s.hidden=chip.dataset.cat!=="all"&&s.dataset.cat!==chip.dataset.cat})}
   });
   const rb=$("#"+k+"-reset");let armed=false,armT=null;
   rb.addEventListener("click",()=>{
@@ -1513,13 +1693,13 @@ function updateExam(k){
   const X=EXAMS[k],R=ratings[k],P={ok:1,mid:.5,ko:0};
   const rated=R.filter(r=>r!==null).length,score=R.reduce((s,r)=>s+(r?P[r]:0),0);
   $("#"+k+"-score").textContent=String(score).replace(".",",");
-  $("#"+k+"-count").textContent=`${rated} / ${X.Q.length} notées`;
-  $("#"+k+"-bar").style.width=(rated/X.Q.length*100)+"%";
+  $("#"+k+"-count").textContent=`${rated} / ${examMax(k)} notées`;$("#"+k+"-max").textContent=examMax(k);
+  $("#"+k+"-bar").style.width=(rated/examMax(k)*100)+"%";
   const v=$("#"+k+"-verdict");v.className="verdict";
-  const elimFail=X.Q.some((it,i)=>it.e&&R[i]==="ko");
+  const elimFail=examQ(k).some((it,i)=>it.e&&R[i]==="ko");
   if(elimFail){v.textContent="Refusé · éliminatoire";v.classList.add("ko")}
-  else if(rated<X.Q.length)v.textContent="En cours";
-  else if(score>=X.pass){v.textContent=X.okText;v.classList.add("ok")}
+  else if(rated<examMax(k))v.textContent="En cours";
+  else if(score>=examPass(k)){v.textContent=X.okText;v.classList.add("ok")}
   else{v.textContent=X.koText;v.classList.add("ko")}
   R.forEach((r,i)=>{const c=$("#"+k+"-q"+i);c.classList.remove("r-ok","r-mid","r-ko");if(r)c.classList.add("r-"+r);c.querySelectorAll(".rate").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.r===r)))});
   if(k==="rookie")updateRookieCreate();
@@ -1527,6 +1707,7 @@ function updateExam(k){
 }
 function prefillExaminer(k){
   const f=$("#"+k+"-f-examiner");if(f&&!f.value&&me)f.value=me.name||"";
+  renderQAdmin(k);
   if(k==="rookie")fillRookieSup();
   if(k==="ppa"){applyPpaAccess();renderPpaExtras()}
 }
@@ -1542,8 +1723,8 @@ let rkCreatedName="";
 function rookieResult(){
   const X=EXAMS.rookie,R=ratings.rookie||[],P={ok:1,mid:.5,ko:0};
   const rated=R.filter(r=>r!==null).length,score=R.reduce((t,r)=>t+(r?P[r]:0),0);
-  const complete=rated===X.Q.length,elim=X.Q.some((it,i)=>it.e&&R[i]==="ko");
-  return {score,max:X.max,complete,ok:complete&&!elim&&score>=X.pass};
+  const complete=rated===examMax("rookie"),elim=examQ("rookie").some((it,i)=>it.e&&R[i]==="ko");
+  return {score,max:examMax("rookie"),complete,ok:complete&&!elim&&score>=examPass("rookie")};
 }
 function fillRookieSup(){
   const sel=$("#rk-sup");if(!sel)return;const cur=sel.value;
@@ -1573,7 +1754,7 @@ async function createRookieFiche(){
     await db.collection("agents").add({name,grade:"rookie",order:99,supervisor:$("#rk-sup").value||null,
       discord:($("#rookie-f-discord").value||"").trim(),
       interview:{score:r.score,max:r.max,date:$("#rookie-f-date").value||today(),examiner:($("#rookie-f-examiner").value||"").trim()}});
-    rkCreatedName=name.toLowerCase();toast("Fiche Rookie créée pour "+name);
+    rkCreatedName=name.toLowerCase();toast("Fiche Rookie créée pour "+name);audit("Fiche Rookie créée (entretien)",name+" : "+String(r.score).replace(".",",")+"/"+r.max);
     {const sv=$("#rk-sup").value;if(sv)notify(sv,"Tu supervises le nouveau Rookie "+name+".",null)}
   }catch(e){fail(e)}
   updateRookieCreate();
@@ -1586,8 +1767,8 @@ const normName=n=>String(n||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerC
 function ppaResult(){
   const X=EXAMS.ppa,R=ratings.ppa||[],P={ok:1,mid:.5,ko:0};
   const rated=R.filter(r=>r!==null).length,score=R.reduce((t,r)=>t+(r?P[r]:0),0);
-  const complete=rated===X.Q.length,elim=X.Q.some((it,i)=>it.e&&R[i]==="ko");
-  return {score,max:X.max,complete,elim,done:complete||elim,ok:!elim&&complete&&score>=X.pass,ratings:[...R]};
+  const complete=rated===examMax("ppa"),elim=examQ("ppa").some((it,i)=>it.e&&R[i]==="ko");
+  return {score,max:examMax("ppa"),complete,elim,done:complete||elim,ok:!elim&&complete&&score>=examPass("ppa"),ratings:[...R]};
 }
 function ppaWho(){
   if($("#ppa-type").value==="agent"){const a=agents.find(x=>x.id===$("#ppa-agent").value);return {type:"agent",agentId:a?a.id:null,name:a?a.name:""}}
@@ -1681,7 +1862,7 @@ async function savePpa(){
     await db.collection("ppa").add(d);ppaSavedKey=key;
     const serial=($("#ppa-serial").value||"").trim();
     if(w.type==="civil"&&r.ok&&serial){await addCivilWeapon(w.name,serial,"");$("#ppa-serial").value=""}
-    toast("PPA enregistré : "+(r.ok?"permis délivré":"permis refusé")+" pour "+w.name);
+    toast("PPA enregistré : "+(r.ok?"permis délivré":"permis refusé")+" pour "+w.name);audit("Test PPA enregistré",w.name+" ("+PPA_TYPES[w.type]+") : "+(r.ok?"délivré":"refusé")+" "+fmtScore(d));
     if(w.agentId){notify(w.agentId,"Ton test PPA : "+(r.ok?"permis délivré":"permis refusé")+" ("+fmtScore(d)+").",w.agentId);
       const ag=agents.find(x=>x.id===w.agentId);if(ag&&ag.supervisor)notify(ag.supervisor,w.name+", que tu supervises, a passé le PPA : "+(r.ok?"délivré":"refusé")+".",w.agentId)}
   }catch(e){fail(e)}
@@ -1771,7 +1952,7 @@ async function addCivilWeapon(name,serial,model){
   const k=civKey(name),cur=civils[k]&&Array.isArray(civils[k].weapons)?civils[k].weapons:[];
   if(cur.some(x=>String(x.serial).toLowerCase()===serial.toLowerCase())){toast("Ce numéro de série est déjà enregistré pour "+name+".");return false}
   await db.doc("civils/"+k).set({name,weapons:[...cur,{id:"w"+Date.now().toString(36),serial,model:model||"",date:today(),by:me.name||me.id}]});
-  toast("Arme enregistrée pour "+name);return true;
+  toast("Arme enregistrée pour "+name);audit("Arme enregistrée",name+" · n° "+serial+(model?" ("+model+")":""));return true;
 }
 async function delCivilWeapon(name,wid){
   const k=civKey(name),cur=(civils[k]&&civils[k].weapons)||[];
@@ -2142,7 +2323,7 @@ $("#import-btn").addEventListener("click",async()=>{
   try{
     for(const[id,d]of Object.entries(OLD.agents))await db.doc("agents/"+id).set(d);
     for(const[id,d]of Object.entries(OLD.criteria))await db.doc("criteria/"+id).set(d);
-    toast("Ancien registre importé");
+    toast("Ancien registre importé");audit("Ancien registre importé","");
   }catch(e){fail(e)}finally{b.disabled=false}
 });
 
@@ -2264,7 +2445,7 @@ document.addEventListener("click",ev=>{const p=$("#notif-panel");if(!p.hidden&&!
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("#notif-panel").hidden)toggleNotifPanel(false)});
 
 /* ---------- démarrage ---------- */
-function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};loaded.acc=false;detail=null;if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};loaded.acc=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[]};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
@@ -2291,6 +2472,12 @@ function startListeners(){
   unsubs.push(db.collection("civils").onSnapshot(s=>{civils={};s.docs.forEach(d=>civils[d.id]=d.data());renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("ppa").onSnapshot(s=>{ppas=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("blames").onSnapshot(s=>{blames=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>{}));
+  unsubs.push(db.collection("config").onSnapshot(s=>{
+    cfg={formations:[],"exam-ppa":[],"exam-rookie":[]};
+    s.docs.forEach(d=>{const it=(d.data()||{}).items;if(Array.isArray(it))cfg[d.id]=it});
+    FORMATIONS=[...BASE_FORMATIONS,...cfg.formations.filter(f=>f&&f.id&&f.label)];
+    refreshExams();renderShell();
+  },e=>console.error(e)));
   unsubs.push(db.collection("entries").onSnapshot(s=>{entries=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>toast("Impossible de charger les notes.")));
 
 }
