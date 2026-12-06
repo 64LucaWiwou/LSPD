@@ -53,7 +53,7 @@ service cloud.firestore {
     }
     // session d'examen en cours : champs du candidat + notes par question
     function okSession() {
-      return request.resource.data.keys().hasOnly(['fields', 'ratings', 'owner', 'ownerName', 'createdAt', 'updatedAt', 'updatedBy']) &&
+      return request.resource.data.keys().hasOnly(['fields', 'ratings', 'owner', 'ownerName', 'createdAt', 'updatedAt', 'updatedBy', 'typing']) &&
         request.resource.data.fields is map && request.resource.data.fields.size() <= 12 &&
         request.resource.data.ratings is map && request.resource.data.ratings.size() <= 120 &&
         request.resource.data.updatedAt is number;

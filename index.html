@@ -704,6 +704,18 @@ button.small{padding:5px 12px;font-size:.8rem}
 #na-perms .perm b{font-size:.84rem}
 #na-perms .perm small{font-size:.72rem;line-height:1.3}
 @media (max-width:520px){#na-perms{grid-template-columns:1fr}}
+/* mot de passe obligatoire, règles, son */
+.force-card{max-width:460px}
+.pw-rules{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:.8rem;color:var(--muted)}
+.pw-rules li::before{content:"✕ ";color:#ff6b6b;font-weight:700}
+.pw-rules li.ok{color:#9fe3b6}
+.pw-rules li.ok::before{content:"✓ ";color:#6fd394}
+@media (max-width:420px){.pw-rules{grid-template-columns:1fr}}
+.sess-live{color:#6fd394;font-weight:600;animation:sessBlink 1.2s ease-in-out infinite}
+@keyframes sessBlink{50%{opacity:.45}}
+.sess-livebar{display:flex;align-items:center;gap:8px;font-size:.8rem;color:#bfeccd;background:rgba(111,211,148,.1);border:1px solid rgba(111,211,148,.4);border-radius:10px;padding:6px 10px}
+.sess-livebar .dot{width:8px;height:8px;border-radius:50%;background:#6fd394;box-shadow:0 0 0 0 rgba(111,211,148,.6);animation:livePulse 1.4s infinite}
+@keyframes livePulse{70%{box-shadow:0 0 0 8px rgba(111,211,148,0)}100%{box-shadow:0 0 0 0 rgba(111,211,148,0)}}
 /* équipement */
 .eq-now{display:flex;gap:14px;align-items:center;padding:12px 16px;border-radius:16px;border:1px solid var(--dc);background:color-mix(in srgb,var(--dc) 12%,transparent);color:var(--fg);text-decoration:none;margin-bottom:18px}
 .eq-now .dn-lvl{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--dc);color:#0b0d12;font-weight:800;font-size:1.3rem;flex:none}
@@ -936,6 +948,19 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
   </form>
 </main>
 
+<main id="force-pw" class="wrap login" hidden>
+  <form class="login-card force-card" id="fpw-form" autocomplete="off">
+    <div><p class="eyebrow">Sécurité du compte</p><h2>Choisis ton mot de passe</h2></div>
+    <p>C'est ta première connexion : remplace le mot de passe provisoire par un mot de passe personnel. Tu ne peux pas accéder au site avant.</p>
+    <div class="field"><label for="fpw-new">Nouveau mot de passe</label><input id="fpw-new" type="password" autocomplete="new-password" required maxlength="64"></div>
+    <div class="field"><label for="fpw-new2">Confirmer</label><input id="fpw-new2" type="password" autocomplete="new-password" required maxlength="64"></div>
+    <ul class="pw-rules" id="fpw-rules" aria-live="polite"></ul>
+    <div class="field" id="fpw-old-wrap" hidden><label for="fpw-old">Mot de passe provisoire (par sécurité, Firebase le redemande)</label><input id="fpw-old" type="password" autocomplete="current-password" maxlength="64"></div>
+    <button class="primary" type="submit" id="fpw-btn" disabled>Enregistrer mon mot de passe</button>
+    <p class="form-err" id="fpw-err" role="alert"></p>
+    <button type="button" class="btn-ghost" id="fpw-out">Se déconnecter</button>
+  </form>
+</main>
 <div id="app" hidden>
   <nav class="tabs" aria-label="Sections"><div class="wrap" id="tabs"></div></nav>
 
@@ -965,6 +990,7 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
             <div class="field"><label for="pw-old">Mot de passe actuel</label><input id="pw-old" type="password" autocomplete="current-password" required></div>
             <div class="field"><label for="pw-new">Nouveau mot de passe</label><input id="pw-new" type="password" autocomplete="new-password" required minlength="6"></div>
             <div class="field"><label for="pw-new2">Confirmer</label><input id="pw-new2" type="password" autocomplete="new-password" required minlength="6"></div>
+            <ul class="pw-rules" id="pw-rules"></ul>
             <button class="primary" type="submit">Changer le mot de passe</button>
             <p class="form-err" id="pw-err" role="alert"></p>
           </form>
@@ -1302,7 +1328,13 @@ function renderShellNow(){
   if(authUser){syncNotifListener();syncPwListener();syncAuditListener()}
   if(me&&pendingLoginAudit){pendingLoginAudit=false;audit("Connexion","")}
   $("#v-login").hidden=logged;$("#app").hidden=!logged;$("#who").hidden=!logged;
-  if(!logged){lastView=null;if(detail)closeAgent();return}
+  if(!logged){lastView=null;$("#force-pw").hidden=true;if(detail)closeAgent();return}
+  // première connexion (ou mot de passe réinitialisé) : changement obligatoire avant tout le reste
+  const lockPw=!!me.mustChange&&!isMainOwner;
+  $("#force-pw").hidden=!lockPw;$("#app").hidden=lockPw;
+  if(lockPw){$("#who-name").textContent=me.name||me.id;$("#who-id").textContent="@"+me.id;if(detail)closeAgent();lastView=null;
+    if(!$("#force-pw").dataset.on){$("#force-pw").dataset.on="1";fpwCheck();setTimeout(()=>$("#fpw-new").focus(),50)}return}
+  $("#force-pw").dataset.on="";
   $("#who-name").textContent=me.name||me.id;
   $("#who-id").textContent=me.owner?"propriétaire":"@"+me.id;
   const tabs=TABS.filter(t=>t.can());
@@ -1446,6 +1478,13 @@ function renderProfil(){
     c.append(a?el("a",{href:"#fiche",class:"btn-link"},"Voir ma fiche complète"):el("p",{class:"sup-line"},"Ton compte n'est relié à aucune fiche agent."));
   });
   $("#pw-panel").hidden=false;
+  if(!$("#snd-opt")){
+    const cb=el("input",{type:"checkbox",id:"snd-opt"});cb.checked=sndOn();
+    cb.addEventListener("change",()=>{try{localStorage.setItem("lspd-notif-sound",cb.checked?"on":"off")}catch(e){}if(cb.checked)notifSound(true)});
+    $("#pw-panel").after(el("section",{class:"panel",id:"snd-panel"},el("h3",{},"Notifications"),
+      el("label",{class:"check",for:"snd-opt"},cb,el("span",{},"Jouer un petit son quand je reçois une notification")),
+      el("button",{type:"button",class:"small",style:"margin-top:10px",onclick:()=>notifSound(true)},"▶ Écouter le son")));
+  }
   const mp=$("#my-perms");mp.replaceChildren();
   const list=me.owner?[{label:"Tous les accès",desc:"Propriétaire du site"}]:PERMS.filter(p=>perm(p.id));
   if(!list.length)mp.append(el("p",{class:"empty-entries",style:"padding:0"},"Consultation de ta fiche uniquement."));
@@ -1461,10 +1500,46 @@ function seniority(d){
   const y=Math.floor(m/12),mm=m%12;
   return (y?plural(y,"an"):"")+(y&&mm?" et ":"")+(mm?mm+" mois":"");
 }
+// règles du mot de passe : au moins 6 caractères, une majuscule, une minuscule, un chiffre, un caractère spécial
+const PW_RULES=[["Au moins 6 caractères",p=>p.length>=6],["Une majuscule",p=>/[A-ZÀ-ÖØ-Þ]/.test(p)],["Une minuscule",p=>/[a-zß-öø-ÿ]/.test(p)],["Un chiffre",p=>/[0-9]/.test(p)],["Un caractère spécial (! ? @ # $ % & * …)",p=>/[^A-Za-z0-9À-ÖØ-öø-ÿ\s]/.test(p)]];
+const pwFails=p=>PW_RULES.filter(([,t])=>!t(p)).map(([l])=>l);
+function pwRulesList(ul,p,p2){
+  ul.replaceChildren(...PW_RULES.map(([l,t])=>el("li",{class:t(p)?"ok":""},l)),
+    el("li",{class:p&&p===p2?"ok":""},"Les deux mots de passe sont identiques"));
+}
+function fpwCheck(){
+  const n=$("#fpw-new").value,n2=$("#fpw-new2").value;
+  pwRulesList($("#fpw-rules"),n,n2);
+  $("#fpw-btn").disabled=!!pwFails(n).length||n!==n2;
+}
+["#fpw-new","#fpw-new2"].forEach(x=>$(x).addEventListener("input",fpwCheck));
+{const up=()=>pwRulesList($("#pw-rules"),$("#pw-new").value,$("#pw-new2").value);["#pw-new","#pw-new2"].forEach(x=>$(x).addEventListener("input",up));up()}
+$("#fpw-out").addEventListener("click",()=>signOut(auth));
+$("#fpw-form").addEventListener("submit",async ev=>{
+  ev.preventDefault();const err=$("#fpw-err");err.className="form-err";err.textContent="";
+  const n=$("#fpw-new").value,n2=$("#fpw-new2").value;
+  const f=pwFails(n);if(f.length){err.textContent="Il manque : "+f.join(", ").toLowerCase()+".";return}
+  if(n!==n2){err.textContent="Les deux mots de passe ne correspondent pas.";return}
+  const old=$("#fpw-old").value;
+  if(!$("#fpw-old-wrap").hidden&&!old){err.textContent="Entre le mot de passe provisoire.";return}
+  $("#fpw-btn").disabled=true;
+  try{
+    if(old)await reauthenticateWithCredential(auth.currentUser,EmailAuthProvider.credential(auth.currentUser.email,old));
+    await updatePassword(auth.currentUser,n);
+  }catch(e){
+    $("#fpw-btn").disabled=false;
+    if(e&&e.code==="auth/requires-recent-login"){$("#fpw-old-wrap").hidden=false;$("#fpw-old").focus();err.textContent="Par sécurité, entre encore une fois ton mot de passe provisoire.";return}
+    if(e&&(e.code==="auth/wrong-password"||e.code==="auth/invalid-credential")){err.textContent="Le mot de passe provisoire est incorrect.";return}
+    if(e&&e.code==="auth/password-does-not-meet-requirements"){err.textContent="Ce mot de passe ne respecte pas les règles de sécurité.";return}
+    fail(e);return}
+  try{await db.doc("accounts/"+me.id).update({mustChange:false})}catch(e){fail(e);return}
+  ["#fpw-new","#fpw-new2","#fpw-old"].forEach(x=>$(x).value="");$("#fpw-old-wrap").hidden=true;
+  toast("Mot de passe enregistré. Bienvenue !");audit("Mot de passe personnel choisi (première connexion)","@"+me.id);
+});
 $("#pw-form").addEventListener("submit",async ev=>{
   ev.preventDefault();const err=$("#pw-err");err.className="form-err";err.textContent="";
   const o=$("#pw-old").value,n=$("#pw-new").value,n2=$("#pw-new2").value;
-  if(n.length<6){err.textContent="Le nouveau mot de passe doit faire au moins 6 caractères.";return}
+  {const f=pwFails(n);if(f.length){err.textContent="Mot de passe trop faible. Il manque : "+f.join(", ").toLowerCase()+".";return}}
   if(n!==n2){err.textContent="Les deux nouveaux mots de passe ne correspondent pas.";return}
   try{await reauthenticateWithCredential(auth.currentUser,EmailAuthProvider.credential(auth.currentUser.email,o))}
   catch(e){err.textContent="Le mot de passe actuel est incorrect.";return}
@@ -2355,18 +2430,18 @@ async function sessRate(k,i){
   if(sessApplying||!canSess(k))return;
   const key=qKeys[k][i],v=ratings[k][i],had=!!curSess[k];
   const id=await sessEnsure(k);if(!id||!had)return;
-  try{await db.doc("sessions-"+k+"/"+id).update({ratings:{[key]:v||deleteField()},updatedAt:Date.now(),updatedBy:me.name||me.id})}catch(e){fail(e)}
+  try{await db.doc("sessions-"+k+"/"+id).update({ratings:{[key]:v||deleteField()},updatedAt:Date.now(),updatedBy:me.name||me.id,typing:{by:me.name||me.id,uid:me.id,field:"note",at:Date.now()}})}catch(e){fail(e)}
 }
 // un champ tapé : enregistré après une courte pause
 function sessField(k,id,v){
   if(sessApplying||!canSess(k))return;
   const T=sessTimers[k];clearTimeout(T[id]);
-  T[id]=setTimeout(()=>sessFieldSave(k,id,v),450);
+  T[id]=setTimeout(()=>sessFieldSave(k,id,v),150);
 }
 async function sessFieldSave(k,id,v){
   const T=sessTimers[k];clearTimeout(T[id]);delete T[id];
   const had=!!curSess[k],sid=await sessEnsure(k);if(!sid||!had)return;
-  try{await db.doc("sessions-"+k+"/"+sid).update({fields:{[id]:String(v).slice(0,120)},updatedAt:Date.now(),updatedBy:me.name||me.id})}catch(e){fail(e)}
+  try{await db.doc("sessions-"+k+"/"+sid).update({fields:{[id]:String(v).slice(0,120)},updatedAt:Date.now(),updatedBy:me.name||me.id,typing:{by:me.name||me.id,uid:me.id,field:id,at:Date.now()}})}catch(e){fail(e)}
 }
 async function sessFlush(k){
   const T=sessTimers[k],ids=Object.keys(T);
@@ -2410,6 +2485,9 @@ function sessSnapshot(k,list){
   }
   renderSessBar(k);
 }
+// quelqu'un d'autre est en train d'écrire dans cette session (il y a moins de 4 secondes)
+const sessTyping=s=>s&&s.typing&&s.typing.uid!==(me&&me.id)&&Date.now()-(s.typing.at||0)<4000;
+setInterval(()=>{if(!me)return;["ppa","rookie"].forEach(k=>{if(sess[k].some(x=>x.typing&&Date.now()-(x.typing.at||0)<6000))renderSessBar(k)})},1500);
 function renderSessBar(k){
   const box=$("#"+k+"-sess");if(!box)return;
   const can=canSess(k);box.hidden=!can;if(!can)return;
@@ -2419,12 +2497,14 @@ function renderSessBar(k){
     el("div",{class:"sess-head"},el("h3",{},"Sessions en cours",el("span",{class:"count"},String(list.length))),
       el("button",{type:"button",class:"small",onclick:()=>sessNew(k)},"+ Nouvelle session")),
     el("div",{class:"sess-list"},
+      cur&&sessTyping(sess[k].find(x=>x.id===cur))?el("div",{class:"sess-livebar"},el("span",{class:"dot"}),"En direct : "+sess[k].find(x=>x.id===cur).typing.by+" modifie cette session"):null,
       draft?el("div",{class:"sess-item on draft"},el("b",{},"Nouvelle session"),el("small",{},"Enregistrée dès la première note ou le nom du candidat.")):null,
       list.map(s=>{const p=sessProgress(k,s),on=s.id===cur;
         return el("div",{class:"sess-item"+(on?" on":"")},
           el("button",{type:"button",class:"sess-open","aria-pressed":String(on),onclick:()=>sessSwitch(k,s.id),title:on?"Session ouverte":"Passer sur cette session"},
             el("b",{},sessName(k,s)),
             el("small",{},(s.fields&&s.fields.examiner?s.fields.examiner:s.ownerName||"")+" · "+p.n+"/"+p.max+" notées · "+String(p.sc).replace(".",",")+" pts"),
+            sessTyping(s)?el("small",{class:"sess-live"},"✎ "+s.typing.by+(s.typing.field==="note"?" note…":" écrit…")):
             el("small",{class:"sess-when"},"Modifiée "+relTime(s.updatedAt)+(s.updatedBy?" par "+s.updatedBy:""))),
           el("button",{type:"button",class:"x"+(sessDelArm[k]===s.id?" confirm":""),title:"Supprimer cette session",onclick:()=>sessDelete(k,s.id)},sessDelArm[k]===s.id?"Supprimer ?":"✕"))})),
     el("p",{class:"sess-hint"},"Tout est enregistré automatiquement et visible par les examinateurs. Une session reste ouverte jusqu'à "+(k==="ppa"?"l'enregistrement du résultat.":"la création de la fiche ou le refus du candidat.")));
@@ -3842,6 +3922,19 @@ function syncPwListener(){
 
 /* ---------- notifications ---------- */
 let notifs=[],notifAgent=null,notifUnsub=null,notifSeen=new Set(),notifFirst=true;
+// petit son (généré, aucun fichier) quand une notification arrive ; réglable dans Mon profil
+let sndCtx=null;
+const sndOn=()=>{try{return localStorage.getItem("lspd-notif-sound")!=="off"}catch(e){return true}};
+function sndUnlock(){try{if(!sndCtx){const A=window.AudioContext||window.webkitAudioContext;if(A)sndCtx=new A()}if(sndCtx&&sndCtx.state==="suspended")sndCtx.resume()}catch(e){}}
+addEventListener("pointerdown",sndUnlock,{passive:true});addEventListener("keydown",sndUnlock);
+function notifSound(force){
+  if(!force&&!sndOn())return;
+  try{sndUnlock();const c=sndCtx;if(!c)return;const t=c.currentTime;
+    [[880,0],[1318.5,.13]].forEach(([f,d])=>{const o=c.createOscillator(),g=c.createGain();o.type="sine";o.frequency.value=f;
+      g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.16,t+d+.02);g.gain.exponentialRampToValueAtTime(.001,t+d+.45);
+      o.connect(g).connect(c.destination);o.start(t+d);o.stop(t+d+.5)});
+  }catch(e){}
+}
 // envoie une notification à la personne reliée à une fiche agent (jamais à soi-même)
 function notify(agentId,text,link){
   if(!agentId||!me||agentId===me.agentId||!agents.some(a=>a.id===agentId))return;
@@ -3855,10 +3948,13 @@ function syncNotifListener(){
   if(want)notifUnsub=db.where("notifications","agentId",want).onSnapshot(s=>{
     notifs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
     // alerte du navigateur pour les nouvelles notifications reçues pendant la session
+    let fresh=0;
     notifs.forEach(n=>{
       if(!notifSeen.has(n.id)){notifSeen.add(n.id);
-        if(!notifFirst&&!n.read){toast(n.text);try{if("Notification" in window&&Notification.permission==="granted"&&document.hidden)new Notification("LSPD — Centre de commandement",{body:n.text})}catch(e){}}}
+        if(!notifFirst&&!n.read){fresh++;toast(n.text);try{if("Notification" in window&&Notification.permission==="granted"&&document.hidden)new Notification("LSPD — Centre de commandement",{body:n.text})}catch(e){}}}
     });
+    // son : à chaque nouvelle notification, et une fois à la connexion s'il y en a de non lues
+    if(fresh||(notifFirst&&notifs.some(n=>!n.read)))notifSound();
     notifFirst=false;renderNotifs();
   },e=>console.error(e));
   renderNotifs();
