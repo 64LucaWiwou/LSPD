@@ -25,7 +25,7 @@ function fix(v) {
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-const COLLECTIONS = ["ppa", "agents", "civils", "entries", "blames", "notifications", "accounts"];
+const COLLECTIONS = ["ppa", "agents", "civils", "entries", "blames", "notifications", "accounts", "config"];
 let docs = 0; const detail = [];
 for (const col of COLLECTIONS) {
   const snap = await db.collection(col).get();

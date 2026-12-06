@@ -666,6 +666,12 @@ button.small{padding:5px 12px;font-size:.8rem}
 .eq-cell.none{color:#ff8a8a}
 .eq-cell.all{color:#6fd394}
 .eq-act{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.eq-name{display:flex;gap:8px;align-items:center}
+.eq-ord{display:flex;flex-direction:column;gap:2px}
+.eq-mv{padding:0 6px;font-size:.6rem;line-height:1.5;min-height:0;border-radius:6px}
+.eq-mv:disabled{opacity:.25}
+.eq-editing td{background:rgba(224,180,74,.08)}
+.eq-editing input{flex:1 1 160px}
 .eq-agent{display:flex;flex-direction:column;gap:8px}
 .eq-agent.compact{gap:6px;padding:4px 0}
 .eq-line{display:flex;gap:10px;align-items:flex-start}
@@ -686,6 +692,16 @@ button.small{padding:5px 12px;font-size:.8rem}
 .dt-sec .eq-line .lbl{min-width:110px}
 
 /* organigramme */
+.org-layout{margin:0}
+.org-bands{display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
+.org-band{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:start;padding:10px 12px;border:1px solid var(--stroke);border-left:4px solid var(--gc);border-radius:14px;background:rgba(255,255,255,.02)}
+.org-bands.editing .org-band{border-style:dashed;border-left-style:solid}
+.org-band-lbl{display:flex;flex-direction:column;gap:2px;padding-top:6px}
+.org-band-lbl b{color:var(--gc);font-size:.92rem}
+.org-band-lbl span{font-size:.75rem;color:var(--muted)}
+.org-band-cards{display:flex;flex-wrap:wrap;gap:10px}
+@media (max-width:700px){.org-band{grid-template-columns:1fr}}
+
 .org-tools{flex-wrap:wrap;gap:8px}
 .org-tools input{flex:1 1 260px}
 .org-legend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:-4px 0 14px;font-size:.8rem;color:var(--muted)}
@@ -2666,7 +2682,7 @@ async function saveDefLevel(lvl,reset,src){
 const EQ_CATS=[["tenue","Tenues"],["arme","Armes"]];
 const EQ_LVLS=[5,4,3,2,1];
 const EQ_NONE="none";
-let eqGrade=null,eqDef=null,eqNew={cat:"arme",name:"",note:""},eqDelArmed=null,eqQ="";
+let eqGrade=null,eqDef=null,eqNew={cat:"arme",name:"",note:""},eqDelArmed=null,eqQ="",eqEdit=null;
 const eqItems=()=>(cfg.equipment||[]).filter(x=>x&&x.id&&x.name);
 const eqLevel=()=>defconActive()||5; // sans DEFCON annoncé : règles de la situation normale (DEFCON 5)
 const eqMin=(it,l)=>{const m=(it.min||{})[l];return m==null?"rookie":m};
@@ -2697,6 +2713,22 @@ function setEqMin(id,l,v){
   const items=eqItems().map(x=>x.id===id?{...x,min:{...(x.min||{}),[l]:v}}:x);const it=items.find(x=>x.id===id);
   saveEq(items,"Règle d'équipement modifiée",it.name+" · DEFCON "+l+" : "+(v===EQ_NONE?"interdit":"dès "+gradeLabel(v)));
 }
+// monter / descendre une ligne dans sa catégorie
+function moveEq(id,dir){
+  const items=eqItems(),i=items.findIndex(x=>x.id===id);if(i<0)return;
+  let j=i+dir;while(j>=0&&j<items.length&&items[j].cat!==items[i].cat)j+=dir;
+  if(j<0||j>=items.length)return;
+  const nx=[...items];[nx[i],nx[j]]=[nx[j],nx[i]];
+  saveEq(nx,null);audit("Ordre de l'équipement modifié",items[i].name+(dir<0?" monté":" descendu"));
+}
+async function saveEqEdit(){
+  const u=eqEdit;if(!u)return;const name=u.name.trim().slice(0,60);
+  if(!name){toast("Le nom ne peut pas être vide.");return}
+  if(eqItems().some(x=>x.id!==u.id&&normName(x.name)===normName(name))){toast(name+" est déjà dans la liste.");return}
+  const old=eqItems().find(x=>x.id===u.id);if(!old){eqEdit=null;return}
+  const items=eqItems().map(x=>x.id===u.id?{...x,cat:u.cat,name,note:u.note.trim().slice(0,200)}:x);
+  if(await saveEq(items,"Équipement modifié",old.name+(old.name!==name?" → "+name:""))){eqEdit=null;renderEquip()}
+}
 function setEqAll(id,v){
   const items=eqItems().map(x=>x.id===id?{...x,min:Object.fromEntries(EQ_LVLS.map(l=>[l,v]))}:x);const it=items.find(x=>x.id===id);
   saveEq(items,"Règle d'équipement modifiée",it.name+" · tous les DEFCON : "+(v===EQ_NONE?"interdit":"dès "+gradeLabel(v)));
@@ -2710,7 +2742,7 @@ function eqSeed(){
     ["tenue","Tenue tactique","Opérations à risque",m("sergent","sergent","officier3","officier1",R)],
     ["arme","Matraque","",m(R,R,R,R,R)],
     ["arme","Taser","",m(R,R,R,R,R)],
-    ["arme","Pistolet de service","",m(R,R,R,R,R)],
+    ["arme","Glock17","Arme de service",m(R,R,R,R,R)],
     ["arme","Fusil à pompe","",m("officier3","officier2","officier1",R,R)],
     ["arme","Fusil d'assaut","",m(N,"sergent","officier3","officier2","officier1")],
     ["arme","Fusil de précision","",m(N,N,"sergent","sergent","officier3")]];
@@ -2767,15 +2799,27 @@ function renderEquip(){
         el("thead",{},el("tr",{},el("th",{},"Équipement"),EQ_LVLS.map(x=>el("th",{class:x===l?"cur":"",style:"--dc:"+DEFCON_COL[x]},"DEFCON "+x+(x===l?" ●":""))),can?el("th",{},""):null)),
         el("tbody",{},EQ_CATS.flatMap(([c,lab])=>{const rows=items.filter(x=>x.cat===c);if(!rows.length)return[];
           return[el("tr",{class:"eq-cat"},el("td",{colspan:String(EQ_LVLS.length+(can?2:1))},lab)),
-            ...rows.map(it=>el("tr",{},el("td",{},el("b",{},it.name),it.note?el("small",{},it.note):null),
+            ...rows.map((it,ri)=>{
+              if(can&&eqEdit&&eqEdit.id===it.id){const u=eqEdit;
+                const cs=el("select",{"aria-label":"Type",class:"eq-sel",onchange:ev=>{u.cat=ev.target.value}},EQ_CATS.map(([c2,l2])=>el("option",{value:c2},l2.slice(0,-1))));cs.value=u.cat;
+                const ni=el("input",{id:"eq-ed-name",maxlength:"60","aria-label":"Nom",value:u.name});ni.addEventListener("input",()=>{u.name=ni.value});
+                ni.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();saveEqEdit()}else if(ev.key==="Escape"){eqEdit=null;renderEquip()}});
+                const no=el("input",{id:"eq-ed-note",maxlength:"200","aria-label":"Précision",placeholder:"Précision (optionnel)",value:u.note});no.addEventListener("input",()=>{u.note=no.value});
+                no.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();saveEqEdit()}});
+                return el("tr",{class:"eq-editing"},el("td",{colspan:String(EQ_LVLS.length+2)},el("div",{class:"acc-row"},cs,ni,no,
+                  el("button",{type:"button",class:"primary small",onclick:saveEqEdit},"Enregistrer"),el("button",{type:"button",class:"x",onclick:()=>{eqEdit=null;renderEquip()}},"Annuler"))))}
+              return el("tr",{},el("td",{},el("div",{class:"eq-name"},
+                can?el("span",{class:"eq-ord"},el("button",{type:"button",class:"eq-mv",title:"Monter",disabled:ri===0,onclick:()=>moveEq(it.id,-1)},"▲"),el("button",{type:"button",class:"eq-mv",title:"Descendre",disabled:ri===rows.length-1,onclick:()=>moveEq(it.id,1)},"▼")):null,
+                el("span",{},el("b",{},it.name),it.note?el("small",{},it.note):null))),
               EQ_LVLS.map(x=>el("td",{class:x===l?"cur":""},can?gradeSel(it,x):txt(it,x))),
               can?el("td",{class:"eq-act"},
                 el("select",{"aria-label":"Même règle pour tous les DEFCON : "+it.name,class:"eq-sel",onchange:ev=>{if(ev.target.value)setEqAll(it.id,ev.target.value)}},
                   el("option",{value:""},"Tous les DEFCON…"),GRADES.map(g=>el("option",{value:g.id},g.id==="rookie"?"Tous":"Dès "+g.label)),el("option",{value:EQ_NONE},"Interdit")),
-                el("button",{type:"button",class:"x"+(eqDelArmed===it.id?" confirm":""),onclick:()=>delEq(it.id)},eqDelArmed===it.id?"Confirmer":"Retirer")):null))]})));
+                el("button",{type:"button",class:"small",onclick:()=>{eqEdit={id:it.id,cat:it.cat,name:it.name,note:it.note||""};renderEquip();setTimeout(()=>{const n=$("#eq-ed-name");if(n)n.focus()},0)}},"Modifier"),
+                el("button",{type:"button",class:"x"+(eqDelArmed===it.id?" confirm":""),onclick:()=>delEq(it.id)},eqDelArmed===it.id?"Confirmer":"Retirer")):null)})]})));
       root.append(el("h3",{class:"section-title"},el("span",{class:"stag"},"Règles"),"Grade minimum par niveau DEFCON",el("span",{class:"count"},String(items.length))));
       root.append(el("div",{class:"eq-table-wrap"},table));
-      root.append(el("p",{class:"sup-line",style:"margin:6px 0 18px"},can?"Chaque case : le grade à partir duquel c'est autorisé dans ce DEFCON. Les changements s'appliquent tout de suite pour tout le monde.":"Seuls les administrateurs peuvent modifier ces règles."));
+      root.append(el("p",{class:"sup-line",style:"margin:6px 0 18px"},can?"Chaque case : le grade à partir duquel c'est autorisé dans ce DEFCON. ▲ ▼ changent l'ordre, « Modifier » change le nom, la précision ou le type. Tout s'applique tout de suite pour tout le monde.":"Seuls les administrateurs peuvent modifier ces règles."));
     }
     if(can){
       const cs=el("select",{id:"eq-new-cat","aria-label":"Type",onchange:ev=>{eqNew.cat=ev.target.value}},EQ_CATS.map(([c,lab])=>el("option",{value:c},lab.slice(0,-1))));cs.value=eqNew.cat;
@@ -2803,7 +2847,7 @@ function renderEquip(){
 
 /* ---------- organigramme : qui supervise qui ---------- */
 // Lecture : de haut en bas. Consultation par défaut ; « Modifier l'organigramme » active le glisser-déposer et le placement par clic.
-let orgQ="",orgQSeen="",orgEdit=false,orgSel=null,orgUndo=null;const orgFold=new Set();
+let orgQ="",orgQSeen="",orgEdit=false,orgSel=null,orgUndo=null,orgLayout="tree";const orgFold=new Set();
 const ORG_COL=["#9aa6bf","#6fd394","#5bc0a8","#5b9cf0","#7b8cff","#a77bff","#d27bff","#f0bb4a","#ff9f4a","#ff7a6b","#e0b44a"];
 const orgCol=g=>ORG_COL[gIdx(g)]||"#9aa6bf";
 function orgModel(){
@@ -2825,12 +2869,13 @@ function renderOrg(){
   if(orgSel&&!agents.some(a=>a.id===orgSel))orgSel=null;
   // en cherchant, on déplie les branches qui contiennent un résultat
   if(q)agents.filter(hit).forEach(a=>{let s=supOfA(a),n=0;while(s&&n++<50){orgFold.delete(s);s=supOfA(agents.find(x=>x.id===s)||{})}});
-  const card=a=>{
+  const card=(a,withSup)=>{
     const n=(kids.get(a.id)||[]).length,click=edit?()=>{if(Date.now()-orgDrag.end<350)return;orgSel=orgSel===a.id?null:a.id;renderOrg()}:canOpen?()=>openAgent(a.id,null):null;
     const c=el(click?"button":"div",{type:click?"button":null,"data-id":a.id,class:"org-card"+(hit(a)?" hit":"")+(edit?" movable":"")+(orgSel===a.id?" sel":""),style:"--gc:"+orgCol(a.grade),onclick:click,
         title:edit?"Glisse pour déplacer, ou clique pour choisir son superviseur":canOpen?"Ouvrir la fiche de "+a.name:a.name},
       el("span",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
       el("span",{class:"org-txt"},el("b",{},a.name),el("span",{class:"org-rank"},gradeLabel(a.grade)+(a.matricule?" · "+a.matricule:"")),
+        withSup?el("span",{class:"org-n"},supOfA(a)?"Sous "+agentName(supOfA(a)):"Sans superviseur"):null,
         n?el("span",{class:"org-n"},"Supervise "+plural(n,"agent")):null));
     if(edit)c.addEventListener("pointerdown",ev=>orgPointerDown(ev,a,c,below));
     return c};
@@ -2854,6 +2899,7 @@ function renderOrg(){
     const anyFold=orgFold.size>0;
     root.append(el("div",{class:"toolbar org-tools"},qi,
       kids.size?el("button",{type:"button",onclick:()=>{if(anyFold)orgFold.clear();else kids.forEach((v,k)=>orgFold.add(k));renderOrg()}},anyFold?"Tout afficher":"Tout replier"):null,
+      el("div",{class:"filters org-layout",role:"group","aria-label":"Affichage"},[["tree","Arbre"],["grade","Aligné par grade"]].map(([k,l])=>el("button",{type:"button",class:"chip","aria-pressed":String(orgLayout===k),onclick:()=>{orgLayout=k;renderOrg()}},l))),
       canMove?el("button",{type:"button",class:edit?"primary":"",id:"org-edit",onclick:()=>{orgEdit=!orgEdit;orgSel=null;renderOrg()}},edit?"Terminer les modifications":"✎ Modifier l'organigramme"):null));
     // légende des grades présents
     const gs=GRADES.filter(g=>agents.some(a=>a.grade===g.id)).reverse();
@@ -2862,7 +2908,7 @@ function renderOrg(){
     if(edit)root.append(el("section",{class:"panel org-help"},
       el("h3",{},"Mode modification"),
       el("div",{class:"org-steps"},
-        el("div",{},el("b",{},"Glisser-déposer"),el("span",{},"Attrape un agent et lâche-le sur un autre : sur le ",el("em",{},"haut")," de la carte il passe au-dessus (il devient son superviseur), sur le ",el("em",{},"bas")," il passe en dessous, sur un ",el("em",{},"côté")," il se met à côté, au même niveau (même superviseur). Une étiquette verte te dit ce qui va se passer.")),
+        el("div",{},el("b",{},"Glisser-déposer"),el("span",{},"Attrape un agent et lâche-le sur un autre : sur le ",el("em",{},"haut")," de la carte il passe au-dessus (il devient son superviseur), sur le ",el("em",{},"bas")," il passe en dessous, sur un ",el("em",{},"côté")," (ou juste à gauche / à droite de la carte) il se met à côté, au même niveau (même superviseur). L'affichage « Aligné par grade » range tout le monde en lignes par grade. Une étiquette verte te dit ce qui va se passer.")),
         el("div",{},el("b",{},"Ou en un clic"),el("span",{},"Clique sur un agent, puis choisis son superviseur ou à côté de qui le mettre. Pratique sur téléphone.")),
         el("div",{},el("b",{},"Sortir quelqu'un"),el("span",{},"Lâche-le dans la zone « Sans place » en bas de la page."))),
       orgUndo?el("div",{class:"acc-row",style:"margin-top:10px"},el("span",{class:"sup-line"},"Dernier changement : "+orgUndo.label),el("button",{type:"button",onclick:orgUndoLast},"↶ Annuler ce changement")):null));
@@ -2870,14 +2916,22 @@ function renderOrg(){
     if(edit&&orgSel)root.append(orgPlacePanel(agents.find(a=>a.id===orgSel),below));
     if(!agents.length){root.append(el("div",{class:"state"},"Aucun agent dans le registre."));return}
     if(!chiefs.length)root.append(el("div",{class:"state"},"Aucun lien de supervision pour l'instant."+(canMove?(edit?" Glisse un agent sur un autre pour commencer.":" Clique sur « Modifier l'organigramme » pour commencer."):"")));
-    chiefs.forEach(c=>root.append(el("div",{class:"org-box"+(edit?" editing":"")},el("div",{class:"org"},el("ul",{},node(c))))));
+    if(orgLayout==="grade"){
+      // une ligne par grade, du plus haut au plus bas ; dans chaque ligne, les équipes restent groupées
+      const bands=[...GRADES].reverse().map(g=>({g,l:agents.filter(a=>a.grade===g.id)})).filter(b=>b.l.length);
+      const other=agents.filter(a=>gIdx(a.grade)<0);if(other.length)bands.push({g:{id:"?",label:"Autre"},l:other});
+      const teamKey=a=>{const s=supOfA(a);return s?agentName(s):"~"};
+      root.append(el("div",{class:"org-bands"+(edit?" editing":"")},bands.map(b=>el("section",{class:"org-band",style:"--gc:"+orgCol(b.g.id)},
+        el("div",{class:"org-band-lbl"},el("b",{},b.g.label),el("span",{},String(b.l.length))),
+        el("div",{class:"org-band-cards"},b.l.sort((x,y)=>teamKey(x).localeCompare(teamKey(y),"fr")||String(x.name).localeCompare(String(y.name),"fr")).map(a=>card(a,true)))))));
+    }else{chiefs.forEach(c=>root.append(el("div",{class:"org-box"+(edit?" editing":"")},el("div",{class:"org"},el("ul",{},node(c))))));}
     // agents restés hors de l'arbre (boucle de supervision : A supervise B qui supervise A)
     const reach=new Set();const walk=id=>{if(reach.has(id))return;reach.add(id);(kids.get(id)||[]).forEach(k=>walk(k.id))};roots.forEach(r=>walk(r.id));
     const loop=agents.filter(a=>!reach.has(a.id)).sort(ord);
     if(loop.length)root.append(el("div",{class:"notice bad"},"Boucle de supervision à corriger : "+loop.map(a=>a.name+" ← "+agentName(a.supervisor)).join(", ")));
-    if(alone.length||edit){
+    if((alone.length&&orgLayout!=="grade")||edit){
       root.append(el("h3",{class:"section-title"},el("span",{class:"stag"},"Sans place"),"Ni superviseur ni supervisé",el("span",{class:"count"},String(alone.length))));
-      root.append(el("div",{class:"org-alone"+(edit?" org-drop":""),"data-drop":"none"},alone.map(card),
+      root.append(el("div",{class:"org-alone"+(edit?" org-drop":""),"data-drop":"none"},orgLayout==="grade"?[]:alone.map(a=>card(a)),
         edit?el("span",{class:"org-drop-hint"},alone.length?"Glisse ces agents sur un chef pour les placer. Dépose un agent ici pour le sortir de l'organigramme.":"Dépose un agent ici pour le sortir de l'organigramme."):null));
     }
   });
@@ -2958,13 +3012,19 @@ function orgPointerDown(ev,a,card,below){
     if(c&&c!==card){
       const id=c.dataset.id,r=c.getBoundingClientRect(),up=y<r.top+r.height/2,tg=agents.find(x=>x.id===id);
       // bords gauche / droit : à côté (même superviseur que la cible)
-      const side=x<r.left+r.width*.22?"left":x>r.right-r.width*.22?"right":null;
+      const side=x<r.left+r.width*.3?"left":x>r.right-r.width*.3?"right":null;
       if(side&&tg){const ts=tg.supervisor&&tg.supervisor!==tg.id&&agents.some(z=>z.id===tg.supervisor)?tg.supervisor:null;
         return{el:c,id,rect:r,mode:"side",side,sup:ts,ok:!banned.has(id)&&(a.supervisor||null)!==ts&&!banned.has(ts),name:tg.name}}
       if(up)return{el:c,id,rect:r,mode:"above",ok:!!tg&&!banned.has(id)&&tg.supervisor!==a.id,name:tg?tg.name:""};
       return{el:c,id,rect:r,mode:"below",ok:!banned.has(id)&&a.supervisor!==id,name:tg?tg.name:""};
     }
     if(z)return{el:z,id:null,mode:"none",ok:!!a.supervisor};
+    // juste à gauche ou à droite d'une carte (dans le vide) : à côté
+    let best=null;
+    document.querySelectorAll(".org-card[data-id]").forEach(cc=>{if(cc===card)return;const r=cc.getBoundingClientRect();
+      if(y<r.top-6||y>r.bottom+6)return;const dx=x<r.left?r.left-x:x>r.right?x-r.right:0;if(dx>0&&dx<=90&&(!best||dx<best.dx))best={cc,r,dx,side:x<r.left?"left":"right"}});
+    if(best){const id=best.cc.dataset.id,tg=agents.find(q=>q.id===id);if(tg){const ts=tg.supervisor&&tg.supervisor!==tg.id&&agents.some(z2=>z2.id===tg.supervisor)?tg.supervisor:null;
+      return{el:best.cc,id,rect:best.r,mode:"side",side:best.side,sup:ts,ok:!banned.has(id)&&(a.supervisor||null)!==ts&&!banned.has(ts),name:tg.name}}}
     return null;
   };
   const move=(x,y)=>{
