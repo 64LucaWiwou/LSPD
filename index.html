@@ -641,6 +641,69 @@ button.small{padding:5px 12px;font-size:.8rem}
 .imp-table td.diff{color:#f0bb4a;font-weight:600}
 .notice.good{background:rgba(111,211,148,.1);border-color:rgba(111,211,148,.5);color:#bfeccd}
 
+/* ═══ sessions d'examen + mise en page large ═══ */
+.wrap{max-width:1440px}
+.tabs .wrap{max-width:min(1408px,calc(100% - 24px))}
+.exam-layout{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:20px;align-items:start;margin-top:4px}
+.exam-side{position:sticky;top:calc(var(--nav-h) + 34px);display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - var(--nav-h) - 50px);overflow-y:auto;overscroll-behavior:contain;padding:2px 4px 8px 2px;scrollbar-width:thin}
+.exam-side .scorebar{position:static;margin:0}
+.exam-side .candidate{grid-template-columns:1fr 1fr;padding:.9rem 1rem}
+.exam-side .candidate .field:first-child{grid-column:1/-1}
+.exam-side .create-fiche{margin-top:0!important}
+.exam-side .create-fiche .grow{min-width:100%}
+.exam-side .ppa-person{margin-top:0}
+.exam-main .cat:first-child .section-title{margin-top:0}
+.exam-main .list{gap:10px}
+@media (max-width:1100px){
+  .exam-layout{grid-template-columns:1fr;gap:12px}
+  .exam-side{display:contents}
+  .exam-side .sess-box{order:1}.exam-side .candidate{order:2}.exam-side .ppa-person{order:3}
+  .exam-side .scorebar{order:4;position:sticky;top:calc(var(--nav-h) + 30px);z-index:5}
+  .exam-main{order:5}.exam-side .create-fiche{order:6}
+}
+@media (max-width:520px){.exam-side .candidate{grid-template-columns:1fr}}
+.sess-box{padding:12px 14px}
+.sess-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.sess-head h3{margin:0;display:flex;align-items:center;gap:8px;font-size:1rem}
+.sess-head button{margin-left:auto}
+.sess-list{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto}
+.sess-item{display:flex;align-items:stretch;gap:4px;border:1px solid var(--stroke);border-radius:12px;background:rgba(255,255,255,.03)}
+.sess-item.on{border-color:var(--gold);background:rgba(224,180,74,.1);box-shadow:0 0 0 1px rgba(224,180,74,.3)}
+.sess-item.draft{flex-direction:column;padding:8px 12px;border-style:dashed}
+.sess-item.draft small{color:var(--muted);font-size:.76rem}
+.sess-open{flex:1;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:1px;background:none;border:0;padding:8px 10px;color:var(--fg);font:inherit;font-weight:400;min-width:0}
+.sess-open b{font-size:.92rem}
+.sess-open small{font-size:.74rem;color:var(--muted)}
+.sess-open .sess-when{opacity:.8}
+.sess-item .x{align-self:center;margin-right:6px}
+.sess-hint{margin:8px 0 0;font-size:.75rem;color:var(--muted)}
+/* DEFCON : niveaux en grille */
+#v-defcon .defcon-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:14px}
+@media (max-width:480px){#v-defcon .defcon-list{grid-template-columns:1fr}}
+/* moins de vide : registre en grille, gestion de fiche alignée, cours sur 2 colonnes, permissions compactes */
+#board{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:0 26px;grid-auto-flow:row dense;align-items:start}
+#board>.state{grid-column:1/-1}
+#board .grade{margin-bottom:24px;min-width:0}
+#board .grade .grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+#board .grade.g-empty .empty-entries{padding:2px 0}
+@media (min-width:900px){#board .grade.g-wide{grid-column:span 2}}
+#board .grade.g-full{grid-column:1/-1}
+@media (max-width:899px){#board{grid-template-columns:1fr}}
+.gest-grid{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 10px;align-items:center;padding:4px 14px 10px}
+.gest-row{display:contents}
+.gest-row label{font-size:.78rem;color:var(--muted);white-space:nowrap}
+.gest-row input,.gest-row select{width:100%!important;min-width:0}
+.defcon-first{display:flex;flex-direction:column;gap:12px}
+.defcon-first .defcon-set{margin:0;flex:1}
+.defcon-first .defcon-now,.defcon-first .notice{margin:0}
+.cours{display:block!important;columns:2 440px;column-gap:16px}
+.cours>.panel{break-inside:avoid;margin:0 0 16px;display:block}
+#na-perms{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#na-perms .perm{padding:8px 10px}
+#na-perms .perm b,#na-perms .perm small{text-transform:none;letter-spacing:0}
+#na-perms .perm b{font-size:.84rem}
+#na-perms .perm small{font-size:.72rem;line-height:1.3}
+@media (max-width:520px){#na-perms{grid-template-columns:1fr}}
 /* équipement */
 .eq-now{display:flex;gap:14px;align-items:center;padding:12px 16px;border-radius:16px;border:1px solid var(--dc);background:color-mix(in srgb,var(--dc) 12%,transparent);color:var(--fg);text-decoration:none;margin-bottom:18px}
 .eq-now .dn-lvl{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--dc);color:#0b0d12;font-weight:800;font-size:1.3rem;flex:none}
@@ -944,10 +1007,10 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
   <main id="v-formations" class="view wrap" hidden></main>
 
   <!-- Examens -->
-  <main id="v-ppa" class="view wrap narrow" hidden></main>
-  <main id="v-rookie" class="view wrap narrow" hidden></main>
+  <main id="v-ppa" class="view wrap" hidden></main>
+  <main id="v-rookie" class="view wrap" hidden></main>
   <main id="v-civils" class="view wrap" hidden></main>
-  <main id="v-defcon" class="view wrap narrow" hidden></main>
+  <main id="v-defcon" class="view wrap" hidden></main>
   <main id="v-equipement" class="view wrap" hidden></main>
 
   <!-- Administration -->
@@ -1230,6 +1293,7 @@ function renderShellNow(){
   isMainOwner=!!authUser&&authUser.uid===OWNER_UID;
   isOwner=isMainOwner||(!!authUser&&accounts.some(a=>a.uid===authUser.uid&&a.coowner===true&&!a.disabled));
   me=currentAccount();
+  if(authUser&&me)ensureSessListeners();
   if(authUser&&!isMainOwner&&loaded.acc&&!me){
     $("#l-err").textContent="Ce compte est désactivé ou n'existe plus. Contacte un administrateur.";
     signOut(auth);
@@ -1430,7 +1494,7 @@ function renderRegistre(){
     for(const g of [...GRADES].reverse()){
       const list=agents.filter(a=>a.grade===g.id&&(!q||String(a.name).toLowerCase().includes(q)||String(a.matricule||"").toLowerCase().includes(q))).sort((a,b)=>(a.order??99)-(b.order??99)||String(a.name).localeCompare(b.name));
       if(!list.length&&q)continue;
-      const sec=el("section",{class:"grade"},
+      const sec=el("section",{class:"grade"+(list.length>=4?" g-full":list.length>=2?" g-wide":"")+(list.length?"":" g-empty")},
         el("div",{class:"grade-head"},el("h2",{},chev(g.chev),g.label),el("span",{class:"count"},plural(list.length,"agent"))),
         g.next?critPanel({key:g.id,title:"À acquérir pour passer "+g.next,label:g.label},canWrite):null);
       const grid=el("div",{class:"grid"});
@@ -1617,12 +1681,15 @@ function agentDetail(a,ctx,f){
     jd.value=s.jd!=null?s.jd:(a.joinedAt||"");jd.addEventListener("change",()=>{s.jd=jd.value});
     const saveJd=()=>{setJoined(a,jd.value);s.jd=null};
     const sb={type:"button",style:"padding:4px 10px;font-size:.8rem"};
-    wrap.append(el("div",{class:"agent-foot"},
-      el("label",lab,"Nom",nmI,el("button",{...sb,onclick:saveNm},"Renommer")),
-      el("label",lab,"Matricule",mt,el("button",{...sb,onclick:saveMat},"Enregistrer")),
-      el("label",lab,"Entrée au LSPD",jd,el("button",{...sb,onclick:saveJd},"Enregistrer"))));
-    wrap.append(el("div",{class:"agent-foot"},sel?el("label",lab,"Grade",sel):null,el("label",lab,"Superviseur",sup),
-      ctx!=="me"?el("button",{class:"x"+(s.confirmAgent?" confirm":""),type:"button",onclick:()=>delAgent(ctx,a)},s.confirmAgent?"Confirmer le retrait (remarques supprimées)":"Retirer l'agent"):null));
+    const row=(label,input,btn)=>el("div",{class:"gest-row"},el("label",{for:input.id},label),input,btn||el("span",{}));
+    colA.append(el("section",{class:"dt-sec dt-gestion"},el("h4",{class:"dt-h"},"Gestion de la fiche"),
+      el("div",{class:"gest-grid"},
+        row("Nom",nmI,el("button",{...sb,onclick:saveNm},"Renommer")),
+        row("Matricule",mt,el("button",{...sb,onclick:saveMat},"Enregistrer")),
+        row("Entrée au LSPD",jd,el("button",{...sb,onclick:saveJd},"Enregistrer")),
+        sel?row("Grade",sel):null,
+        row("Superviseur",sup)),
+      ctx!=="me"?el("div",{class:"agent-foot",style:"border:0;padding-top:4px"},el("button",{class:"x"+(s.confirmAgent?" confirm":""),type:"button",onclick:()=>delAgent(ctx,a)},s.confirmAgent?"Confirmer le retrait (remarques supprimées)":"Retirer l'agent")):null));
   }else if(supOf(a)){
     wrap.append(el("div",{class:"agent-foot"},el("span",{class:"ro"},"Tu supervises cet agent")));
   }
@@ -2143,20 +2210,12 @@ function buildExam(k){
     const rev=e.target.closest(".reveal");
     if(rev){const a=$("#"+k+"-a"+rev.dataset.i);a.hidden=!a.hidden;rev.setAttribute("aria-expanded",String(!a.hidden));rev.textContent=a.hidden?"Voir quoi écouter":"Masquer la réponse";return}
     const rate=e.target.closest(".rate");
-    if(rate){const i=+rate.dataset.i;ratings[k][i]=ratings[k][i]===rate.dataset.r?null:rate.dataset.r;updateExam(k);return}
+    if(rate){const i=+rate.dataset.i;ratings[k][i]=ratings[k][i]===rate.dataset.r?null:rate.dataset.r;updateExam(k);sessRate(k,i);return}
     const chip=e.target.closest(".scorebar .chip");
     if(chip){root.querySelectorAll(".scorebar .chip").forEach(c=>c.setAttribute("aria-pressed",String(c===chip)));root.querySelectorAll(".cat").forEach(s=>{s.hidden=chip.dataset.cat!=="all"&&s.dataset.cat!==chip.dataset.cat})}
   });
-  const rb=$("#"+k+"-reset");let armed=false,armT=null;
-  rb.addEventListener("click",()=>{
-    if(!armed){armed=true;rb.textContent="Confirmer la remise à zéro";clearTimeout(armT);armT=setTimeout(()=>{armed=false;rb.textContent=X.reset},3000);return}
-    clearTimeout(armT);armed=false;rb.textContent=X.reset;ratings[k].fill(null);
-    X.fields.forEach(f=>{if(f.id!=="examiner")$("#"+k+"-f-"+f.id).value=""});
-    $("#"+k+"-f-date").value=today();
-    root.querySelectorAll(".answer").forEach(a=>a.hidden=true);
-    root.querySelectorAll(".reveal").forEach(b=>{b.textContent="Voir quoi écouter";b.setAttribute("aria-expanded","false")});
-    updateExam(k);window.scrollTo({top:0});
-  });
+  const rb=$("#"+k+"-reset");rb.textContent="+ Nouvelle session";
+  rb.addEventListener("click",()=>sessNew(k));
   updateExam(k);
 }
 function updateExam(k){
@@ -2179,6 +2238,7 @@ function prefillExaminer(k){
   const f=$("#"+k+"-f-examiner");if(f&&!f.value&&me)f.value=me.name||"";
   if(k==="rookie")fillRookieSup();
   if(k==="ppa"){applyPpaAccess();renderPpaExtras()}
+  renderSessBar(k);
 }
 // sans le rôle Test PPA : historique et cours en lecture seule, pas de questionnaire
 function applyPpaAccess(){
@@ -2207,15 +2267,19 @@ function updateRookieCreate(){
   const r=rookieResult(),name=($("#rookie-f-name").value||"").trim();
   let msg,can=false;
   if(!r.complete)msg="Note toutes les questions pour pouvoir créer la fiche du candidat.";
-  else if(!r.ok)msg="Candidat refusé : pas de fiche à créer.";
+  else if(!r.ok){msg="Candidat refusé : pas de fiche à créer. Clôture la session pour l'archiver.";t.textContent=msg;b.textContent="Clôturer la session (refusé)";b.disabled=!curSess.rookie;b.classList.add("danger");return}
   else if(!name)msg="Candidat accepté : écris son nom en haut pour créer sa fiche Rookie.";
   else if(rkCreatedName&&rkCreatedName===name.toLowerCase())msg="Fiche Rookie créée pour "+name+".";
   else{msg="Candidat accepté : crée sa fiche Rookie dans le registre.";can=true}
-  t.textContent=msg;b.disabled=!can;
+  t.textContent=msg;b.disabled=!can;b.textContent="Créer la fiche agent";b.classList.remove("danger");
 }
 async function createRookieFiche(){
   if(!(perm("rookie")||perm("edit")))return;
-  const r=rookieResult();if(!r.ok)return;
+  const r=rookieResult();
+  if(r.complete&&!r.ok){// candidat refusé : on clôture la session
+    const nm=($("#rookie-f-name").value||"").trim()||"sans nom";
+    await sessClose("rookie");audit("Entretien Rookie : candidat refusé",nm+" : "+String(r.score).replace(".",",")+"/"+r.max);toast("Session clôturée : "+nm+" refusé");sessApply("rookie",null,true);return}
+  if(!r.ok)return;
   const name=($("#rookie-f-name").value||"").trim();if(!name)return;
   if(agents.some(a=>String(a.name).trim().toLowerCase()===name.toLowerCase())){toast("Une fiche au nom de "+name+" existe déjà.");return}
   const b=$("#rk-create-btn");b.disabled=true;
@@ -2223,11 +2287,165 @@ async function createRookieFiche(){
     await db.collection("agents").add({name,grade:"rookie",order:99,supervisor:$("#rk-sup").value||null,
       joinedAt:$("#rookie-f-date").value||today(),
       interview:{score:r.score,max:r.max,date:$("#rookie-f-date").value||today(),examiner:($("#rookie-f-examiner").value||"").trim()}});
-    rkCreatedName=name.toLowerCase();toast("Fiche Rookie créée pour "+name);audit("Fiche Rookie créée (entretien)",name+" : "+String(r.score).replace(".",",")+"/"+r.max);
+    rkCreatedName=name.toLowerCase();sessClose("rookie");toast("Fiche Rookie créée pour "+name);audit("Fiche Rookie créée (entretien)",name+" : "+String(r.score).replace(".",",")+"/"+r.max);
     {const sv=$("#rk-sup").value;if(sv)notify(sv,"Tu supervises le nouveau Rookie "+name+".",null)}
   }catch(e){fail(e)}
   updateRookieCreate();
 }
+/* ---------- sessions d'examen partagées (Test PPA et Entretien Rookie) ----------
+   Chaque examen en cours est une « session » enregistrée en direct (sessions-ppa / sessions-rookie).
+   Toutes les personnes autorisées voient les sessions ouvertes et peuvent passer de l'une à l'autre ;
+   une session reste enregistrée jusqu'à la validation (résultat PPA enregistré, fiche Rookie créée ou candidat refusé). */
+const sess={ppa:[],rookie:[]},curSess={ppa:null,rookie:null},sessCreating={},sessTimers={ppa:{},rookie:{}},sessDelArm={};
+let sessApplying=false,sessClosing=false;
+const canSess=k=>k==="ppa"?perm("ppa"):perm("rookie");
+// écoute des sessions dès que la personne a le rôle (les droits arrivent après la connexion)
+const sessSub={};
+function ensureSessListeners(){
+  for(const k of ["ppa","rookie"]){
+    if(sessSub[k]||!me||!canSess(k))continue;
+    sessSub[k]=true;
+    unsubs.push(db.collection("sessions-"+k).onSnapshot(s=>sessSnapshot(k,s.docs.map(d=>({id:d.id,...d.data()}))),e=>{console.error(e);sessSub[k]=false}));
+  }
+}
+const SESS_P={ok:1,mid:.5,ko:0};
+function sessFormData(k){
+  const f={};EXAMS[k].fields.forEach(x=>{const i=$("#"+k+"-f-"+x.id);f[x.id]=String(i?i.value:"").slice(0,120)});
+  f.date=($("#"+k+"-f-date")||{}).value||"";
+  if(k==="ppa"){f.type=($("#ppa-type")||{}).value||"civil";f.agentId=($("#ppa-agent")||{}).value||""}
+  const r={};(ratings[k]||[]).forEach((v,i)=>{if(v&&qKeys[k][i])r[qKeys[k][i]]=v});
+  return{fields:f,ratings:r};
+}
+const sessEmpty=(k,d)=>!Object.keys(d.ratings).length&&!String(d.fields.name||"").trim()&&!(k==="ppa"&&(d.fields.agentId||String(d.fields.job||"").trim()));
+function sessName(k,s){const f=(s&&s.fields)||{};
+  if(k==="ppa"&&f.type==="agent"&&f.agentId)return agentName(f.agentId)||"Agent";
+  return String(f.name||"").trim()||"Sans nom"}
+function sessProgress(k,s){const keys=qKeys[k]||[];let n=0,sc=0;keys.forEach(key=>{const r=((s&&s.ratings)||{})[key];if(r){n++;sc+=SESS_P[r]}});return{n,sc,max:keys.length}}
+// remplit le questionnaire avec une session (ou à vide pour une nouvelle)
+function sessApply(k,s,force){
+  sessApplying=true;
+  const f=(s&&s.fields)||{},pend=sessTimers[k];
+  const set=(inp,v,id)=>{if(!inp)return;if(!force&&(document.activeElement===inp||pend[id]))return;if(inp.value!==v)inp.value=v};
+  EXAMS[k].fields.forEach(x=>set($("#"+k+"-f-"+x.id),f[x.id]!=null?String(f[x.id]):(x.id==="examiner"&&!s?(me.name||""):""),x.id));
+  set($("#"+k+"-f-date"),f.date||today(),"date");
+  if(k==="ppa"){
+    set($("#ppa-type"),f.type||"civil","type");renderPpaExtras();
+    set($("#ppa-agent"),f.agentId||"","agentId");
+  }
+  const R=(s&&s.ratings)||{};ratings[k]=(qKeys[k]||[]).map(key=>R[key]||null);
+  if(force){const root=$("#v-"+k);root.querySelectorAll(".answer").forEach(a=>a.hidden=true);
+    root.querySelectorAll(".reveal").forEach(b=>{b.textContent="Voir quoi écouter";b.setAttribute("aria-expanded","false")})}
+  sessApplying=false;
+  if(k==="ppa"){ppaSavedKey="";renderPpaExtras()}else rkCreatedName="";
+  updateExam(k);
+}
+async function sessEnsure(k){
+  if(curSess[k])return curSess[k];
+  if(sessCreating[k])return sessCreating[k];
+  if(!canSess(k))return null;
+  const d=sessFormData(k);if(sessEmpty(k,d))return null;
+  sessCreating[k]=(async()=>{
+    try{const now=Date.now(),ref=await db.collection("sessions-"+k).add({...d,owner:me.id,ownerName:me.name||me.id,createdAt:now,updatedAt:now,updatedBy:me.name||me.id});
+      curSess[k]=ref.id;audit("Session ouverte ("+EXAMS[k].title+")",sessName(k,d));renderSessBar(k);return ref.id}
+    catch(e){fail(e);return null}finally{sessCreating[k]=null}})();
+  return sessCreating[k];
+}
+// une note donnée : enregistrée tout de suite dans la session
+async function sessRate(k,i){
+  if(sessApplying||!canSess(k))return;
+  const key=qKeys[k][i],v=ratings[k][i],had=!!curSess[k];
+  const id=await sessEnsure(k);if(!id||!had)return;
+  try{await db.doc("sessions-"+k+"/"+id).update({ratings:{[key]:v||deleteField()},updatedAt:Date.now(),updatedBy:me.name||me.id})}catch(e){fail(e)}
+}
+// un champ tapé : enregistré après une courte pause
+function sessField(k,id,v){
+  if(sessApplying||!canSess(k))return;
+  const T=sessTimers[k];clearTimeout(T[id]);
+  T[id]=setTimeout(()=>sessFieldSave(k,id,v),450);
+}
+async function sessFieldSave(k,id,v){
+  const T=sessTimers[k];clearTimeout(T[id]);delete T[id];
+  const had=!!curSess[k],sid=await sessEnsure(k);if(!sid||!had)return;
+  try{await db.doc("sessions-"+k+"/"+sid).update({fields:{[id]:String(v).slice(0,120)},updatedAt:Date.now(),updatedBy:me.name||me.id})}catch(e){fail(e)}
+}
+async function sessFlush(k){
+  const T=sessTimers[k],ids=Object.keys(T);
+  for(const id of ids){clearTimeout(T[id]);delete T[id];
+    const d=sessFormData(k);await sessFieldSave(k,id,d.fields[id]!=null?d.fields[id]:"")}
+}
+async function sessSwitch(k,id){
+  if(curSess[k]===id)return;
+  await sessFlush(k);
+  const s=sess[k].find(x=>x.id===id);if(!s)return;
+  curSess[k]=id;sessApply(k,s,true);renderSessBar(k);
+  toast("Session de "+sessName(k,s)+" ouverte");
+  const head=$("#"+k+"-sess");if(head&&head.getBoundingClientRect().top<0)head.scrollIntoView({block:"start",behavior:reduceMotion()?"auto":"smooth"});
+}
+async function sessNew(k){
+  await sessFlush(k);
+  curSess[k]=null;sessApply(k,null,true);renderSessBar(k);
+  const n=$("#"+k+"-f-name");if(n&&!(k==="ppa"&&$("#ppa-type").value==="agent"))n.focus();
+}
+async function sessDelete(k,id){
+  if(sessDelArm[k]!==id){sessDelArm[k]=id;renderSessBar(k);setTimeout(()=>{if(sessDelArm[k]===id){sessDelArm[k]=null;renderSessBar(k)}},4000);return}
+  sessDelArm[k]=null;const s=sess[k].find(x=>x.id===id);
+  try{sessClosing=true;await db.doc("sessions-"+k+"/"+id).delete();toast("Session supprimée");audit("Session supprimée ("+EXAMS[k].title+")",s?sessName(k,s):"")}catch(e){fail(e)}finally{sessClosing=false}
+  if(curSess[k]===id){curSess[k]=null;sessApply(k,null,true)}
+  renderSessBar(k);
+}
+// fin de session : le résultat est enregistré, la session disparaît pour tout le monde
+async function sessClose(k){
+  const id=curSess[k];if(!id)return;
+  Object.values(sessTimers[k]).forEach(clearTimeout);sessTimers[k]={};
+  try{sessClosing=true;curSess[k]=null;await db.doc("sessions-"+k+"/"+id).delete()}catch(e){console.error(e)}finally{sessClosing=false}
+  renderSessBar(k);
+}
+function sessSnapshot(k,list){
+  sess[k]=list;
+  const id=curSess[k];
+  if(id){
+    const s=list.find(x=>x.id===id);
+    if(!s){if(!sessClosing){curSess[k]=null;toast("La session en cours a été clôturée par quelqu'un d'autre.");sessApply(k,null,true)}}
+    else sessApply(k,s,false);
+  }
+  renderSessBar(k);
+}
+function renderSessBar(k){
+  const box=$("#"+k+"-sess");if(!box)return;
+  const can=canSess(k);box.hidden=!can;if(!can)return;
+  const list=[...sess[k]].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)),cur=curSess[k];
+  const draft=!cur;
+  box.replaceChildren(
+    el("div",{class:"sess-head"},el("h3",{},"Sessions en cours",el("span",{class:"count"},String(list.length))),
+      el("button",{type:"button",class:"small",onclick:()=>sessNew(k)},"+ Nouvelle session")),
+    el("div",{class:"sess-list"},
+      draft?el("div",{class:"sess-item on draft"},el("b",{},"Nouvelle session"),el("small",{},"Enregistrée dès la première note ou le nom du candidat.")):null,
+      list.map(s=>{const p=sessProgress(k,s),on=s.id===cur;
+        return el("div",{class:"sess-item"+(on?" on":"")},
+          el("button",{type:"button",class:"sess-open","aria-pressed":String(on),onclick:()=>sessSwitch(k,s.id),title:on?"Session ouverte":"Passer sur cette session"},
+            el("b",{},sessName(k,s)),
+            el("small",{},(s.fields&&s.fields.examiner?s.fields.examiner:s.ownerName||"")+" · "+p.n+"/"+p.max+" notées · "+String(p.sc).replace(".",",")+" pts"),
+            el("small",{class:"sess-when"},"Modifiée "+relTime(s.updatedAt)+(s.updatedBy?" par "+s.updatedBy:""))),
+          el("button",{type:"button",class:"x"+(sessDelArm[k]===s.id?" confirm":""),title:"Supprimer cette session",onclick:()=>sessDelete(k,s.id)},sessDelArm[k]===s.id?"Supprimer ?":"✕"))})),
+    el("p",{class:"sess-hint"},"Tout est enregistré automatiquement et visible par les examinateurs. Une session reste ouverte jusqu'à "+(k==="ppa"?"l'enregistrement du résultat.":"la création de la fiche ou le refus du candidat.")));
+}
+// rangement de la page : à gauche sessions, candidat, note et validation ; à droite les questions
+function examLayout(k,container){
+  const pick=s=>container.querySelector(s);
+  const aside=el("aside",{class:"exam-side"},el("section",{class:"panel sess-box",id:k+"-sess",hidden:true}));
+  const rb=$("#"+k+"-reset");if(rb)rb.hidden=true; // « Nouvelle session » est dans le panneau des sessions
+  [pick(".candidate"),pick(".ppa-person"),pick(".scorebar"),pick(".create-fiche")].forEach(n=>{if(n)aside.append(n)});
+  const main=el("div",{class:"exam-main"},$("#"+k+"-qs"),$("#"+k+"-note"));
+  container.append(el("div",{class:"exam-layout"},aside,main));
+  // chaque champ du candidat est enregistré dans la session
+  EXAMS[k].fields.forEach(x=>{const i=$("#"+k+"-f-"+x.id);if(i)i.addEventListener("input",()=>sessField(k,x.id,i.value))});
+  const d=$("#"+k+"-f-date");if(d)d.addEventListener("change",()=>sessField(k,"date",d.value));
+  if(k==="ppa"){
+    $("#ppa-type").addEventListener("change",()=>sessField(k,"type",$("#ppa-type").value));
+    $("#ppa-agent").addEventListener("change",()=>sessField(k,"agentId",$("#ppa-agent").value));
+  }
+}
+
 /* ---------- Test PPA : civil / agent, enregistrement, historique et cours ---------- */
 let ppaTab="exam",ppaSavedKey="",ppaHistQ="",ppas=[];
 const PPA_TYPES={civil:"Civil",agent:"Agent"};
@@ -2330,7 +2548,7 @@ async function savePpa(){
   if(w.type==="agent"&&$("#ppa-also").checked)d.alsoCivil=true;
   $("#ppa-save-btn").disabled=true;
   try{
-    await db.collection("ppa").add(d);ppaSavedKey=key;$("#ppa-also").checked=false;
+    await db.collection("ppa").add(d);ppaSavedKey=key;$("#ppa-also").checked=false;sessClose("ppa");
     const serial=($("#ppa-serial").value||"").trim();
     if(w.type==="civil"&&r.ok&&serial){await addCivilWeapon(w.name,serial,"");$("#ppa-serial").value=""}
     toast("PPA enregistré : "+(r.ok?"permis délivré":"permis refusé")+" pour "+w.name);audit("Test PPA enregistré",w.name+" ("+PPA_TYPES[w.type]+") : "+(r.ok?"délivré":"refusé")+" "+fmtScore(d));
@@ -2638,7 +2856,7 @@ function renderDefcon(){
     root.replaceChildren();
     root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Niveaux d'alerte"),el("h2",{},"DEFCON"),
       el("p",{class:"lede"},"Du DEFCON 5 (situation normale) au DEFCON 1 (urgence maximale). Chaque niveau indique la situation dans la ville et ce que chaque agent doit appliquer. Le niveau en vigueur est annoncé par le commandement, pour une durée donnée."))));
-    root.append(cur?el("div",{class:"defcon-now",style:"--dc:"+DEFCON_COL[cur.lvl]},el("span",{class:"dn-lvl"},String(cur.lvl)),
+    const first=el("div",{class:"defcon-first"});first.append(cur?el("div",{class:"defcon-now",style:"--dc:"+DEFCON_COL[cur.lvl]},el("span",{class:"dn-lvl"},String(cur.lvl)),
         el("div",{},el("b",{},"DEFCON "+cur.lvl+" en vigueur · "+cur.title),
           el("span",{},u?["Jusqu'au "+fmtUntil(u)+" · encore ",el("strong",{id:"dc-left"},fmtLeft(u-Date.now()))]:"Sans limite de durée, jusqu'à nouvel ordre.")))
       :el("div",{class:"notice"},defconState.current&&defconState.until?"Le DEFCON "+defconState.current+" a pris fin le "+fmtUntil(defconState.until)+". Aucun niveau n'est annoncé pour le moment.":"Aucun niveau DEFCON n'est annoncé pour le moment."));
@@ -2646,12 +2864,12 @@ function renderDefcon(){
       const dur=el("select",{id:"dc-dur","aria-label":"Durée"},DEF_DUR.map(([v,l])=>{const o=el("option",{value:v},l);if(v===defDur)o.selected=true;return o}));
       dur.addEventListener("change",()=>{defDur=dur.value;renderDefcon()});
       const days=defDur==="x"?el("input",{id:"dc-days",type:"number",min:"0.5",max:"365",step:"0.5",placeholder:"jours","aria-label":"Nombre de jours",style:"width:110px"}):null;
-      root.append(el("div",{class:"panel defcon-set"},el("h3",{},"Annoncer le niveau"),
+      first.append(el("div",{class:"panel defcon-set"},el("h3",{},"Annoncer le niveau"),
         el("div",{class:"acc-row",style:"margin-bottom:10px"},el("span",{class:"lbl"},"Durée"),dur,days),
         el("div",{class:"filters",role:"group","aria-label":"Niveau DEFCON en vigueur"},levels.map(l=>el("button",{class:"chip dc-chip",type:"button",style:"--dc:"+DEFCON_COL[l.lvl],"aria-pressed":String(defconCur===l.lvl),onclick:()=>setDefcon(l.lvl)},"DEFCON "+l.lvl))),
         el("p",{class:"sup-line",style:"margin-top:8px"},"Réservé aux administrateurs. Choisis la durée puis le niveau : il prend fin tout seul à l'heure prévue. Cliquer à nouveau sur le niveau en vigueur le retire tout de suite.")));
     }
-    const list=el("div",{class:"defcon-list"});
+    const list=el("div",{class:"defcon-list"});list.append(first);
     levels.forEach(l=>{
       const editing=can&&defEd&&defEd.lvl===l.lvl;
       list.append(el("section",{class:"panel defcon-card"+(l.lvl===defconCur?" on":""),style:"--dc:"+DEFCON_COL[l.lvl]},
@@ -3295,6 +3513,7 @@ buildExam("ppa");buildExam("rookie");
   $("#rookie-f-name").addEventListener("input",updateRookieCreate);
   updateRookieCreate();
 })();
+examLayout("ppa",$("#ppa-exam"));examLayout("rookie",$("#v-rookie"));
 
 /* ---------- administration ---------- */
 PERMS.forEach(p=>$("#na-perms").append(el("label",{class:"perm"},el("input",{type:"checkbox",id:"na-p-"+p.id,value:p.id}),el("div",{},el("b",{},p.label),el("small",{},p.desc)))));
@@ -3408,7 +3627,7 @@ function accCard(a){
   if(canSeePw()){
     const known=pwv[a.id]&&pwv[a.id].pw;const shown=!!pwShow[a.id];
     const box=el("div",{class:"pwbox"},el("span",{class:"lbl"},"Mot de passe"));
-    if(mainAcc)box.append(el("small",{},self?"Ton mot de passe est géré par Firebase : il n'est enregistré nulle part en clair. Tu peux le changer dans « Ma fiche ».":"Le mot de passe du propriétaire n'est jamais visible."));
+    if(mainAcc)box.append(el("small",{},self?"Ton mot de passe est géré par Firebase : il n'est enregistré nulle part en clair. Tu peux le changer dans « Mon profil ».":"Le mot de passe du propriétaire n'est jamais visible."));
     else if(known){
       box.append(...[el("code",{},shown?known:"••••••••"),
         el("button",{type:"button",onclick:()=>{pwShow[a.id]=!shown;renderAdmin()}},shown?"Masquer":"Afficher"),
@@ -3708,7 +3927,7 @@ document.addEventListener("pointerdown",e=>{
  const upd=()=>{q=false;const h=document.documentElement.scrollHeight-innerHeight;bar.style.width=(h>0?Math.min(100,scrollY/h*100):0)+"%"};
  addEventListener("scroll",()=>{if(!q){q=true;requestAnimationFrame(upd)}},{passive:true});addEventListener("resize",upd)}
 /* ---------- démarrage ---------- */
-function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];sess.ppa=[];sess.rookie=[];curSess.ppa=null;curSess.rookie=null;sessSub.ppa=sessSub.rookie=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;

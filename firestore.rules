@@ -51,6 +51,13 @@ service cloud.firestore {
       return myAgent() != null && exists(/databases/$(database)/documents/agents/$(myAgent()))
         ? gi(get(/databases/$(database)/documents/agents/$(myAgent())).data.grade) : -1;
     }
+    // session d'examen en cours : champs du candidat + notes par question
+    function okSession() {
+      return request.resource.data.keys().hasOnly(['fields', 'ratings', 'owner', 'ownerName', 'createdAt', 'updatedAt', 'updatedBy']) &&
+        request.resource.data.fields is map && request.resource.data.fields.size() <= 12 &&
+        request.resource.data.ratings is map && request.resource.data.ratings.size() <= 120 &&
+        request.resource.data.updatedAt is number;
+    }
     function okDate(d) { return d.get('joinedAt', null) == null || (d.joinedAt is string && d.joinedAt.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
     function promotes(id) {
       return active() && id != myAgent() &&
@@ -208,6 +215,16 @@ service cloud.firestore {
       allow update: if can('admin') && changed().hasOnly(['status', 'handledBy', 'handledAt']) &&
         request.resource.data.status in ['accepted', 'refused'];
       allow delete: if can('admin') || (active() && resource.data.agentId == myAgent() && resource.data.status == 'pending');
+    }
+
+    // ---------- sessions d'examen en cours (enregistrées jusqu'à la validation) ----------
+    match /sessions-ppa/{id} {
+      allow read, delete: if can('ppa');
+      allow create, update: if can('ppa') && okSession();
+    }
+    match /sessions-rookie/{id} {
+      allow read, delete: if can('rookie');
+      allow create, update: if can('rookie') && okSession();
     }
 
     // ---------- journal de sécurité (personne ne peut le modifier) ----------
