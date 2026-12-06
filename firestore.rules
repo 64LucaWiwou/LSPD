@@ -172,7 +172,9 @@ service cloud.firestore {
       allow create: if can('ppa') && str(request.resource.data.name, 60) &&
         request.resource.data.score is number && request.resource.data.result in ['ok', 'ko'] &&
         (isOwner() || request.resource.data.by == myLogin());
-      allow update: if false;
+      // « compter aussi en civil » / « compter aussi pour un agent LSPD » : seuls ces deux champs changent
+      allow update: if can('ppa') && changed().hasOnly(['alsoCivil', 'alsoAgent']) &&
+        (request.resource.data.get('alsoAgent', null) == null || request.resource.data.alsoAgent is string);
       allow delete: if can('admin');
     }
 
