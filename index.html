@@ -6,547 +6,524 @@
 <title>Intranet LSPD</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<meta name="theme-color" content="#09101c">
-<meta name="robots" content="noindex,nofollow">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 3L38 9L47 6L49 15L58 18L55 27L61 33L55 39L58 48L49 50L47 59L38 56L32 62L26 56L17 59L15 50L6 48L9 39L3 33L9 27L6 18L15 15L17 6L26 9Z' fill='%23c9a34e'/%3E%3Ccircle cx='32' cy='32.5' r='17' fill='%230c1526'/%3E%3Ccircle cx='32' cy='32.5' r='8.5' fill='%23c9a34e'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0f1d3b">
 <!-- Sécurité : le navigateur n'accepte que les sources utiles au site (scripts Firebase, polices Google) -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 [hidden]{display:none!important}
-:root{
-  color-scheme:dark;
-  /* nuit, uniforme et laiton : les couleurs du service */
-  --bg:#060a12; --bg-2:#09101c;
-  --surface:#0d1525; --surface-2:#121c2f; --surface-3:#18243b;
-  --field:#080e1a;
-  --line:#1e2a41; --line-2:#2b3a56; --line-3:#3a4c70;
-  --fg:#e8edf5; --muted:#97a3b9; --subtle:#6d7a92;
-  --brass:#c9a34e; --brass-hi:#d9b664; --brass-ink:#e4c87d; --brass-soft:rgba(201,163,78,.13); --brass-line:rgba(201,163,78,.5);
-  --good:#4cb784; --good-ink:#8adcb2; --good-soft:rgba(76,183,132,.14);
-  --bad:#e5564e; --bad-ink:#ff9a91; --bad-soft:rgba(229,86,78,.14);
-  --warn:#dca340; --warn-ink:#f2c879; --warn-soft:rgba(220,163,64,.15);
-  /* anciens noms encore utilisés par le code */
-  --gold:var(--brass); --gold-ink:var(--brass-ink); --gold-soft:var(--brass-soft); --warn-fg:var(--warn-ink);
-  --f-display:"Barlow Condensed","Roboto Condensed","Arial Narrow",sans-serif;
-  --f-body:"Barlow","Roboto","Segoe UI",system-ui,-apple-system,sans-serif;
-  --f-code:ui-monospace,"Cascadia Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
-  --f-mono:var(--f-code);
-  --r-sm:4px; --r:6px; --r-lg:10px;
-  --bar-h:60px; --nav-h:48px;
-  --shadow:0 18px 50px -20px rgba(0,0,0,.8);
-}
-*,*::before,*::after{box-sizing:border-box}
-html{background:var(--bg);scrollbar-color:var(--line-2) var(--bg);scrollbar-width:thin}
-::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-track{background:var(--bg)}
-::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:10px;border:2px solid var(--bg)}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:400 15.5px/1.55 var(--f-body);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
-::selection{background:rgba(201,163,78,.32);color:#fff}
 img{max-width:100%}
-h1,h2,h3,h4{margin:0;font-weight:600}
-code{font-family:var(--f-code);font-size:.92em}
-b,strong{font-weight:600}
-.wrap{max-width:1200px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
-.narrow{max-width:1200px}
-.narrow>*{max-width:920px}
-:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+:root{
+  --bg:#000; --surface:#111318; --surface-2:#181b22; --line:#26324d;
+  --fg:#e6ebf5; --muted:#93a0b9; --navy:#0f1d3b; --navy-2:#182a52; --navy-fg:#e6ebf5;
+  --gold:#e0b44a; --gold-2:#b8902f; --gold-soft:#3a2f14; --gold-ink:#e0b44a;
+  --bad:#ff8a80; --bad-soft:#3d1a1a; --good:#6fd394; --good-soft:#15331f;
+  --warn:#f0bb4a; --warn-soft:#3a2c0e; --warn-fg:#f0bb4a; color-scheme:dark;
+  --f-display:"Sora","Inter",system-ui,sans-serif;
+  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"Chakra Petch","Inter",system-ui,sans-serif;
+  --f-code:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --nav-h:50px;
+  --glass:linear-gradient(145deg,rgba(120,150,220,.11),rgba(255,255,255,.04) 45%,rgba(224,180,74,.06));
+  --stroke:rgba(255,255,255,.12); --stroke-2:rgba(255,255,255,.22);
+  --r-xl:30px; --r-lg:22px; --r-md:16px;
+  --ease:cubic-bezier(.22,1,.36,1); --spring:cubic-bezier(.34,1.56,.64,1);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.narrow{max-width:860px}
 
-/* ---------- barre d'identité ---------- */
-.topbar{background:var(--bg-2);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
-body:not(.is-auth) .topbar{display:none}
-.topbar-in{display:flex;align-items:center;gap:16px;min-height:var(--bar-h)}
-.brand{display:flex;align-items:center;gap:12px;min-width:0;margin-right:auto}
-.badge{width:36px;height:36px;flex:none;display:block}
-.brand-txt{display:flex;align-items:center;gap:12px;min-width:0}
-.brand-txt b{font:700 23px/1 var(--f-display);letter-spacing:.07em}
-.brand-txt span{font-size:14.5px;color:var(--muted);padding-left:12px;border-left:1px solid var(--line-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.who{display:flex;align-items:center;gap:14px;min-width:0}
-.who-id{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;min-width:0;text-align:right}
-.who-id b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
-.who-id span{font-size:13px;color:var(--muted);white-space:nowrap}
-#logout{font-size:14px;padding:7px 12px;background:transparent}
+/* bandeau */
+.hero{background:var(--navy);color:var(--navy-fg);padding-top:calc(env(safe-area-inset-top,0px) + 18px);padding-bottom:16px}
+.hero .wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.badge{width:48px;height:48px;flex:none}
+.hero-txt{flex:1;min-width:0}
+.hero h1{font-family:var(--f-display);font-weight:700;font-size:1.8rem;letter-spacing:.03em;margin:0;line-height:1;text-transform:uppercase}
+.hero p{margin:4px 0 0;opacity:.75;font-size:.9rem}
+.who{display:flex;align-items:center;gap:10px;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:6px 6px 6px 12px;min-width:0}
+.who b{display:block;font-family:var(--f-display);font-size:1.05rem;line-height:1.1;font-weight:600}
+.who span{font-family:var(--f-mono);font-size:.72rem;opacity:.7}
+.who button{background:transparent;color:var(--navy-fg);border-color:rgba(255,255,255,.25);font-size:.82rem;padding:6px 10px}
+.who button:hover{border-color:var(--gold)}
 
-/* ---------- navigation ---------- */
-.tabs{position:sticky;top:0;z-index:30;background:rgba(6,10,18,.95);border-bottom:1px solid var(--line);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-.tabs .wrap{display:flex;gap:2px;height:var(--nav-h);align-items:stretch;overflow-x:auto;scrollbar-width:none}
+/* onglets */
+.tabs{position:sticky;top:0;z-index:20;background:var(--navy-2);border-bottom:3px solid var(--gold)}
+.tabs .wrap{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;height:var(--nav-h);align-items:stretch}
 .tabs .wrap::-webkit-scrollbar{display:none}
-.tab{position:relative;display:flex;align-items:center;gap:8px;padding:0 14px;color:var(--muted);text-decoration:none;font-weight:500;font-size:15px;white-space:nowrap;transition:color .15s}
-.tab:first-child{margin-left:-14px}
-.tab:hover{color:var(--fg)}
-.tab[aria-current="page"]{color:var(--fg);font-weight:600}
-.tab[aria-current="page"]::after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:2px;background:var(--brass)}
-.tab.admin{margin-left:auto;margin-right:-14px}
-.tab.admin::before{content:"";width:12px;height:13px;flex:none;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 13'%3E%3Cpath d='M3 5.5V4a3 3 0 0 1 6 0v1.5h.5A1.5 1.5 0 0 1 11 7v4.5A1.5 1.5 0 0 1 9.5 13h-7A1.5 1.5 0 0 1 1 11.5V7a1.5 1.5 0 0 1 1.5-1.5H3Zm1.5 0h3V4a1.5 1.5 0 0 0-3 0v1.5Z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 13'%3E%3Cpath d='M3 5.5V4a3 3 0 0 1 6 0v1.5h.5A1.5 1.5 0 0 1 11 7v4.5A1.5 1.5 0 0 1 9.5 13h-7A1.5 1.5 0 0 1 1 11.5V7a1.5 1.5 0 0 1 1.5-1.5H3Zm1.5 0h3V4a1.5 1.5 0 0 0-3 0v1.5Z'/%3E%3C/svg%3E") center/contain no-repeat}
-.tab:focus-visible{outline:2px solid var(--brass);outline-offset:-8px;border-radius:8px}
+.tab{display:flex;align-items:center;gap:8px;padding:0 16px;color:var(--navy-fg);opacity:.72;text-decoration:none;font-family:var(--f-display);font-weight:600;font-size:1.05rem;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;border-bottom:3px solid transparent;margin-bottom:-3px}
+.tab:hover{opacity:1}
+.tab[aria-current="page"]{opacity:1;border-bottom-color:var(--navy-fg)}
+.tab.admin{margin-left:auto}
+.tab:focus-visible{outline:2px solid var(--gold);outline-offset:-4px}
 
-/* ---------- en-têtes de page et éléments communs ---------- */
-.view{padding-block:34px 56px}
-.view-head{display:flex;gap:20px 32px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;padding-bottom:22px;margin-bottom:26px;border-bottom:1px solid var(--line)}
-.view-head>div:first-child{min-width:0;max-width:760px}
-.view-head h2{font:700 clamp(30px,3.4vw,38px)/1.05 var(--f-display);letter-spacing:.005em;text-wrap:balance}
-.eyebrow{margin:0 0 6px;font-size:14px;font-weight:600;color:var(--muted)}
-.view-head p.lede{margin:10px 0 0;color:var(--muted);max-width:68ch}
-.view-head .ro{margin-top:12px}
-.stats{display:flex;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);overflow:hidden}
-.stat{padding:10px 18px 9px;min-width:104px;border-left:1px solid var(--line)}
-.stat:first-child{border-left:0}
-.stat b{display:block;font:600 27px/1.05 var(--f-display);font-variant-numeric:tabular-nums}
-.stat span{display:block;font-size:13px;color:var(--muted);margin-top:2px;white-space:nowrap}
-.stat.bad b{color:var(--bad-ink)}.stat.good b{color:var(--good-ink)}.stat.warn b{color:var(--warn-ink)}
-.notice{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--brass);border-radius:var(--r);padding:12px 16px;margin-bottom:22px;font-size:15px}
-.notice button{margin-left:10px}
-.notice.bad{border-left-color:var(--bad);background:var(--bad-soft)}
-.state{padding:48px 16px;text-align:center;color:var(--muted)}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px}
-.panel h3{font:600 21px/1.2 var(--f-display);letter-spacing:.01em;margin:0 0 14px}
-.ro{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--muted);border:1px solid var(--line-2);border-radius:var(--r-sm);padding:4px 10px;white-space:nowrap}
-.sup-line{font-size:13.5px;color:var(--muted);margin-top:2px}
-.sup-line b{color:var(--fg)}
-.count{font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums}
-.grow{flex:1}
-
-/* ---------- champs ---------- */
-.field{display:flex;flex-direction:column;gap:6px;min-width:0}
-.field label,.lbl{font-size:13px;font-weight:600;color:var(--muted)}
-:where(input:not([type=checkbox]):not([type=radio])),select,textarea{font:inherit;font-size:15px;color:var(--fg);background:var(--field);border:1px solid var(--line-2);border-radius:var(--r);padding:8px 11px;min-width:0;transition:border-color .15s,box-shadow .15s}
-input::placeholder,textarea::placeholder{color:var(--subtle);opacity:1}
-textarea{resize:vertical;min-height:76px;width:100%;line-height:1.5}
-:where(input:not([type=checkbox]):not([type=radio])):hover,select:hover,textarea:hover{border-color:var(--line-3)}
-:where(input:not([type=checkbox]):not([type=radio])):focus,select:focus,textarea:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 3px var(--brass-soft)}
-input[type=checkbox],input[type=radio]{accent-color:var(--brass);width:16px;height:16px;margin:0;cursor:pointer}
-input[type=date]{font-variant-numeric:tabular-nums}
-input[type=search]{padding-left:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236d7a92' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.2-4.2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:11px 50%;background-size:16px}
+/* commun */
 /* listes déroulantes lisibles partout (Windows/Chrome ouvre la liste sur fond blanc sinon) */
-select{color-scheme:dark;background-color:var(--field)!important;cursor:pointer}
-select option,select optgroup{background-color:#0d1525!important;color:#e8edf5!important}
-select optgroup{color:#e4c87d!important;font-weight:700;font-style:normal}
-select option:checked{background-color:#3a3018!important;color:#fff!important}
-select option:disabled{color:#97a3b9!important}
-.form-err{color:var(--bad-ink);font-size:14px;min-height:1.3em;margin:2px 0 0}
-.form-ok{color:var(--good-ink)}
+select{color-scheme:dark;background-color:var(--surface)!important;color:var(--fg)}
+select option,select optgroup{background-color:#111318;color:#e6ebf5}
+select optgroup{font-weight:700;font-style:normal;color:#e0b44a}
+select option:checked{background-color:#3a2f14;color:#ffffff}
+select option:disabled{color:#93a0b9}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0}
+textarea{resize:vertical;min-height:62px;width:100%}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+button{font:inherit;font-weight:600;cursor:pointer;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:8px 14px}
+button:hover{border-color:var(--gold)}
+button.primary{background:var(--gold);color:#1a1405;border-color:var(--gold)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.view{padding-block:24px 40px}
+.view-head{display:flex;gap:14px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+.eyebrow{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold-ink);margin:0 0 4px}
+.view-head h2{font-family:var(--f-display);font-weight:700;font-size:2rem;line-height:1;text-transform:uppercase;letter-spacing:.02em;margin:0;text-wrap:balance}
+.view-head p.lede{margin:6px 0 0;color:var(--muted);max-width:62ch}
+.notice{background:var(--gold-soft);border:1px solid var(--gold);border-radius:6px;padding:10px 14px;margin-bottom:16px;font-size:.92rem}
+.notice.bad{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.state{padding:40px 16px;text-align:center;color:var(--muted)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px}
+.panel h3{font-family:var(--f-display);font-size:1.25rem;text-transform:uppercase;letter-spacing:.04em;margin:0 0 12px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label,.lbl{font-family:var(--f-mono);font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.form-err{color:var(--bad);font-size:.88rem;min-height:1.2em;margin:8px 0 0}
+.form-ok{color:var(--good)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--navy);color:var(--navy-fg);padding:10px 16px;border-radius:6px;border:1px solid var(--gold);font-size:.9rem;z-index:40;max-width:calc(100% - 32px)}
+.x{border:0;background:none;padding:2px 6px;color:var(--muted);font-size:.8rem;font-weight:500}
+.x:hover{color:var(--bad)}
+.x.confirm{color:var(--bad);font-weight:700}
 
-/* ---------- boutons ---------- */
-button{font:600 14.5px/1.2 var(--f-body);cursor:pointer;color:var(--fg);background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r);padding:8px 14px;transition:background .15s,border-color .15s,color .15s}
-button:hover:not(:disabled){background:var(--surface-3);border-color:var(--line-3)}
-button:active:not(:disabled){transform:translateY(1px)}
-button:disabled{opacity:.45;cursor:not-allowed}
-button.primary{background:var(--brass);border-color:var(--brass);color:#17120a}
-button.primary:hover:not(:disabled){background:var(--brass-hi);border-color:var(--brass-hi)}
-button.danger{background:transparent;border-color:rgba(229,86,78,.55);color:var(--bad-ink)}
-button.danger:hover:not(:disabled){background:var(--bad-soft);border-color:var(--bad)}
-.x{background:none;border:0;padding:4px 7px;color:var(--muted);font-size:13.5px;font-weight:500;border-radius:var(--r-sm)}
-.x:hover:not(:disabled){background:var(--bad-soft);color:var(--bad-ink)}
-.x.confirm{color:#fff;background:var(--bad);font-weight:600}
-.x.confirm:hover:not(:disabled){background:#cf4239;color:#fff}
-#dt-close:hover:not(:disabled),#notif-readall:hover:not(:disabled){background:var(--surface-3);color:var(--fg)}
-.btn-ghost{margin-left:auto;font-size:14px;padding:6px 12px}
+/* connexion */
+.login{min-height:calc(100vh - 120px);display:grid;place-items:center;padding-block:40px}
+.login-card{width:100%;max-width:400px;background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:8px;padding:24px;display:flex;flex-direction:column;gap:14px}
+.login-card h2{font-family:var(--f-display);font-size:1.7rem;text-transform:uppercase;margin:0;line-height:1}
+.login-card p{margin:0;color:var(--muted);font-size:.92rem}
+.login-card .field input{width:100%}
 
-/* filtres et sous-onglets */
-.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.chip{font:500 14px/1.2 var(--f-body);color:var(--muted);background:transparent;border:1px solid var(--line-2);border-radius:var(--r);padding:6px 12px}
-.chip:hover:not(:disabled){color:var(--fg)}
-.chip[aria-pressed="true"],.chip[aria-pressed="true"]:hover:not(:disabled){color:var(--brass-ink);background:var(--brass-soft);border-color:var(--brass-line)}
-.subtabs{gap:28px;border-bottom:1px solid var(--line);margin:0 0 24px}
-.subtabs .chip,.subtabs .chip:hover:not(:disabled){border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:10px 0;margin-bottom:-1px;font-size:15px}
-.subtabs .chip[aria-pressed="true"],.subtabs .chip[aria-pressed="true"]:hover:not(:disabled){color:var(--fg);border-bottom-color:var(--brass);background:none;font-weight:600}
+/* registre */
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+.toolbar input[type=search]{flex:1;min-width:180px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:6px 12px;background:var(--surface);font-size:.85rem}
+.seg button[aria-pressed="true"].f-all{background:var(--navy);color:var(--navy-fg)}
+.seg button[aria-pressed="true"].f-bad{background:var(--bad-soft);color:var(--bad)}
+.seg button[aria-pressed="true"].f-good{background:var(--good-soft);color:var(--good)}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 12px;min-width:84px}
+.stat b{display:block;font-family:var(--f-display);font-size:1.5rem;line-height:1;font-variant-numeric:tabular-nums}
+.stat span{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.stat.bad b{color:var(--bad)}.stat.good b{color:var(--good)}.stat.warn b{color:var(--warn-fg)}
+.grade{margin-bottom:34px}
+.grade-head{display:flex;align-items:baseline;gap:12px;border-bottom:2px solid var(--line);padding-bottom:6px;margin-bottom:14px}
+.grade-head h2{font-family:var(--f-display);font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:1.5rem;margin:0;display:flex;align-items:center;gap:10px}
+.chev{display:inline-flex;gap:2px}
+.chev i{width:7px;height:14px;background:var(--gold);clip-path:polygon(0 0,100% 30%,100% 100%,0 70%);display:block}
+.grade-head .count{color:var(--muted);font-size:.85rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+@media (max-width:420px){.grid{grid-template-columns:1fr}}
 
-/* pastilles d'état */
-.pill,.st-pill,.fchip,.flag{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:var(--r-sm);font:600 12.5px/1 var(--f-body);white-space:nowrap;background:rgba(148,163,190,.1);color:var(--muted);font-variant-numeric:tabular-nums}
-.pills{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.pill.bad,.st-pill.refuse,.fchip.echec,.flag.bad{background:var(--bad-soft);color:var(--bad-ink)}
-.st-pill.promu,.fchip.valide{background:var(--good-soft);color:var(--good-ink)}
-.st-pill.attente,.fchip.encours{background:var(--warn-soft);color:var(--warn-ink)}
-.flag.gold{background:var(--brass-soft);color:var(--brass-ink)}
-
-/* insignes de grade */
-.ins{display:inline-flex;align-items:center;justify-content:center;color:var(--brass);flex:none;line-height:0}
-.ins svg{display:block;height:16px;width:auto;overflow:visible}
-
-/* ---------- registre ---------- */
-.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:24px}
-.toolbar input[type=search]{flex:1;min-width:220px;max-width:440px}
-.grade{margin-bottom:36px}
-.grade-head{display:flex;align-items:center;gap:14px;margin-bottom:12px}
-.grade-head::after{content:"";order:1;flex:1;height:1px;background:var(--line)}
-.grade-head .count{order:2;white-space:nowrap}
-.grade-head h2{display:flex;align-items:center;gap:12px;font:700 25px/1.1 var(--f-display);letter-spacing:.01em}
-.grade-head h2 .ins{width:26px}
-.grade-head h2 .ins svg{height:26px;max-width:26px}
-.crit{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin-bottom:10px}
-.crit summary,.audit-box summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center}
-.crit summary{padding:9px 14px;font-size:14.5px;font-weight:500;color:var(--muted)}
-.crit summary::-webkit-details-marker,.audit-box summary::-webkit-details-marker{display:none}
-.crit summary::before,.audit-box summary::before{content:"";flex:none;width:7px;height:7px;margin:0 4px 0 2px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
-.crit[open] summary::before,.audit-box[open] summary::before{transform:rotate(45deg)}
-.crit summary:hover{color:var(--fg)}
-.crit summary .n{margin-left:auto;font-size:13px;color:var(--subtle);font-weight:400;white-space:nowrap}
-.crit-body{padding:4px 14px 14px;border-top:1px solid var(--line)}
-.crit-list{margin:12px 0;padding-left:24px;display:flex;flex-direction:column;gap:6px}
-.crit-list li{overflow-wrap:anywhere;padding-left:2px}
-.crit-list li::marker{color:var(--subtle);font-variant-numeric:tabular-nums}
-.crit-list .x{margin-left:6px}
-.crit-add{display:flex;gap:8px;flex-wrap:wrap}
-.crit-add input{flex:1;min-width:200px}
-.crit-body .empty-entries{padding:10px 0!important}
-
-/* fiches en liste (registre, formations, supervision) */
-.roster{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);overflow:hidden}
-.roster>.empty-entries{padding:14px 18px;margin:0}
-.roster .preview{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1.25fr) 18px;gap:10px 28px;align-items:center;padding:13px 18px;background:none;border:0;border-top:1px solid var(--line);border-radius:0;cursor:pointer;transition:background .12s}
-.roster .preview:first-child{border-top:0}
-.roster .preview:hover{background:var(--surface-2)}
-.roster .preview:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
-.roster .preview.has-blame{box-shadow:inset 3px 0 0 var(--bad)}
-.roster .agent-top{grid-column:1;padding:0}
-.roster .pv-prog{grid-column:2;min-width:0}
-.roster .pv-foot{grid-column:3;min-width:0}
-.pv-prog .sup-line{margin-top:6px}
-.pv-foot{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.pv-open{grid-column:4;justify-self:end;width:9px;height:9px;border-right:2px solid var(--subtle);border-top:2px solid var(--subtle);transform:rotate(45deg);margin-right:4px}
-.roster .preview:hover .pv-open,.roster .preview:focus-visible .pv-open{border-color:var(--brass)}
-
-/* identité d'un agent */
-.agent{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);display:flex;flex-direction:column;min-width:0;padding-bottom:16px;--pad:16px}
-.agent-top{display:flex;gap:14px;align-items:center;padding:16px var(--pad) 12px;min-width:0}
-.mono-ini{width:40px;height:40px;border-radius:8px;background:#15223a;border:1px solid #26395c;color:var(--brass-ink);display:grid;place-items:center;font:600 16px/1 var(--f-display);letter-spacing:.05em;flex:none}
-.agent-id{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
-.agent-id>h3{order:-2;font:600 17px/1.25 var(--f-body);overflow-wrap:anywhere;max-width:100%}
-.agent-id>.rank{order:-1}
-.agent-id .rank{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13.5px;color:var(--muted);font-weight:500;margin-top:2px}
-.agent-id .rank .ins svg{height:15px;max-width:16px}
-.mat{color:var(--subtle);font-size:13px}
-.mat code{color:var(--muted);font-size:12.5px;letter-spacing:.02em}
-.agent-id .rank .mat:not(:first-child){padding-left:8px;border-left:1px solid var(--line-2)}
-.agent-id .rank .ins+.mat{padding-left:0;border-left:0}
-.agent-id .st-pill{margin-top:8px}
-
-/* progression */
-.checks-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--muted);font-weight:500;margin:0 0 6px}
-.checks-head span:last-child{font-variant-numeric:tabular-nums;color:var(--fg)}
-.bar{height:6px;background:#1b2741;border-radius:3px;overflow:hidden}
-.bar i{display:block;height:100%;background:var(--brass);border-radius:3px}
-.checks{padding:0 var(--pad,16px);display:flex;flex-direction:column;gap:1px}
-.checks .bar{margin-bottom:8px}
-.check{display:flex;gap:10px;align-items:flex-start;font-size:15px;padding:5px 0;cursor:pointer}
-.check input{margin-top:3px;flex:none;accent-color:var(--good)}
-.check span{min-width:0;overflow-wrap:anywhere}
-.check.done span{color:var(--muted)}
-.status{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:14px var(--pad,16px) 0}
-.status .lbl{margin-right:6px}
-.status button{font-size:13.5px;padding:6px 12px}
-.status button:disabled{opacity:.4}
-.status button[aria-pressed="true"]:disabled{opacity:1}
-.status button[aria-pressed="true"][data-s="promu"]{background:var(--good-soft);border-color:var(--good);color:var(--good-ink)}
-.status button[aria-pressed="true"][data-s="attente"]{background:var(--warn-soft);border-color:var(--warn);color:var(--warn-ink)}
-.status button[aria-pressed="true"][data-s="refuse"]{background:var(--bad-soft);border-color:var(--bad);color:var(--bad-ink)}
-.status button.promo:not(:disabled){border-color:rgba(76,183,132,.6);color:var(--good-ink)}
-.status button.promo.confirm:not(:disabled){background:var(--good);border-color:var(--good);color:#06140b}
-
-/* listes : remarques, blâmes, PPA, armes */
-.entries{list-style:none;margin:0;padding:0 var(--pad,16px);display:flex;flex-direction:column;gap:6px}
-.agent:not(.big) .entries{max-height:300px;overflow-y:auto}
-.entry{display:grid;grid-template-columns:80px minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px 12px;border-radius:var(--r);background:var(--surface-2);border-left:3px solid var(--line-2)}
-.tag{font-size:12.5px;font-weight:600;padding-top:2px;white-space:nowrap;color:var(--muted)}
-.entry .txt{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap;font-size:15px}
-.entry .meta{display:block;font-size:12.5px;color:var(--subtle);margin-top:3px;white-space:normal}
-.entry .x{margin:-2px -4px 0 0}
-.entry.remarque,.entry.serial{border-left-color:var(--brass)}
-.entry.remarque .tag,.entry.serial .tag{color:var(--brass-ink)}
-.entry.blame,.entry.ppa-ko{border-left-color:var(--bad)}
-.entry.blame .tag,.entry.ppa-ko .tag{color:var(--bad-ink)}
-.entry.ppa-ok{border-left-color:var(--good)}
-.entry.ppa-ok .tag{color:var(--good-ink)}
-.serial-no{font-family:var(--f-code);font-size:14px;letter-spacing:.03em;color:var(--fg);background:rgba(148,163,190,.09);padding:1px 6px;border-radius:var(--r-sm)}
-.empty-entries{color:var(--muted);font-size:14.5px;padding:0 var(--pad,16px);margin:0}
-.add{margin-top:14px;padding:14px var(--pad,16px) 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.agent{background:var(--surface);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;min-width:0;padding-bottom:12px}
+.agent-top{display:flex;gap:12px;align-items:center;padding:14px 14px 10px}
+.mono-ini{width:40px;height:40px;border-radius:50%;background:var(--navy);color:var(--navy-fg);display:grid;place-items:center;font-family:var(--f-display);font-weight:700;font-size:1rem;flex:none;border:2px solid var(--gold)}
+.agent.big .mono-ini{width:56px;height:56px;font-size:1.3rem}
+.agent-id{flex:1;min-width:0}
+.agent-id .rank{font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;color:var(--gold-ink);font-weight:600}
+.agent-id h3{margin:0;font-family:var(--f-display);font-size:1.3rem;font-weight:600;line-height:1.1;overflow-wrap:anywhere}
+.agent.big .agent-id h3{font-size:1.8rem}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pill{font-family:var(--f-mono);font-size:.78rem;padding:3px 8px;border-radius:999px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.good{background:var(--good-soft);color:var(--good)}
+.entries{list-style:none;margin:0;padding:0 14px;display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto}
+.agent.big .entries{max-height:none}
+.entry{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;padding:8px 10px;border-radius:6px;background:var(--surface-2);border-left:3px solid var(--line)}
+.entry.defaut{border-left-color:var(--bad)}
+.entry.validation{border-left-color:var(--good)}
+.tag{font-size:.66rem;text-transform:uppercase;letter-spacing:.08em;font-weight:600;padding-top:2px;white-space:nowrap}
+.entry.defaut .tag{color:var(--bad)}.entry.validation .tag{color:var(--good)}
+.entry .txt{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.entry .meta{display:block;font-family:var(--f-mono);font-size:.72rem;color:var(--muted);margin-top:2px}
+.empty-entries{color:var(--muted);font-size:.88rem;padding:4px 14px 0}
+.add{border-top:1px dashed var(--line);margin-top:12px;padding:12px 14px 0;display:flex;flex-direction:column;gap:8px}
 .add-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.agent-foot{display:flex;gap:10px 18px;justify-content:space-between;align-items:center;padding:14px var(--pad,16px) 0;flex-wrap:wrap}
-.agent-foot select{font-size:14px;padding:6px 8px}
-.agent-foot label{font-weight:500}
-.newagent{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:26px}
-.newagent h3{margin:0 8px 0 0;font-size:19px}
-.newagent input{flex:1;min-width:170px}
-#newagent{margin:8px 0 0}
-
-/* ---------- ma fiche ---------- */
-.fiche-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:24px;align-items:start}
-@media (max-width:860px){.fiche-layout{grid-template-columns:1fr}}
-.side{display:flex;flex-direction:column;gap:16px}
+.add-row input[type=date]{font-family:var(--f-mono);font-size:.85rem}
+.kind{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.kind button{border:0;border-radius:0;padding:6px 10px;font-size:.82rem;background:var(--surface)}
+.kind button[aria-pressed="true"][data-k="defaut"]{background:var(--bad);color:#fff}
+.kind button[aria-pressed="true"][data-k="validation"]{background:var(--good);color:#fff}
+.add-row .grow{flex:1}
+.agent-foot{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:12px 14px 0;flex-wrap:wrap}
+.agent-foot select{font-size:.8rem;padding:4px 6px}
+.newagent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:28px}
+.newagent h3{margin:0 8px 0 0}
+.newagent input{flex:1;min-width:160px}
+.crit{background:var(--surface);border:1px solid var(--line);border-radius:8px;margin-bottom:14px}
+.crit summary{cursor:pointer;padding:10px 14px;font-weight:600;display:flex;gap:10px;align-items:center;flex-wrap:wrap;list-style:none}
+.crit summary::-webkit-details-marker{display:none}
+.crit summary::before{content:"▸";color:var(--gold)}
+.crit[open] summary::before{content:"▾"}
+.crit summary .n{font-family:var(--f-mono);font-size:.75rem;color:var(--muted);font-weight:400}
+.crit-body{padding:0 14px 14px}
+.crit-list{margin:0 0 10px;padding-left:22px;display:flex;flex-direction:column;gap:4px}
+.crit-list li{overflow-wrap:anywhere}
+.crit-add{display:flex;gap:8px;flex-wrap:wrap}
+.crit-add input{flex:1;min-width:180px}
+.checks{padding:4px 14px 0;display:flex;flex-direction:column;gap:2px}
+.checks-head{display:flex;justify-content:space-between;align-items:center;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;margin:6px 0 4px}
+.bar{height:5px;background:var(--surface-2);border-radius:3px;overflow:hidden;margin-bottom:6px;border:1px solid var(--line)}
+.bar i{display:block;height:100%;background:var(--gold)}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:.88rem;padding:2px 0}
+.check input{margin-top:4px;accent-color:var(--good);flex:none}
+.check.done span{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--good)}
+.check span{min-width:0;overflow-wrap:anywhere}
+.status{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px 0;align-items:center}
+.status .lbl{margin-right:2px}
+.status button{font-size:.8rem;padding:5px 10px;border-radius:999px}
+.status button:disabled{opacity:.45}
+.status button[aria-pressed="true"]:disabled{opacity:1}
+.status button[aria-pressed="true"][data-s="promu"]{background:var(--good);border-color:var(--good);color:#fff}
+.status button[aria-pressed="true"][data-s="attente"]{background:var(--warn);border-color:var(--warn);color:#1d1503}
+.status button[aria-pressed="true"][data-s="refuse"]{background:var(--bad);border-color:var(--bad);color:#fff}
+.st-pill{font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;font-weight:700;padding:2px 7px;border-radius:4px;display:inline-block;margin-top:3px}
+.st-pill.promu{background:var(--good-soft);color:var(--good)}
+.st-pill.attente{background:var(--warn-soft);color:var(--warn-fg)}
+.st-pill.refuse{background:var(--bad-soft);color:var(--bad)}
+.ro{display:inline-flex;align-items:center;gap:6px;font-family:var(--f-mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:var(--surface)}
+.fiche-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:820px){.fiche-layout{grid-template-columns:1fr}}
+.side{display:flex;flex-direction:column;gap:14px}
 .side .field input{width:100%}
-.side form{display:flex;flex-direction:column;gap:12px}
-.perm-list{display:flex;flex-direction:column;gap:6px}
-.perm{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface-2)}
-label.perm{cursor:pointer}
-label.perm:hover{border-color:var(--line-2)}
-.perm input{margin-top:3px;flex:none}
-.perm b{display:block;font-size:14.5px}
-.perm small{display:block;color:var(--muted);font-size:13px;line-height:1.4;margin-top:1px}
-.section-title{display:flex;align-items:baseline;gap:10px;font:600 23px/1.2 var(--f-display);letter-spacing:.01em;margin:36px 0 14px}
-.section-title .stag{font:600 13.5px/1 var(--f-body);color:var(--subtle)}
+.side form{display:flex;flex-direction:column;gap:10px}
 
-/* ---------- fiche détaillée ---------- */
-.dt,.big{--pad:22px}
-.dt>.agent-top{padding:24px var(--pad) 20px;gap:18px;align-items:flex-start}
-.dt>.agent-top .mono-ini{width:64px;height:64px;font-size:25px;border-radius:10px}
-.dt>.agent-top .agent-id>h3{font:700 32px/1.05 var(--f-display);letter-spacing:.005em}
-.dt>.agent-top .rank{font-size:15px;margin-top:6px}
-.dt>.agent-top .rank .ins svg{height:19px;max-width:20px}
-.dt>.agent-top .sup-line{font-size:14px;margin-top:4px}
-.dt>.agent-top .pills{align-self:flex-start}
-.dt-sec{border-top:1px solid var(--line);padding:18px 0 20px}
-.dt-h{display:flex;align-items:center;gap:8px;font:600 20px/1.2 var(--f-display);letter-spacing:.01em;margin:0 var(--pad) 12px}
-.dt-h .pill,.dt-h .fchip{margin-left:4px!important}
-.dt>.agent-foot{border-top:1px solid var(--line);margin-top:4px;padding-top:16px}
-.dt>.agent-foot+.agent-foot{border-top:0;margin-top:0;padding-top:12px}
-.dt .empty-entries{padding:0 var(--pad)}
-.fblock{margin:0 var(--pad) 10px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface-2)}
-.fblock.hl{border-color:var(--brass-line);margin-top:18px;margin-bottom:6px}
-.fb-head{display:flex;gap:8px 10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-.fb-head b{font:600 19px/1.2 var(--f-display);letter-spacing:.01em}
-.fblock .checks{padding-top:0!important}
-.fblock .status{padding-top:12px!important}
-.fblock .acc-row{padding-top:12px!important}
-.detail-inline{padding-bottom:20px}
-.dt-sec>.acc-row{padding:2px var(--pad) 0!important}
-
-/* fenêtre */
-.modal{position:fixed;inset:0;z-index:60;background:rgba(2,5,10,.8);overflow-y:auto;padding:0 16px;overscroll-behavior:contain}
-.modal::after{content:"";display:block;height:40px}
-.modal-card{max-width:920px;margin:40px auto 0;padding-bottom:22px;background:var(--surface);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 40px 100px -30px rgba(0,0,0,.95);animation:modalIn .18s ease-out}
-@keyframes modalIn{from{opacity:0;transform:translateY(8px)}}
-.modal-bar{position:sticky;top:0;z-index:3;display:flex;justify-content:space-between;align-items:center;padding:12px 14px 12px 22px;background:var(--surface);border-bottom:1px solid var(--line);border-radius:12px 12px 0 0}
-.modal-title{font-size:14px;font-weight:600;color:var(--muted)}
-body.modal-open{overflow:hidden}
-
-/* ---------- examens ---------- */
-.sheet{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg)}
-.candidate{padding:18px 22px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px 24px}
-.candidate .field input{border:0;border-bottom:1px solid var(--line-2);border-radius:0;background:transparent;padding:6px 0;width:100%;box-shadow:none}
-.candidate .field input:focus{border-bottom-color:var(--brass);box-shadow:0 1px 0 0 var(--brass)}
-.scorebar{position:sticky;top:calc(var(--nav-h) + 12px);z-index:10;margin-top:18px;background:var(--surface);border:1px solid var(--line-2);border-radius:var(--r-lg);padding:12px 18px;box-shadow:var(--shadow)}
-.scorebar .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
-.score{font:700 34px/1 var(--f-display);font-variant-numeric:tabular-nums}
-.score small{font-size:20px;color:var(--muted);font-weight:600}
-.verdict{display:inline-flex;align-items:center;height:28px;padding:0 12px;border:1.5px solid var(--line-3);border-radius:var(--r-sm);font:600 15px/1 var(--f-display);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
-.verdict.ok{color:var(--good-ink);border-color:var(--good);background:var(--good-soft)}
-.verdict.ko{color:var(--bad-ink);border-color:var(--bad);background:var(--bad-soft)}
-.progress{flex:1 1 160px;min-width:0;height:6px;background:#1b2741;border-radius:3px;overflow:hidden}
-.progress span{display:block;height:100%;width:0;background:var(--brass);border-radius:3px;transition:width .25s}
-.scorebar .filters{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-.list{display:flex;flex-direction:column;gap:10px}
-.q{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 14px;padding:16px 18px;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--line-2);border-radius:var(--r-lg)}
+/* examens */
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:6px}
+.candidate{padding:1rem 1.25rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.9rem 1.25rem}
+.candidate .field input{border:0;border-bottom:1.5px solid var(--line);border-radius:0;background:transparent;padding:.3rem 0;width:100%}
+.candidate .field input:focus{outline:none;border-bottom-color:var(--gold)}
+.scorebar{position:sticky;top:calc(var(--nav-h) + 3px);z-index:5;background:var(--bg);padding-block:.75rem;border-bottom:1px solid var(--line);margin-top:1rem}
+.scorebar .row{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1.25rem}
+.score{font-family:var(--f-display);font-weight:800;font-size:2rem;line-height:1;font-variant-numeric:tabular-nums}
+.score small{font-size:1.1rem;color:var(--muted);font-weight:600}
+.verdict{font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:.3rem .6rem;border-radius:3px;background:var(--gold-soft);color:var(--gold-ink)}
+.verdict.ok{background:var(--good-soft);color:var(--good)}
+.verdict.ko{background:var(--bad-soft);color:var(--bad)}
+.progress{flex:1 1 160px;min-width:0;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.progress span{display:block;height:100%;width:0;background:var(--gold);transition:width .25s}
+.count{font-family:var(--f-mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.filters{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.7rem}
+.chip{font:500 13px var(--f-body);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:.3rem .75rem}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--surface);border-color:var(--fg)}
+.btn-ghost{font:500 13px var(--f-body);color:var(--muted);background:none;border:0;text-decoration:underline;padding:.3rem;margin-left:auto}
+.section-title{font-family:var(--f-display);font-weight:700;font-size:1.35rem;text-transform:uppercase;letter-spacing:.04em;margin:2rem 0 .75rem;display:flex;align-items:baseline;gap:.6rem}
+.section-title .stag{font-family:var(--f-mono);font-size:11px;color:var(--gold-ink);letter-spacing:.1em}
+.list{display:flex;flex-direction:column;gap:.75rem}
+.q{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:4px;padding:1rem 1.1rem;display:grid;grid-template-columns:2.6rem 1fr;gap:.2rem .9rem}
 .q.r-ok{border-left-color:var(--good)}.q.r-mid{border-left-color:var(--warn)}.q.r-ko{border-left-color:var(--bad)}
-.num{font:600 25px/1.15 var(--f-display);color:var(--subtle);font-variant-numeric:tabular-nums}
-.q.r-ok .num,.q.r-mid .num,.q.r-ko .num{color:var(--fg)}
+.num{font-family:var(--f-display);font-weight:800;font-size:1.7rem;line-height:1;color:var(--gold);font-variant-numeric:tabular-nums}
 .q-body{min-width:0}
-.q-text{font-weight:500;font-size:16px;line-height:1.45;margin:2px 0 12px}
-.q-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.q-text{font-weight:600;font-size:1.02rem;margin:.1rem 0 .55rem}
+.q-actions{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.reveal{font:500 13px var(--f-body);color:var(--gold-ink);background:var(--gold-soft);border:0;border-radius:3px;padding:.35rem .7rem}
+.rate{font:500 13px var(--f-body);background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:3px;padding:.3rem .6rem}
+.rate.ok[aria-pressed="true"]{background:var(--good-soft);color:var(--good);border-color:var(--good)}
+.rate.mid[aria-pressed="true"]{background:var(--warn-soft);color:var(--warn-fg);border-color:var(--warn)}
+.rate.ko[aria-pressed="true"]{background:var(--bad-soft);color:var(--bad);border-color:var(--bad)}
 .spacer{flex:1}
-.reveal{font-size:14px;color:var(--brass-ink);background:transparent;border-color:transparent;padding:6px 8px;margin-left:-8px}
-.reveal:hover:not(:disabled){background:var(--brass-soft);border-color:transparent}
-.rate-group{display:inline-flex}
-.rate{font-size:14px;font-weight:500;color:var(--muted);background:var(--surface-2);border-radius:0;padding:6px 13px;margin-left:-1px;position:relative}
-.rate:first-child{border-radius:var(--r) 0 0 var(--r);margin-left:0}
-.rate:last-child{border-radius:0 var(--r) var(--r) 0}
-.rate:hover:not(:disabled){z-index:1}
-.rate[aria-pressed="true"]{z-index:2;font-weight:600}
-.rate.ok[aria-pressed="true"],.rate.ok[aria-pressed="true"]:hover:not(:disabled){background:var(--good-soft);color:var(--good-ink);border-color:var(--good)}
-.rate.mid[aria-pressed="true"],.rate.mid[aria-pressed="true"]:hover:not(:disabled){background:var(--warn-soft);color:var(--warn-ink);border-color:var(--warn)}
-.rate.ko[aria-pressed="true"],.rate.ko[aria-pressed="true"]:hover:not(:disabled){background:var(--bad-soft);color:var(--bad-ink);border-color:var(--bad)}
-.answer{margin-top:14px;padding:14px 16px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r);font-size:14.5px}
-.answer h4{margin:0 0 6px;font-size:13.5px}
-.answer h4.good{color:var(--good-ink)}.answer h4.bad{color:var(--bad-ink)}
-.answer ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
-.answer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 24px}
+.answer{margin-top:.75rem;padding:.75rem .9rem;background:var(--bg);border-radius:3px;font-size:14px}
+.answer h4{margin:0 0 .3rem;font-family:var(--f-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:500}
+.answer h4.good{color:var(--good)}.answer h4.bad{color:var(--bad)}
+.answer ul{margin:0;padding-left:1.1rem}
+.answer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.75rem 1.25rem}
 .answer-grid>div{min-width:0}
-.elim{display:inline-flex;align-items:center;height:20px;padding:0 7px;margin-right:8px;border-radius:var(--r-sm);background:var(--bad-soft);color:var(--bad-ink);font:600 12px/1 var(--f-body);vertical-align:2px}
-.note{margin:28px 0 0;color:var(--muted);font-size:14px;max-width:75ch}
-@media (max-width:560px){.q{grid-template-columns:1fr}.num{font-size:21px}.spacer{display:none}}
+.elim{display:inline-block;font-family:var(--f-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--bad);background:var(--bad-soft);border-radius:3px;padding:.1rem .4rem;margin-right:.4rem;vertical-align:2px}
+.note{margin:2.5rem 0 0;color:var(--muted);font-size:13px;max-width:65ch}
+@media (max-width:520px){.q{grid-template-columns:1fr}.spacer{display:none}}
 
-/* Test PPA, entretien, civils */
-.ppa-who{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.candidate .ppa-who select{min-width:190px}
-@media (min-width:700px){.candidate .field:has(.ppa-who){grid-column:span 2}}
-.candidate .ppa-who input{flex:1;min-width:160px;width:auto}
-.ppa-person{margin-top:12px;padding:14px 0;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);--pad:16px}
-.ppa-person-head{display:flex;gap:8px 10px;flex-wrap:wrap;align-items:center;padding:0 16px 10px}
-.create-fiche{margin-top:28px;padding:14px 18px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.create-fiche .grow{min-width:200px;color:var(--muted);font-size:14.5px}
-.create-fiche select{min-width:210px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}
-@media (max-width:440px){.grid{grid-template-columns:1fr}}
-.civ-form input{flex:1;min-width:150px}
-.civ-add .add-row input{flex:1;min-width:120px}
-.cours{display:flex;flex-direction:column;gap:16px}
-.cours .panel{padding:22px 24px}
-.cours p{margin:0 0 10px;line-height:1.6;max-width:75ch}
-.cours ul,.cours ol{margin:0 0 10px;padding-left:22px;display:flex;flex-direction:column;gap:6px;line-height:1.55;max-width:75ch}
-.cours-warn{color:var(--bad-ink);background:var(--bad-soft);padding:10px 12px;border-radius:var(--r);border-left:3px solid var(--bad)}
-.cevital td:first-child{font:700 24px/1 var(--f-display);color:var(--brass-ink);width:2.4rem}
-.cevital td:nth-child(2){white-space:nowrap;width:7.5rem}
-
-/* tableaux */
-.bulk-table{width:100%;border-collapse:collapse;font-size:14.5px}
-.bulk-table th{text-align:left;font-size:13px;font-weight:600;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line-2);background:var(--surface-2)}
-.bulk-table td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-.bulk-table tr:last-child td{border-bottom:0}
-.bulk-table code{color:var(--brass-ink);font-size:13.5px}
-.bulk-table tr.err td{color:var(--bad-ink)}
-
-/* ---------- administration ---------- */
-.admin-layout{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:24px;align-items:start}
-@media (max-width:960px){.admin-layout{grid-template-columns:1fr}}
+/* administration */
+.admin-layout{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:900px){.admin-layout{grid-template-columns:1fr}}
+.perm-list{display:flex;flex-direction:column;gap:6px}
+.perm{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2)}
+.perm input{margin-top:4px;accent-color:var(--gold);flex:none}
+.perm b{display:block;font-size:.92rem}
+.perm small{display:block;color:var(--muted);font-size:.8rem;line-height:1.3}
 .accs{display:flex;flex-direction:column;gap:12px}
-.acc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px 18px;display:flex;flex-direction:column;gap:14px}
-.acc.off{opacity:.62}
+.acc{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.acc.off{opacity:.7}
 .acc-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.acc-top .agent-id{min-width:160px}
-.acc-top .agent-id>h3{order:0}
-.acc-top .idtag{font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}
-.acc-top .idtag code{font-size:12.5px;color:var(--muted)}
-.acc-grade{margin:26px 0 2px}
-.acc-grade:first-child{margin-top:0}
-.acc-grade h2{font-size:21px}
-.acc-grade h2 .ins svg{height:22px;max-width:22px}
+.acc-top .agent-id{min-width:140px}
+.acc-top .idtag{font-family:var(--f-mono);font-size:.78rem;color:var(--muted)}
+.flag{font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;font-weight:700;padding:2px 7px;border-radius:4px;background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.flag.gold{background:var(--gold-soft);color:var(--gold-ink);border-color:transparent}
+.flag.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
 .toggles{display:flex;flex-wrap:wrap;gap:6px}
-.toggle{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500;border:1px solid var(--line-2);border-radius:var(--r);padding:6px 10px;background:var(--surface-2);cursor:pointer;color:var(--muted)}
-.toggle:hover{border-color:var(--line-3);color:var(--fg)}
-.toggle.on{border-color:var(--brass-line);background:var(--brass-soft);color:var(--fg)}
+.toggle{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;border:1px solid var(--line);border-radius:999px;padding:4px 10px 4px 8px;background:var(--surface-2);cursor:pointer}
+.toggle input{accent-color:var(--gold);margin:0}
+.toggle.on{border-color:var(--gold);background:var(--surface)}
 .toggle.dis{cursor:not-allowed;opacity:.6}
-.owner-toggle{border-style:dashed}
-.acc-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.acc-row .grow{min-width:160px}
-.acc-row select{min-width:200px}
-.acc>.acc-row>.lbl,.pwbox>.lbl{min-width:100px}
-.pwbox{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface-2)}
-.pwbox code{font-size:14.5px;color:var(--fg);letter-spacing:.05em;overflow-wrap:anywhere}
-.pwbox small{color:var(--muted);font-size:13px}
-.pwbox button{font-size:13px;padding:5px 10px}
-.reset-row{padding-top:14px;border-top:1px solid var(--line)}
-.foot-note{color:var(--muted);font-size:13.5px;margin-top:20px;max-width:75ch;line-height:1.55}
-.bulk{margin-bottom:22px;border-left:3px solid var(--brass)}
-.bulk-txt{color:var(--muted);font-size:14.5px;margin:0 0 12px;max-width:85ch}
-.audit-box{margin-bottom:22px;padding:0}
-.audit-box summary{padding:14px 18px;color:var(--fg)}
-.audit-box summary b{font:600 20px/1.2 var(--f-display);letter-spacing:.01em}
-.audit-box summary .sup-line{margin:0}
-.audit-box[open] summary{border-bottom:1px solid var(--line)}
-.audit-box>:not(summary){margin-left:18px;margin-right:18px}
-.audit-box>.bulk-txt{margin-top:14px}
-.audit-box>#audit-list{margin-bottom:18px;max-height:440px;overflow:auto}
-.audit-table{border:1px solid var(--line)}
-.audit-table thead th{position:sticky;top:0;z-index:1}
-.audit-table td{vertical-align:top}
-.audit-table .nowrap{white-space:nowrap;font-family:var(--f-code);font-size:12.5px;color:var(--muted)}
-
-/* ---------- notifications ---------- */
+.acc-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.acc-row .grow{flex:1;min-width:140px}
+.acc-row select{min-width:160px}
+.pwbox{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 10px;border:1px dashed var(--gold);border-radius:6px;background:var(--gold-soft)}
+.pwbox code{font-family:var(--f-mono);font-size:.9rem;color:var(--fg);overflow-wrap:anywhere}
+.pwbox small{color:var(--muted);font-size:.78rem}
+.pwbox button{font-size:.78rem;padding:4px 10px}
+.status button.promo:not(:disabled){border-color:var(--good);color:var(--good)}
+.status button.promo.confirm{background:var(--good);color:#06140b}
+.agent-id .rank .mat{margin-left:8px;font-family:var(--f-mono);font-size:.68rem;letter-spacing:.04em;color:var(--muted);text-transform:none;font-weight:500}
+.sup-line{font-size:.78rem;color:var(--muted);margin-top:2px}
+.sup-line b{color:var(--fg);font-weight:600}
+.create-fiche{margin-top:1rem;padding:12px 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.create-fiche .grow{flex:1;min-width:180px;color:var(--muted);font-size:.88rem}
+.create-fiche select{min-width:200px}
+/* aperçus, fiche détaillée, formations, blâmes */
+.preview{cursor:pointer;transition:border-color .15s,transform .15s}
+.preview:hover,.preview:focus-visible{border-color:var(--gold);outline:none}
+.preview:active{transform:translateY(1px)}
+.preview.has-blame{border-left:3px solid var(--bad)}
+.pv-prog{padding:0 14px}
+.pv-foot{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 14px 0}
+.pv-foot .pill{background:var(--surface-2);color:var(--muted)}
+.pv-foot .pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pv-open{margin-left:auto;font-size:.78rem;color:var(--gold-ink)}
+.fchip{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 8px;border-radius:999px;background:var(--warn-soft);color:var(--warn-fg)}
+.fchip.valide{background:var(--good-soft);color:var(--good)}
+.fchip.echec{background:var(--bad-soft);color:var(--bad)}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.72);overflow-y:auto;padding:32px 16px}
+.modal-card{max-width:860px;margin:0 auto;padding-bottom:16px}
+.modal-bar{display:flex;justify-content:space-between;align-items:center;padding:12px 14px 0}
+body.modal-open{overflow:hidden}
+.dt-sec{border-top:1px solid var(--line);margin-top:14px;padding-top:4px}
+.dt-h{font-family:var(--f-display);font-size:1.15rem;text-transform:uppercase;letter-spacing:.04em;margin:8px 14px 6px;display:flex;align-items:center}
+.fblock{margin:8px 14px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
+.fblock.hl{border-color:var(--gold);margin-top:14px}
+.fb-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fb-head b{font-family:var(--f-display);font-size:1.1rem;text-transform:uppercase;letter-spacing:.03em}
+.entry.remarque{border-left-color:var(--gold)}
+.entry.remarque .tag{color:var(--gold-ink)}
+.entry.blame{border-left-color:var(--bad)}
+.entry.blame .tag{color:var(--bad)}
+button.danger{background:var(--bad-soft);color:var(--bad);border-color:var(--bad)}
+.detail-inline{padding-bottom:16px}
+/* notifications */
 .notif-wrap{position:relative}
-.notif-btn{position:relative;display:grid;place-items:center;width:38px;height:38px;padding:0;background:transparent;color:var(--fg)}
-.notif-count{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:#fff;font:700 11px/18px var(--f-body);text-align:center;box-shadow:0 0 0 2px var(--bg-2)}
-.notif-panel{position:absolute;right:0;top:calc(100% + 10px);width:min(400px,calc(100vw - 24px));max-height:min(70vh,560px);overflow-y:auto;background:var(--surface);color:var(--fg);border:1px solid var(--line-2);border-radius:var(--r-lg);box-shadow:0 24px 60px -16px rgba(0,0,0,.9);z-index:70;text-align:left}
-.notif-head{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 10px 12px 16px;border-bottom:1px solid var(--line);background:var(--surface)}
-.notif-head b{font:600 19px/1.2 var(--f-display);letter-spacing:.01em}
-.notif-actions{display:flex;gap:2px;flex-wrap:nowrap}
-.notif-actions .x{font-size:13px;white-space:nowrap}
+.notif-panel span,.notif-panel b{opacity:1;font-family:var(--f-body);font-size:inherit;display:inline}
+.notif-panel .nt{font-size:.9rem;line-height:1.35}
+.notif-panel .notif-item .nm{display:block;font-family:var(--f-mono);font-size:.7rem}
+.notif-panel .notif-head b{font-family:var(--f-display);font-size:1.1rem}
+.notif-panel .dot{display:block}
+.notif-btn{position:relative;display:grid;place-items:center;width:36px;height:34px;padding:0;background:transparent;color:var(--navy-fg);border-color:rgba(255,255,255,.25)}
+.notif-count{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:#1a0505;font:700 .7rem/18px var(--f-mono);text-align:center}
+.notif-panel{position:absolute;right:0;top:calc(100% + 8px);width:min(380px,calc(100vw - 24px));max-height:70vh;overflow-y:auto;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.6);z-index:45}
+.notif-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface)}
+.notif-head b{font-family:var(--f-display);font-size:1.1rem;text-transform:uppercase;letter-spacing:.04em}
+.notif-panel .notif-actions{display:flex;gap:2px;flex-wrap:nowrap}
+.notif-actions .x{font-size:.75rem;white-space:nowrap;padding:2px 5px}
 .notif-row{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
-.notif-item{flex:1;display:grid;grid-template-columns:10px minmax(0,1fr);gap:10px;text-align:left;border:0;border-radius:0;background:transparent;padding:12px 6px 12px 16px;font-weight:400;color:var(--fg)}
-.notif-item:hover:not(:disabled){background:var(--surface-2)}
-.notif-item .dot{display:block;width:8px;height:8px;border-radius:50%;margin-top:7px;background:transparent}
-.notif-item.unread .dot{background:var(--brass)}
-.notif-item .nt{display:block;font-size:14.5px;line-height:1.4}
+.notif-row .notif-item{border-bottom:0;flex:1}
+.notif-del{padding:0 12px;font-size:.85rem;align-self:stretch}
+.notif-item{display:grid;grid-template-columns:10px 1fr;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:10px 12px;font-weight:400}
+.notif-item:hover{background:var(--surface-2)}
+.notif-item .dot{width:8px;height:8px;border-radius:50%;margin-top:7px;background:transparent}
+.notif-item.unread .dot{background:var(--gold)}
 .notif-item.unread .nt{font-weight:600}
-.notif-item .nm{display:block;font-size:12.5px;color:var(--subtle);margin-top:3px}
-.notif-del{padding:0 14px;border-radius:0}
-.notif-empty{padding:24px 16px;color:var(--muted);font-size:14.5px;text-align:center}
-.notif-foot{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px}
-.notif-foot:empty{display:none}
-.notif-foot button{font-size:13.5px;padding:6px 10px}
+.notif-item .nm{display:block;font-family:var(--f-mono);font-size:.7rem;color:var(--muted);margin-top:2px}
+.notif-empty{padding:18px 12px;color:var(--muted);font-size:.9rem;text-align:center}
+.notif-foot{padding:10px 12px;font-size:.82rem;color:var(--muted)}
+.notif-foot{display:flex;flex-wrap:wrap;gap:8px}
+.notif-foot button{font-size:.8rem;padding:5px 10px}
+.acc-grade{margin:14px 0 2px}
+.owner-toggle{border-color:var(--gold)}
+.acc-grade:first-child{margin-top:0}
+.acc-grade h2{font-size:1.25rem}
+/* Test PPA */
+.ppa-who{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.candidate .ppa-who select{border:1px solid var(--line);border-radius:6px;padding:.35rem .5rem;color:var(--fg);min-width:200px}
+.candidate .ppa-who input{flex:1;min-width:150px;width:auto}
+.ppa-person{margin-top:10px;padding:10px 0 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.ppa-person-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:0 14px 6px}
+.entry.ppa-ok{border-left-color:var(--good)}.entry.ppa-ok .tag{color:var(--good)}
+.entry.ppa-ko{border-left-color:var(--bad)}.entry.ppa-ko .tag{color:var(--bad)}
+.ppa-card{padding-bottom:12px}
+.civ-card{padding-bottom:12px}
+.civ-form input{flex:1;min-width:150px}
+.entry.serial{border-left-color:var(--gold)}.entry.serial .tag{color:var(--gold-ink)}
+.serial-no{font-family:var(--f-mono);font-size:.95rem;letter-spacing:.04em;color:var(--fg)}
+.civ-add .add-row input{flex:1;min-width:120px}
+.cours{display:flex;flex-direction:column;gap:14px}
+.cours p{margin:0 0 8px;line-height:1.55}
+.cours ul,.cours ol{margin:0 0 8px;padding-left:1.3rem;display:flex;flex-direction:column;gap:6px;line-height:1.5}
+.cours-warn{color:var(--bad);background:var(--bad-soft);padding:8px 10px;border-radius:6px}
+.cevital td:first-child{font-family:var(--f-display);font-size:1.4rem;color:var(--gold);width:2rem}
+.cevital td:nth-child(2){white-space:nowrap;width:7rem}
+.bulk{margin-bottom:18px;border-top:3px solid var(--gold)}
+.bulk-txt{color:var(--muted);font-size:.9rem;margin:0 0 10px}
+.bulk-table{width:100%;border-collapse:collapse;font-size:.9rem}
+.bulk-table th{text-align:left;font-family:var(--f-mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line)}
+.bulk-table td{padding:6px 8px;border-bottom:1px solid var(--line)}
+.bulk-table code{font-family:var(--f-mono);color:var(--gold-ink)}
+.bulk-table tr.err td{color:var(--bad)}
+.audit-box{margin-bottom:18px}
+.audit-box summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;list-style:none}
+.audit-box summary::-webkit-details-marker{display:none}
+.audit-box summary::before{content:"▸";color:var(--gold)}
+.audit-box[open] summary::before{content:"▾"}
+.audit-box[open] summary{margin-bottom:10px}
+.audit-table{max-height:420px;display:block;overflow:auto}
+.audit-table td{vertical-align:top}
+.audit-table .nowrap{white-space:nowrap;font-family:var(--f-code);font-size:.8rem}
+.reset-row{padding-top:10px;border-top:1px dashed var(--line)}
+.reset-row .grow{flex:1;min-width:180px}
+.foot-note{color:var(--muted);font-size:.82rem;margin-top:18px;max-width:70ch}
 
-/* ---------- message temporaire ---------- */
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:80;max-width:min(560px,calc(100% - 32px));background:var(--surface-3);color:var(--fg);border:1px solid var(--line-2);border-left:3px solid var(--brass);border-radius:var(--r);padding:12px 16px;font-size:14.5px;box-shadow:0 20px 50px -12px rgba(0,0,0,.85);animation:toastIn .2s ease-out}
-@keyframes toastIn{from{opacity:0;transform:translate(-50%,8px)}}
+/* ═══════════════════════════════════════════════════════════════
+   STYLE SKYLINE FA — verre, arrondis, polices (couleurs LSPD d'origine)
+   Ajouté par-dessus : les règles d'origine restent inchangées.
+   ═══════════════════════════════════════════════════════════════ */
+html{scrollbar-color:color-mix(in srgb,var(--gold) 45%,#182a52) #07090f;scrollbar-width:thin}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:#07090f}
+::-webkit-scrollbar-thumb{background:linear-gradient(var(--gold),var(--gold-2));border-radius:10px;border:2px solid #07090f}
+::selection{background:rgba(224,180,74,.4)}
+body{font-size:15.5px;line-height:1.6;-webkit-font-smoothing:antialiased;min-height:100vh;position:relative;isolation:isolate}
+/* fond « aurore » animé (calques GPU, léger) */
+body::before,body::after{content:"";position:fixed;z-index:-1;border-radius:50%;pointer-events:none;will-change:transform}
+body::before{width:60vmax;height:60vmax;left:-18vmax;top:-22vmax;background:radial-gradient(closest-side,rgba(24,42,82,.75),rgba(24,42,82,.25) 50%,transparent);animation:sky1 28s var(--ease) infinite alternate}
+body::after{width:52vmax;height:52vmax;right:-18vmax;bottom:-20vmax;background:radial-gradient(closest-side,rgba(224,180,74,.16),rgba(224,180,74,.04) 50%,transparent);animation:sky2 34s var(--ease) infinite alternate}
+@keyframes sky1{to{transform:translate(18vw,24vh) scale(1.12)}}
+@keyframes sky2{to{transform:translate(-20vw,-26vh) scale(.92)}}
 
-/* ---------- connexion ---------- */
-.login{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:40px 20px}
-.login-shell{width:100%;max-width:880px;display:grid;grid-template-columns:1fr 1fr;background:var(--surface);border:1px solid var(--line-2);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
-.login-id{display:flex;flex-direction:column;justify-content:center;padding:44px 40px;background:#0a1324;border-right:1px solid var(--line)}
-.login-id .badge{width:88px;height:88px;margin-bottom:26px}
-.login-dept{margin:0 0 8px;font-size:14.5px;font-weight:600;color:var(--brass-ink)}
-.login-title{margin:0;font:700 42px/1 var(--f-display);letter-spacing:.005em}
-.login-desc{margin:12px 0 0;color:var(--muted);font-size:15px;max-width:32ch}
-.login-motto{margin:26px 0 0;padding-top:18px;border-top:1px solid var(--line-2);color:var(--muted);font-size:14.5px}
-.login-card{display:flex;flex-direction:column;gap:16px;padding:44px 40px}
-.login-card h2{font:700 30px/1.1 var(--f-display)}
-.login-card>p{margin:0;color:var(--muted);font-size:14.5px}
-.login-card .field input{width:100%;padding:10px 12px;font-size:16px}
-.login-card button.primary{height:46px;font-size:15.5px;margin-top:4px}
-.login-card .form-err:empty{display:none}
-.login-help{padding-top:14px;border-top:1px solid var(--line)}
-.login-foot{margin:0;font-size:13px;color:var(--subtle);text-align:center}
-@media (max-width:760px){
-  .login{justify-content:flex-start;padding-top:24px}
-  .login-shell{grid-template-columns:1fr}
-  .login-id{display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:center;padding:22px 24px;border-right:0;border-bottom:1px solid var(--line)}
-  .login-id .badge{grid-row:1/3;width:56px;height:56px;margin:0}
-  .login-dept{margin:0;align-self:end}
-  .login-title{font-size:28px;align-self:start}
-  .login-desc,.login-motto{display:none}
-  .login-card{padding:26px 24px 28px}
-}
+/* titres et libellés */
+.hero h1,.view-head h2,.login-card h2,.grade-head h2,.section-title,.panel h3,.dt-h,.fb-head b,.notif-head b,.agent-id h3,.score,.stat b,.num{font-family:var(--f-display);letter-spacing:-.02em}
+.hero h1{font-size:1.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.02em;background:linear-gradient(110deg,#fff 20%,#f3dc9a 55%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.view-head h2{font-size:clamp(1.9rem,3.6vw,2.6rem);font-weight:800;text-transform:none;letter-spacing:-.035em;background:linear-gradient(110deg,#fff 30%,#f3dc9a,var(--gold) 80%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.eyebrow{font-family:var(--f-mono);font-weight:600;letter-spacing:.18em;color:var(--gold-ink);display:inline-flex;align-items:center;gap:8px}
+.eyebrow::before{content:"";width:22px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--gold),var(--gold-2))}
+.panel h3,.dt-h,.grade-head h2,.section-title,.fb-head b,.notif-head b{text-transform:none;letter-spacing:-.02em;font-weight:700}
+.field label,.lbl,.checks-head,.stat span,.tag,.count,.st-pill,.fchip,.flag{font-family:var(--f-mono);letter-spacing:.1em}
+.serial-no,.pwbox code,.bulk-table code,.acc-top .idtag,.mat{font-family:var(--f-code)!important}
 
-/* ---------- pied de page ---------- */
-.app-foot{display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between;padding-top:20px;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);color:var(--subtle);font-size:13px}
+/* surfaces en verre */
+.panel,.agent,.acc,.crit,.sheet,.stat,.q,.login-card,.ppa-person,.who{background:var(--glass);border:1px solid var(--stroke);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 24px 60px -28px rgba(0,0,0,.7)}
+.panel,.agent,.acc,.login-card,.sheet{border-radius:var(--r-lg)}
+.crit,.q,.ppa-person{border-radius:var(--r-md)}
+.stat{border-radius:16px;padding:10px 16px;min-width:96px}
+.stat b{font-size:1.65rem;font-weight:700}
+.entry,.perm,.fblock,.toggle,.answer{background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.08)}
+.entry{border-radius:12px;border-left-width:3px}
+.perm,.fblock{border-radius:14px}
+.answer{border-radius:12px}
 
-/* ---------- petits écrans ---------- */
-@media (max-width:900px){
-  .roster .preview{grid-template-columns:minmax(0,1fr) 14px;gap:10px 12px}
-  .roster .agent-top,.roster .pv-prog,.roster .pv-foot{grid-column:1}
-  .roster .pv-open{grid-column:2;grid-row:1}
-}
-@media (max-width:720px){
-  .brand-txt span{display:none}
-  .notif-panel{position:fixed;left:12px;right:12px;top:calc(var(--bar-h) + 8px);width:auto}
-  .who{gap:10px}
-  .who-id b{max-width:150px}
-  .view{padding-top:26px}
-  .stats{width:100%}
-  .stat{flex:1;min-width:0;padding:8px 12px}
-  .stat b{font-size:23px}
-  .stat span{white-space:normal;line-height:1.25}
-  .dt,.big{--pad:16px}
-  .dt>.agent-top{flex-wrap:wrap}
-  .dt>.agent-top .agent-id>h3{font-size:27px}
-  .modal{padding:0 8px}
-  .modal-card{margin-top:10px}
-  .modal::after{height:10px}
-  .entry{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
-  .entry .tag{grid-column:1/-1;padding:0}
-}
-@media (max-width:520px){
-  .who-id{display:none}
-  .topbar-in{gap:10px}
-  .tab{padding:0 11px;font-size:14.5px}
-  .tab:first-child{margin-left:-11px}
-  .tab[aria-current="page"]::after{left:11px;right:11px}
-  .tab.admin{margin-right:-11px}
-}
+/* bandeau du haut */
+.hero{position:relative;background:linear-gradient(120deg,#13284f,var(--navy) 55%,#0c1730);border-bottom:1px solid var(--stroke);padding-bottom:20px}
+.badge{filter:drop-shadow(0 8px 22px rgba(224,180,74,.35))}
+.hero p{opacity:1;color:var(--muted)}
+.who{border-radius:999px;padding:6px 6px 6px 16px}
+.who button{border-radius:999px}
+
+/* onglets : barre flottante façon menu Skyline */
+.tabs{top:10px;background:none;border-bottom:0;padding:12px 0 2px}
+.tabs .wrap{height:auto;gap:4px;padding:6px;border-radius:999px;align-items:center;max-width:min(1148px,calc(100% - 24px));
+  background:linear-gradient(145deg,rgba(24,42,82,.96),rgba(12,22,46,.97));border:1px solid var(--stroke);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 18px 50px -14px rgba(0,0,0,.75)}
+.tab{font-family:var(--f-body);font-weight:500;font-size:.95rem;letter-spacing:0;text-transform:none;opacity:1;color:var(--muted);padding:9px 16px;border-radius:999px;border-bottom:0;margin-bottom:0;transition:color .25s,background .25s}
+.tab:hover{color:var(--fg);background:rgba(255,255,255,.06)}
+.tab[aria-current="page"]{color:#1a1405;background:linear-gradient(135deg,var(--gold),var(--gold-2));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 22px -8px var(--gold);font-weight:600}
+.tab.admin:not([aria-current="page"]){color:#f3dc9a;border:1px solid rgba(224,180,74,.35)}
+
+/* boutons */
+button{border-radius:999px;background:rgba(255,255,255,.07);border-color:var(--stroke);padding:8px 16px;transition:transform .3s var(--spring),background .25s,border-color .25s,box-shadow .3s}
+button:hover:not(:disabled){border-color:var(--stroke-2);background:rgba(255,255,255,.12);transform:translateY(-1px)}
+button:active:not(:disabled){transform:scale(.97)}
+button.primary{background:linear-gradient(135deg,var(--gold),var(--gold-2));color:#1a1405;border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 28px -10px var(--gold)}
+button.primary:hover:not(:disabled){background:linear-gradient(135deg,#ebc463,#c9a23d);border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 14px 34px -10px var(--gold)}
+button.danger{background:var(--bad-soft);border-color:rgba(255,125,125,.5)}
+.x,.x:hover:not(:disabled){background:none;border:0;transform:none;border-radius:8px}
+.btn-ghost{color:var(--gold-ink)}
+
+/* champs */
+input,select,textarea{border-radius:12px;background:rgba(0,0,0,.28);border-color:rgba(255,255,255,.1);transition:border-color .25s,box-shadow .25s,background .25s}
+input:focus,select:focus,textarea:focus{border-color:rgba(224,180,74,.7);box-shadow:0 0 0 4px rgba(224,180,74,.15);outline:none}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+select option,select optgroup{background-color:#111318!important;color:#e6ebf5!important}
+select optgroup{color:#e0b44a!important}
+select option:checked{background-color:#3a2f14!important;color:#fff!important}
+select option:disabled{color:#93a0b9!important}
+.candidate .field input{background:transparent;border-radius:0;box-shadow:none}
+
+/* connexion */
+.login-card{border-top:1px solid var(--stroke);padding:30px 28px;position:relative;overflow:hidden}
+.login-card::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,var(--gold),var(--gold-2),#f3dc9a)}
+.login-card h2{font-size:2rem;font-weight:800;text-transform:none;letter-spacing:-.03em}
+.login-card button.primary{height:48px;font-size:1rem}
+
+/* registre et fiches */
+.grade-head{border-bottom:1px solid var(--stroke)}
+.grade-head h2{font-size:1.45rem}
+.chev i{background:linear-gradient(var(--gold),var(--gold-2))}
+.mono-ini{background:var(--navy);color:var(--navy-fg);font-family:var(--f-display);border:0;box-shadow:0 0 0 2px #0b0d12,0 0 0 4px var(--gold)}
+.agent-id .rank{font-family:var(--f-mono);letter-spacing:.12em;color:var(--gold-ink)}
+.agent-id h3{font-weight:700}
+.preview{transition:transform .5s var(--spring),border-color .3s,box-shadow .4s}
+.preview:hover,.preview:focus-visible{transform:translateY(-5px);border-color:rgba(224,180,74,.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 30px 70px -26px rgba(224,180,74,.45)}
+.preview.has-blame{border-left:3px solid var(--bad)}
+.pill{background:rgba(255,255,255,.07)}
+.pv-open{font-family:var(--f-mono);letter-spacing:.06em}
+.bar{background:rgba(255,255,255,.07);border:0;height:6px;border-radius:6px}
+.bar i,.progress span{background:linear-gradient(90deg,var(--gold),var(--gold-2),#f3dc9a);border-radius:6px}
+.progress{background:rgba(255,255,255,.08);border-radius:6px}
+.check input,.perm input,.toggle input{accent-color:var(--gold)}
+.notice{background:var(--gold-soft);border-color:rgba(224,180,74,.45);border-radius:14px}
+.notice.bad{background:var(--bad-soft);border-color:rgba(255,125,125,.45)}
+.ro{background:rgba(255,255,255,.06);border-color:var(--stroke)}
+
+/* puces, filtres, statuts */
+.chip,.seg,.kind,.toggle,.status button,.rate{border-color:var(--stroke)}
+.chip{background:rgba(255,255,255,.06);transition:background .25s,color .25s,transform .3s var(--spring)}
+.chip[aria-pressed="true"]{background:linear-gradient(135deg,var(--gold),var(--gold-2));color:#1a1405;border-color:transparent;font-weight:600}
+.seg{border-radius:999px}
+.seg button[aria-pressed="true"].f-all{background:linear-gradient(135deg,var(--gold),var(--gold-2));color:#1a1405}
+.toggle.on{border-color:rgba(224,180,74,.6);background:rgba(224,180,74,.12)}
+.flag.gold{background:linear-gradient(135deg,var(--gold),var(--gold-2));color:#1a1405}
+.reveal{background:var(--gold-soft);border-radius:999px}
+.rate{border-radius:999px}
+.verdict{border-radius:999px;font-family:var(--f-mono)}
+.elim{border-radius:6px}
+.pwbox{border-radius:14px;border-color:rgba(224,180,74,.5)}
+
+/* examens */
+.scorebar{top:calc(var(--nav-h) + 30px);background:linear-gradient(145deg,rgba(17,19,24,.96),rgba(10,12,18,.97));border:1px solid var(--stroke);border-radius:var(--r-lg);padding:.85rem 1.1rem;box-shadow:0 18px 40px -20px rgba(0,0,0,.7)}
+.score{font-weight:800}
+.q{border-left-width:4px}
+.num{background:linear-gradient(var(--gold),var(--gold-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.cevital td:first-child{color:var(--gold)}
+
+/* fenêtre fiche agent, notifications, toast */
+.modal{background:rgba(0,0,0,.72)}
+.modal-card{background:linear-gradient(145deg,rgba(20,24,34,.98),rgba(11,13,18,.98));border-radius:var(--r-xl);margin-top:10px;animation:popIn .45s var(--spring)}
+@keyframes popIn{from{opacity:0;transform:translateY(18px) scale(.97)}}
+.notif-btn{border-radius:50%;width:38px;height:38px}
+.notif-count{background:linear-gradient(135deg,#ff6b6b,#e04848);color:#fff}
+.notif-panel{background:linear-gradient(145deg,rgba(20,24,34,.99),rgba(11,13,18,.99));border:1px solid var(--stroke);border-top:3px solid var(--gold);border-radius:20px}
+.notif-head{background:transparent;backdrop-filter:none}
+.notif-item.unread .dot{background:var(--gold);box-shadow:0 0 10px var(--gold)}
+.toast{background:linear-gradient(145deg,rgba(24,42,82,.97),rgba(15,29,59,.97));border:1px solid rgba(224,180,74,.5);border-radius:999px;padding:12px 20px;box-shadow:0 18px 40px -12px rgba(0,0,0,.7);animation:toastIn .45s var(--spring)}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,14px) scale(.96)}}
+
+/* apparition douce des vues */
+.view:not([hidden]),.login:not([hidden]){animation:viewIn .5s var(--ease)}
+@keyframes viewIn{from{opacity:0;transform:translateY(12px)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
-<header class="topbar">
-  <div class="wrap topbar-in">
-    <div class="brand">
-    <svg class="badge" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-      <path d="M32 3L38 9L47 6L49 15L58 18L55 27L61 33L55 39L58 48L49 50L47 59L38 56L32 62L26 56L17 59L15 50L6 48L9 39L3 33L9 27L6 18L15 15L17 6L26 9Z" fill="#c9a34e" stroke="#8a6c2b" stroke-width="1.2" stroke-linejoin="round"/>
-      <circle cx="32" cy="32.5" r="17.5" fill="#0c1526" stroke="#e4c87d" stroke-width="1.3"/>
-      <circle cx="32" cy="32.5" r="14.6" fill="none" stroke="#c9a34e" stroke-width=".6" opacity=".65"/>
-      <text x="32" y="36.7" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="11.5" letter-spacing=".4" fill="#e4c87d">LSPD</text>
+<header class="hero">
+  <div class="wrap">
+    <svg class="badge" viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M32 3 L38 9 L47 6 L49 15 L58 18 L55 27 L61 33 L55 39 L58 48 L49 50 L47 59 L38 56 L32 62 L26 56 L17 59 L15 50 L6 48 L9 39 L3 33 L9 27 L6 18 L15 15 L17 6 L26 9 Z" fill="#c9a04a" stroke="#f3dc9a" stroke-width="1.5"/>
+      <circle cx="32" cy="32" r="14" fill="#13284f" stroke="#f3dc9a" stroke-width="1.5"/>
+      <text x="32" y="36" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="9" fill="#f3dc9a">LSPD</text>
     </svg>
-      <div class="brand-txt"><b>LSPD</b><span>Intranet du personnel</span></div>
+    <div class="hero-txt">
+      <h1>Intranet LSPD</h1>
+      <p>Los Santos Police Department · Registre, examens et administration</p>
     </div>
     <div class="who" id="who" hidden>
       <div class="notif-wrap">
@@ -555,43 +532,31 @@ body.modal-open{overflow:hidden}
           <span class="notif-count" id="notif-count" hidden>0</span>
         </button>
         <div class="notif-panel" id="notif-panel" hidden>
-          <div class="notif-head"><b>Notifications</b><span class="notif-actions"><button type="button" class="x" id="notif-readall" title="Marquer toutes les notifications comme lues">Marquer comme lu</button><button type="button" class="x" id="notif-clear">Tout effacer</button></span></div>
+          <div class="notif-head"><b>Notifications</b><span class="notif-actions"><button type="button" class="x" id="notif-readall" title="Tout marquer comme lu">Tout lu</button><button type="button" class="x" id="notif-clear">Tout effacer</button></span></div>
           <div id="notif-list"></div>
           <div class="notif-foot" id="notif-foot"></div>
         </div>
       </div>
-      <div class="who-id"><b id="who-name"></b><span id="who-id"></span></div>
-      <button type="button" id="logout">Se déconnecter</button>
+      <div><b id="who-name"></b><span id="who-id"></span></div>
+      <button type="button" id="logout">Déconnexion</button>
     </div>
   </div>
 </header>
 
 <!-- Connexion -->
-<main id="v-login" class="login">
-  <div class="login-shell">
-    <section class="login-id" aria-label="Los Santos Police Department">
-    <svg class="badge" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-      <path d="M32 3L38 9L47 6L49 15L58 18L55 27L61 33L55 39L58 48L49 50L47 59L38 56L32 62L26 56L17 59L15 50L6 48L9 39L3 33L9 27L6 18L15 15L17 6L26 9Z" fill="#c9a34e" stroke="#8a6c2b" stroke-width="1.2" stroke-linejoin="round"/>
-      <circle cx="32" cy="32.5" r="17.5" fill="#0c1526" stroke="#e4c87d" stroke-width="1.3"/>
-      <circle cx="32" cy="32.5" r="14.6" fill="none" stroke="#c9a34e" stroke-width=".6" opacity=".65"/>
-      <text x="32" y="36.7" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="11.5" letter-spacing=".4" fill="#e4c87d">LSPD</text>
-    </svg>
-      <p class="login-dept">Los Santos Police Department</p>
-      <h1 class="login-title">Intranet du personnel</h1>
-      <p class="login-desc">Registre du personnel, formations, examens et administration.</p>
-      <p class="login-motto">Protéger et servir</p>
-    </section>
-    <form class="login-card" id="login-form" autocomplete="on">
+<main id="v-login" class="wrap login">
+  <form class="login-card" id="login-form" autocomplete="on">
+    <div>
+      <p class="eyebrow">Accès réservé</p>
       <h2>Connexion</h2>
-      <p>Utilisez l'identifiant et le mot de passe fournis par un administrateur.</p>
-      <div class="field"><label for="l-id">Identifiant</label><input id="l-id" autocomplete="username" required maxlength="32" autocapitalize="none" spellcheck="false"></div>
-      <div class="field"><label for="l-pw">Mot de passe</label><input id="l-pw" type="password" autocomplete="current-password" required maxlength="64"></div>
-      <button class="primary" type="submit" id="l-btn" disabled>Chargement…</button>
-      <p class="form-err" id="l-err" role="alert"></p>
-      <p class="login-help">Identifiant oublié ou mot de passe perdu : un administrateur peut réinitialiser votre accès.</p>
-    </form>
-  </div>
-  <p class="login-foot">Accès réservé au personnel du LSPD. Les connexions sont enregistrées.</p>
+    </div>
+    <p>Entre l'identifiant et le mot de passe fournis par un administrateur.</p>
+    <div class="field"><label for="l-id">Identifiant</label><input id="l-id" autocomplete="username" required maxlength="32" autocapitalize="none" spellcheck="false"></div>
+    <div class="field"><label for="l-pw">Mot de passe</label><input id="l-pw" type="password" autocomplete="current-password" required maxlength="64"></div>
+    <button class="primary" type="submit" id="l-btn" disabled>Chargement…</button>
+    <p class="form-err" id="l-err" role="alert"></p>
+    <p style="border-top:1px dashed var(--line);padding-top:12px;font-size:.85rem"><b style="color:var(--fg)">Propriétaire :</b> entre l'identifiant de ton compte créé dans Firebase (la partie avant <code>@skyline.local</code>) ou son adresse e-mail complète, avec son mot de passe.</p>
+  </form>
 </main>
 
 <div id="app" hidden>
@@ -600,10 +565,10 @@ body.modal-open{overflow:hidden}
   <!-- Ma fiche -->
   <main id="v-fiche" class="view wrap" hidden>
     <div class="view-head">
-      <div><h2>Ma fiche</h2><p class="lede" id="fiche-lede"></p></div>
+      <div><p class="eyebrow">Mon dossier</p><h2>Ma fiche personnelle</h2><p class="lede" id="fiche-lede"></p></div>
       <span class="ro" id="fiche-ro">Lecture seule</span>
     </div>
-    <div id="pw-notice" class="notice" hidden>Votre mot de passe est provisoire. Choisissez-en un nouveau dans la section « Mon compte ».</div>
+    <div id="pw-notice" class="notice" hidden>Ton mot de passe est provisoire. Choisis-en un nouveau dans « Mon compte ».</div>
     <div class="fiche-layout">
       <div id="fiche-box"></div>
       <aside class="side">
@@ -628,7 +593,7 @@ body.modal-open{overflow:hidden}
   <!-- Registre -->
   <main id="v-registre" class="view wrap" hidden>
     <div class="view-head">
-      <div><h2>Registre du personnel</h2><p class="lede">Les agents classés par grade, du plus haut au plus bas. Ouvrez une fiche pour consulter le dossier complet : remarques, formations, blâmes et montée en grade.</p></div>
+      <div><p class="eyebrow">Suivi des agents</p><h2>Registre par grade</h2><p class="lede">Aperçu des agents par grade. Clique sur une fiche pour voir le détail : remarques, formations, blâmes et montée en grade.</p></div>
       <div class="stats">
         <div class="stat"><b id="s-agents">–</b><span>Agents</span></div>
         <div class="stat"><b id="s-rem">–</b><span>Remarques</span></div>
@@ -636,7 +601,7 @@ body.modal-open{overflow:hidden}
         <div class="stat warn"><b id="s-wait">–</b><span>En attente</span></div>
       </div>
     </div>
-    <div id="reg-ro" class="notice" hidden>Vous pouvez consulter le registre, mais pas le modifier.</div>
+    <div id="reg-ro" class="notice" hidden>Tu peux consulter le registre, mais pas le modifier.</div>
     <div class="toolbar">
       <input type="search" id="q" placeholder="Rechercher un agent ou un matricule…" aria-label="Rechercher un agent ou un matricule">
     </div>
@@ -661,14 +626,14 @@ body.modal-open{overflow:hidden}
   <!-- Administration -->
   <main id="v-admin" class="view wrap" hidden>
     <div class="view-head">
-      <div><p class="eyebrow">Accès restreint</p><h2>Administration</h2><p class="lede">Créez les comptes, reliez chacun à sa fiche agent et définissez les accès de chaque membre.</p></div>
+      <div><p class="eyebrow">Accès restreint</p><h2>Panel administration</h2><p class="lede">Crée les identifiants, relie chaque compte à sa fiche agent et choisis ce que chacun peut faire.</p></div>
     </div>
     <section class="panel bulk" id="bulk-box" hidden>
-      <h3>Agents sans compte</h3>
+      <h3>Comptes des agents déjà enregistrés</h3>
       <p class="bulk-txt" id="bulk-txt"></p>
       <div class="acc-row"><button type="button" class="primary" id="bulk-btn">Créer les comptes</button><span class="sup-line" id="bulk-prog"></span></div>
       <div id="bulk-out" hidden>
-        <p class="bulk-txt">Comptes créés. Transmettez à chaque agent son identifiant et son mot de passe provisoire : il devra le changer à sa première connexion. Les mots de passe restent visibles sur chaque compte, plus bas.</p>
+        <p class="bulk-txt">Comptes créés. Transmets à chacun son identifiant et son mot de passe provisoire : il devra le changer à sa première connexion. Les mots de passe restent aussi visibles sur chaque carte ci-dessous.</p>
         <table class="bulk-table"><thead><tr><th>Agent</th><th>Identifiant</th><th>Mot de passe</th></tr></thead><tbody id="bulk-rows"></tbody></table>
         <div class="acc-row" style="margin-top:10px"><button type="button" id="bulk-copy">Copier la liste</button></div>
       </div>
@@ -680,8 +645,8 @@ body.modal-open{overflow:hidden}
       <div id="audit-list"></div>
     </details>
     <div class="notice" id="import-box" hidden>
-      Le registre est vide. Vous pouvez importer les agents et les critères de l'ancienne version du site.
-      <button type="button" id="import-btn">Importer l'ancien registre</button>
+      Le registre est vide. Tu peux importer les agents et les critères de l'ancienne version du site.
+      <button type="button" id="import-btn" style="margin-left:8px">Importer l'ancien registre</button>
     </div>
     <div class="admin-layout">
       <form class="panel" id="new-acc">
@@ -702,15 +667,14 @@ body.modal-open{overflow:hidden}
           <input type="search" id="acc-q" placeholder="Rechercher un compte…" aria-label="Rechercher un compte">
         </div>
         <div class="accs" id="acc-list"></div>
-        <p class="foot-note">Chaque nouveau compte doit changer son mot de passe à sa première connexion. En cas d'oubli, utilisez « Réinitialiser le mot de passe » sur le compte concerné : l'agent reçoit un mot de passe provisoire, à changer à sa prochaine connexion. L'accès « Administration » comprend tous les autres accès, sauf « Blâmes » et « Voir les mots de passe », qui s'attribuent séparément.</p>
+        <p class="foot-note">Un nouveau compte doit changer son mot de passe à la première connexion. Les mots de passe sont gérés par Firebase. Si quelqu'un a oublié son mot de passe, utilise « Réinitialiser le mot de passe » sur sa carte : il reçoit un nouveau mot de passe provisoire et devra le changer à sa prochaine connexion. « Panel administration » donne aussi tous les autres accès, sauf les rôles « Blâmes » et « Voir les mots de passe », qui se donnent à part.</p>
       </section>
     </div>
   </main>
-  <footer class="app-foot wrap"><span>Intranet du personnel du Los Santos Police Department</span><span>Usage interne uniquement. Les actions sensibles sont enregistrées.</span></footer>
 </div>
 <div class="modal" id="detail" hidden role="dialog" aria-modal="true" aria-labelledby="dt-name">
   <div class="modal-card agent big">
-    <div class="modal-bar"><span class="modal-title">Fiche agent</span><button type="button" class="x" id="dt-close">Fermer</button></div>
+    <div class="modal-bar"><span class="eyebrow" style="margin:0">Fiche agent</span><button type="button" class="x" id="dt-close">Fermer ✕</button></div>
     <div id="detail-body"></div>
   </div>
 </div>
@@ -736,7 +700,7 @@ if(window.top!==window.self){document.documentElement.style.display="none";try{w
     else show("Le site ne démarre pas. Détail : "+m);
   });
   setTimeout(function(){
-    if(!window.__lspdStarted)show("Le site ne démarre pas. Vérifiez le bloc CONFIGURATION de index.html, et que la page est ouverte depuis l'adresse GitHub Pages (et non en double-cliquant sur le fichier). Si le problème persiste, appuyez sur F12, ouvrez l'onglet Console et transmettez le message affiché en rouge.");
+    if(!window.__lspdStarted)show("Le site ne démarre pas. Vérifie le bloc CONFIGURATION de index.html, et que la page est ouverte depuis l'adresse GitHub Pages (pas en double-cliquant sur le fichier). Si ça continue, appuie sur F12, onglet Console, et envoie le message en rouge.");
   },8000);
 })();
 </script>
@@ -787,7 +751,7 @@ if(configured){
     // seconde instance : sert à créer les comptes des autres sans déconnecter l'admin
     const app2=initializeApp(firebaseConfig,"creation-comptes");
     auth2=initializeAuth(app2,{persistence:inMemoryPersistence});
-  }catch(e){console.error(e);initError="La configuration Firebase est invalide : recopiez-la depuis Paramètres du projet > Vos applications. Détail : "+(e&&e.message||e)}
+  }catch(e){console.error(e);initError="La configuration Firebase est invalide : recopie-la depuis Paramètres du projet > Vos applications. Détail : "+(e&&e.message||e)}
 }
 // petite couche qui garde la même façon d'écrire que la version précédente
 const db={
@@ -822,12 +786,12 @@ const GRADES=[
 ];
 const STATUS=[{id:"promu",label:"Montée en grade"},{id:"attente",label:"En attente"},{id:"refuse",label:"Refusé"}];
 const PERMS=[
-  {id:"admin",label:"Administration",desc:"Gérer les comptes, les accès et les formations"},
+  {id:"admin",label:"Panel administration",desc:"Gérer les comptes et les permissions, les formations et les blâmes"},
   {id:"edit",label:"Modifier les fiches",desc:"Notes, statut, grade et critères de tous les agents"},
   {id:"viewAll",label:"Voir le registre",desc:"Consulter toutes les fiches, sans les modifier"},
   {id:"ppa",label:"Test PPA",desc:"Faire passer le test de port d'arme"},
   {id:"rookie",label:"Entretien Rookie",desc:"Faire passer l'entretien de recrutement"},
-  {id:"blame",label:"Blâmes",desc:"Donner et retirer des blâmes. Accès à part : « Administration » ne le donne pas",strict:true},
+  {id:"blame",label:"Blâmes",desc:"Donner et retirer des blâmes. Rôle à part : « Panel administration » ne le donne pas",strict:true},
   {id:"pwview",label:"Voir les mots de passe",desc:"Voir les mots de passe provisoires de chaque compte. Seul le propriétaire peut donner ce rôle",strict:true,ownerOnly:true},
 ];
 // rôles à part : jamais donnés automatiquement par « Panel administration »
@@ -885,21 +849,19 @@ function renderShell(){
   isOwner=isMainOwner||(!!authUser&&accounts.some(a=>a.uid===authUser.uid&&a.coowner===true&&!a.disabled));
   me=currentAccount();
   if(authUser&&!isMainOwner&&loaded.acc&&!me){
-    $("#l-err").textContent="Ce compte est désactivé ou n'existe plus. Contactez un administrateur.";
+    $("#l-err").textContent="Ce compte est désactivé ou n'existe plus. Contacte un administrateur.";
     signOut(auth);
   }
   const logged=!!me;
-  document.body.classList.toggle("is-auth",logged);
   if(authUser){syncNotifListener();syncPwListener();syncAuditListener()}
   if(me&&pendingLoginAudit){pendingLoginAudit=false;audit("Connexion","")}
   $("#v-login").hidden=logged;$("#app").hidden=!logged;$("#who").hidden=!logged;
-  if(!logged){document.title="Connexion · Intranet LSPD";if(detail)closeAgent();return}
+  if(!logged){if(detail)closeAgent();return}
   $("#who-name").textContent=me.name||me.id;
-  {const myAg=agents.find(x=>x.id===me.agentId),role=me.owner?(isMainOwner?"Propriétaire":"Copropriétaire"):myAg?gradeLabel(myAg.grade):"@"+me.id;$("#who-id").textContent=role;$("#who-id").hidden=role===(me.name||me.id)}
+  $("#who-id").textContent=me.owner?"propriétaire":"@"+me.id;
   const tabs=TABS.filter(t=>t.can());
   view=hashView();
   if(!tabs.some(t=>t.id===view))view="fiche";
-  document.title=(TABS.find(t=>t.id===view)||{label:""}).label+" · Intranet LSPD";
   const nav=$("#tabs");nav.replaceChildren();
   tabs.forEach(t=>nav.append(el("a",{class:"tab"+(t.cls?" "+t.cls:""),href:"#"+t.id,"aria-current":t.id===view?"page":false},t.label)));
   TABS.forEach(t=>$("#v-"+t.id).hidden=t.id!==view);
@@ -933,12 +895,12 @@ $("#login-form").addEventListener("submit",async ev=>{
     console.error(e);pendingLoginAudit=false;
     const c=e&&e.code||"";
     err.textContent=
-      c==="auth/too-many-requests"?"Trop de tentatives. Patientez quelques minutes avant de réessayer.":
-      c==="auth/unauthorized-domain"||c==="auth/requests-from-referer-are-blocked"?"Cette adresse n'est pas autorisée : ajoutez votre-pseudo.github.io dans Firebase > Authentication > Paramètres > Domaines autorisés.":
+      c==="auth/too-many-requests"?"Trop d'essais. Attends quelques minutes avant de réessayer.":
+      c==="auth/unauthorized-domain"||c==="auth/requests-from-referer-are-blocked"?"Cette adresse n'est pas autorisée : ajoute ton-pseudo.github.io dans Firebase > Authentication > Paramètres > Domaines autorisés.":
       c==="auth/operation-not-allowed"?"La connexion par e-mail/mot de passe n'est pas activée dans Firebase > Authentication > Mode de connexion.":
       c==="auth/invalid-api-key"||c==="auth/api-key-not-valid.-please-pass-a-valid-api-key."?"La clé apiKey du bloc CONFIGURATION est fausse.":
-      c==="auth/network-request-failed"?"Connexion à Firebase impossible. Vérifiez votre connexion internet.":
-      "Identifiant ou mot de passe incorrect. En cas d'oubli, un administrateur peut réinitialiser votre mot de passe.";
+      c==="auth/network-request-failed"?"Pas de connexion à Firebase. Vérifie ta connexion internet.":
+      "Identifiant ou mot de passe incorrect. Si tu l'as oublié, demande à un administrateur de le réinitialiser.";
   }finally{$("#l-btn").disabled=false}
 });
 $("#logout").addEventListener("click",()=>{signOut(auth);history.replaceState(null,"",location.pathname+location.search)});
@@ -978,20 +940,20 @@ function renderFiche(){
   $("#pw-notice").hidden=!(me.mustChange);
   $("#pw-panel").hidden=false;
   const a=agents.find(x=>x.id===me.agentId);
-  $("#fiche-lede").textContent=editable?"Votre dossier personnel. Vous pouvez modifier les fiches, y compris la vôtre.":"Votre dossier personnel. Seuls les membres habilités peuvent le modifier.";
+  $("#fiche-lede").textContent=editable?"Tu as la permission de modifier les fiches, la tienne comprise.":"Ta fiche est consultable ici. Seuls les membres autorisés peuvent la modifier.";
   keepFocus(()=>{
     const box=$("#fiche-box");box.replaceChildren();
-    if(!a)box.append(el("div",{class:"panel state"},me.owner?"Votre compte n'est relié à aucune fiche agent. Vous pouvez en choisir une dans Administration, sur votre compte « Propriétaire ».":"Votre compte n'est relié à aucune fiche agent. Demandez à un administrateur de faire le lien."));
+    if(!a)box.append(el("div",{class:"panel state"},me.owner?"Ton compte n'est relié à aucune fiche agent. Tu peux en choisir une dans Administration, sur ta carte « Propriétaire ».":"Ton compte n'est relié à aucune fiche agent. Demande à un administrateur de faire le lien."));
     else box.append(el("article",{class:"agent big detail-inline"},agentDetail(a,"me",null)));
     const mine=me.agentId?agents.filter(x=>x.supervisor===me.agentId&&x.id!==me.agentId).sort((x,y)=>String(x.name).localeCompare(y.name)):[];
     if(mine.length){
-      box.append(el("h3",{class:"section-title",style:"margin-top:32px"},"Agents sous votre supervision",el("span",{class:"count"},String(mine.length))));
-      const grid=el("div",{class:"roster"});mine.forEach(x=>grid.append(preview(x)));box.append(grid);
+      box.append(el("h3",{class:"section-title",style:"margin-top:28px"},el("span",{class:"stag"},"Supervision"),"Agents que tu supervises",el("span",{class:"count"},String(mine.length))));
+      const grid=el("div",{class:"grid"});mine.forEach(x=>grid.append(preview(x)));box.append(grid);
     }
   });
   const mp=$("#my-perms");mp.replaceChildren();
   const list=me.owner?[{label:"Tous les accès",desc:"Propriétaire du site"}]:PERMS.filter(p=>perm(p.id));
-  if(!list.length)mp.append(el("p",{class:"empty-entries",style:"padding:0"},"Consultation de votre fiche uniquement."));
+  if(!list.length)mp.append(el("p",{class:"empty-entries",style:"padding:0"},"Consultation de ta fiche uniquement."));
   list.forEach(p=>mp.append(el("div",{class:"perm"},el("div",{},el("b",{},p.label),el("small",{},p.desc)))));
 }
 $("#pw-form").addEventListener("submit",async ev=>{
@@ -1012,29 +974,7 @@ $("#pw-form").addEventListener("submit",async ev=>{
 /* ---------- registre ---------- */
 GRADES.forEach(g=>$("#na-grade").append(el("option",{value:g.id},g.label)));
 GRADES.forEach(g=>$("#na-grade2").append(el("option",{value:g.id},g.label)));
-// insignes de grade : chevrons (agents et sous-officiers), barrettes (officiers), étoile (commandant)
-const INSIGNIA={rookie:{chev:0},officier1:{chev:1},officier2:{chev:2},officier3:{chev:3},slo:{chev:3,rock:1},sergent:{chev:3,rock:2},sergentchef:{chev:3,rock:3},
-  lieutenant:{bars:1},lieutenantchef:{bars:2},capitaine:{bars:3},commandant:{star:true}};
-function insignia(gid){
-  const s=INSIGNIA[gid];if(!s)return null;
-  const f=n=>Math.round(n*10)/10;let w=24,h=24,body="";
-  if(s.bars){w=s.bars*7-2.5;h=20;for(let i=0;i<s.bars;i++)body+=`<rect x="${i*7}" y="1" width="4.5" height="18" rx="1"/>`}
-  else if(s.star){h=23;body=`<path d="M12 1.8l3 6.9 7.4.7-5.6 4.9 1.7 7.3L12 17.8l-6.5 3.8 1.7-7.3L1.6 9.4l7.4-.7z"/>`}
-  else{
-    const n=Math.max(s.chev,1),hollow=s.chev===0;
-    for(let i=0;i<n;i++){const y=i*5.2;body+=`<path d="M2 ${f(y+7)}L12 ${f(y+1)}L22 ${f(y+7)}V${f(y+10.6)}L12 ${f(y+4.6)}L2 ${f(y+10.6)}Z"${hollow?' fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"':""}/>`}
-    h=(n-1)*5.2+11.6;
-    for(let r=0;r<(s.rock||0);r++){const y=(n-1)*5.2+12.4+r*4.4;body+=`<path d="M2 ${f(y)}Q12 ${f(y+5)} 22 ${f(y)}V${f(y+2.8)}Q12 ${f(y+7.8)} 2 ${f(y+2.8)}Z"/>`;h=y+5.9}
-  }
-  const sp=document.createElement("span");sp.className="ins";sp.setAttribute("aria-hidden","true");
-  sp.innerHTML=`<svg viewBox="0 0 ${f(w)} ${f(h)}" fill="currentColor" focusable="false">${body}</svg>`;
-  return sp;
-}
-// ligne « grade · matricule » d'un agent
-function rankLine(a,noGrade){
-  const kids=[noGrade?null:insignia(a.grade),noGrade?null:gradeLabel(a.grade),a.matricule?el("span",{class:"mat"},"Matricule ",el("code",{},a.matricule)):null].filter(Boolean);
-  return kids.length?el("div",{class:"rank"},kids):null;
-}
+function chev(n){const s=el("span",{class:"chev","aria-hidden":"true"});for(let i=0;i<Math.max(n,0);i++)s.append(el("i"));return s}
 function renderRegistre(){
   const canWrite=perm("edit");
   $("#reg-ro").hidden=canWrite;$("#newagent").hidden=!canWrite;
@@ -1044,17 +984,17 @@ function renderRegistre(){
   $("#s-wait").textContent=agents.filter(a=>a.status==="attente").length;
   keepFocus(()=>{
     const board=$("#board");board.replaceChildren();
-    if(!agents.length){board.append(el("div",{class:"state"},canWrite?"Aucun agent dans le registre. Ajoutez le premier avec le formulaire ci-dessous.":"Aucun agent dans le registre pour l'instant."));return}
+    if(!agents.length){board.append(el("div",{class:"state"},canWrite?"Aucun agent dans le registre. Ajoute le premier avec le formulaire ci-dessous.":"Aucun agent dans le registre pour l'instant."));return}
     const q=query.trim().toLowerCase();
     for(const g of [...GRADES].reverse()){
       const list=agents.filter(a=>a.grade===g.id&&(!q||String(a.name).toLowerCase().includes(q)||String(a.matricule||"").toLowerCase().includes(q))).sort((a,b)=>(a.order??99)-(b.order??99)||String(a.name).localeCompare(b.name));
       if(!list.length&&q)continue;
       const sec=el("section",{class:"grade"},
-        el("div",{class:"grade-head"},el("h2",{},insignia(g.id),g.label),el("span",{class:"count"},plural(list.length,"agent"))),
-        g.next&&(canWrite||critOf(g.id).length)?critPanel({key:g.id,title:"Critères pour passer "+g.next,label:g.label},canWrite):null);
-      const grid=el("div",{class:"roster"});
-      if(!list.length)grid.append(el("p",{class:"empty-entries"},"Aucun agent à ce grade."));
-      list.forEach(a=>grid.append(preview(a,null,{inGrade:true})));
+        el("div",{class:"grade-head"},el("h2",{},chev(g.chev),g.label),el("span",{class:"count"},plural(list.length,"agent"))),
+        g.next?critPanel({key:g.id,title:"À acquérir pour passer "+g.next,label:g.label},canWrite):null);
+      const grid=el("div",{class:"grid"});
+      if(!list.length)grid.append(el("div",{class:"empty-entries"},"Aucun agent à ce grade."));
+      list.forEach(a=>grid.append(preview(a)));
       sec.append(grid);board.append(sec);
     }
   });
@@ -1081,19 +1021,18 @@ const canCrit=key=>key.startsWith("f-")?canFormation():perm("edit");
 async function addCrit(key){
   if(!canCrit(key))return;
   const cu=critUI[key];const text=(cu.text||"").trim();if(!text)return;
-  try{await db.doc("criteria/"+key).set({items:[...critOf(key),{id:"c"+Date.now().toString(36),text}]});cu.text="";cu.open=true;toast("Ajouté à la liste")}catch(e){fail(e)}
+  try{await db.doc("criteria/"+key).set({items:[...critOf(key),{id:"c"+Date.now().toString(36),text}]});cu.text="";cu.open=true;toast("Ajouté")}catch(e){fail(e)}
 }
 async function delCrit(key,cid){
   if(!canCrit(key))return;
   const cu=critUI[key];
   if(cu.confirm!==cid){cu.confirm=cid;renderShell();setTimeout(()=>{cu.confirm=null;renderShell()},4000);return}
   cu.confirm=null;
-  try{await db.doc("criteria/"+key).set({items:critOf(key).filter(i=>i.id!==cid)});toast("Retiré de la liste")}catch(e){fail(e)}
+  try{await db.doc("criteria/"+key).set({items:critOf(key).filter(i=>i.id!==cid)});toast("Supprimé")}catch(e){fail(e)}
 }
 
 /* ---------- aperçu d'une fiche (clic = détail) ---------- */
-function preview(a,f,o){
-  o=o||{};
+function preview(a,f){
   const stO=STATUS.find(x=>x.id===a.status);
   const nR=entries.filter(e=>e.agentId===a.id).length,nB=blames.filter(b=>b.agentId===a.id).length;
   const fs=a.formations||{};
@@ -1112,16 +1051,16 @@ function preview(a,f,o){
   return el("article",{class:"agent preview"+(nB?" has-blame":""),tabindex:"0",role:"button","aria-label":"Ouvrir la fiche de "+a.name,onclick:open,onkeydown:ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();open()}}},
     el("div",{class:"agent-top"},
       el("div",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
-      el("div",{class:"agent-id"},rankLine(a,o.inGrade),el("h3",{},a.name),
+      el("div",{class:"agent-id"},el("div",{class:"rank"},gradeLabel(a.grade),a.matricule?el("span",{class:"mat"},"Matricule "+a.matricule):null),el("h3",{},a.name),
         a.supervisor&&agentName(a.supervisor)?el("div",{class:"sup-line"},"Superviseur : ",el("b",{},agentName(a.supervisor))):null)),
     prog,
     el("div",{class:"pv-foot"},
       stO?el("span",{class:"st-pill "+a.status},stO.label):null,
       nB?el("span",{class:"pill bad"},plural(nB,"blâme")):null,
-      nR?el("span",{class:"pill"},plural(nR,"remarque")):null,
+      el("span",{class:"pill"},plural(nR,"remarque")),
       (()=>{const l=ppas.filter(p=>p.agentId===a.id).sort((x,y)=>(y.createdAt||0)-(x.createdAt||0));return l.length?el("span",{class:"fchip "+(l[0].result==="ok"?"valide":"echec"),title:"Dernier PPA : "+(l[0].result==="ok"?"délivré":"refusé")+" le "+fmtDate(l[0].date)},"PPA"+(l[0].result==="ok"?" ✓":" ✕")):null})(),
-      FORMATIONS.filter(x=>fs[x.id]).map(x=>el("span",{class:"fchip "+fs[x.id].status,title:"Formation "+x.label+" : "+fsLabel(fs[x.id].status)},x.label+(fs[x.id].status==="valide"?" ✓":fs[x.id].status==="echec"?" ✕":"")))),
-    el("span",{class:"pv-open","aria-hidden":"true"}));
+      FORMATIONS.filter(x=>fs[x.id]).map(x=>el("span",{class:"fchip "+fs[x.id].status,title:"Formation "+x.label+" : "+fsLabel(fs[x.id].status)},x.label+(fs[x.id].status==="valide"?" ✓":fs[x.id].status==="echec"?" ✕":""))),
+      el("span",{class:"pv-open"},"Voir la fiche →")));
 }
 
 /* ---------- fiche détaillée ---------- */
@@ -1148,12 +1087,12 @@ function agentDetail(a,ctx,f){
   const nB=blames.filter(b=>b.agentId===a.id).length;
   wrap.append(el("div",{class:"agent-top"},
     el("div",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
-    el("div",{class:"agent-id"},rankLine(a,false),el("h3",{id:ctx==="dt"?"dt-name":null},a.name),stO?el("span",{class:"st-pill "+a.status},stO.label):null,
+    el("div",{class:"agent-id"},el("div",{class:"rank"},gradeLabel(a.grade),a.matricule?el("span",{class:"mat"},"Matricule "+a.matricule):null),el("h3",{id:ctx==="dt"?"dt-name":null},a.name),stO?el("span",{class:"st-pill "+a.status},stO.label):null,
       a.supervisor&&agentName(a.supervisor)?el("div",{class:"sup-line"},"Superviseur : ",el("b",{},agentName(a.supervisor))):null,
       a.lastPromotion?el("div",{class:"sup-line"},"Promu "+gradeLabel(a.lastPromotion.to)+(a.lastPromotion.date?" le "+fmtDate(a.lastPromotion.date):"")+(a.lastPromotion.by?" par ":""),a.lastPromotion.by?el("b",{},a.lastPromotion.by):null):null,
       a.interview?el("div",{class:"sup-line"},"Entretien : "+String(a.interview.score).replace(".",",")+"/"+(a.interview.max||20)+(a.interview.date?" · "+fmtDate(a.interview.date):"")+(a.interview.examiner?" · "+a.interview.examiner:"")):null,
       a.discord?el("div",{class:"sup-line"},"Discord : "+a.discord):null),
-    el("div",{class:"pills"},nB?el("span",{class:"pill bad"},plural(nB,"blâme")):null,agentEntries(a.id).length?el("span",{class:"pill"},plural(agentEntries(a.id).length,"remarque")):null)));
+    el("div",{class:"pills"},nB?el("span",{class:"pill bad"},plural(nB,"blâme")):null,el("span",{class:"pill"},plural(agentEntries(a.id).length,"remarque")))));
 
   // formation mise en avant quand on vient de l'onglet Formations
   if(f)wrap.append(formationBlock(a,f,ctx,true));
@@ -1222,7 +1161,7 @@ function agentDetail(a,ctx,f){
     wrap.append(el("div",{class:"agent-foot"},sel?el("label",lab,"Grade",sel):null,el("label",lab,"Superviseur",sup),
       ctx!=="me"?el("button",{class:"x"+(s.confirmAgent?" confirm":""),type:"button",onclick:()=>delAgent(ctx,a)},s.confirmAgent?"Confirmer le retrait (remarques supprimées)":"Retirer l'agent"):null));
   }else if(supOf(a)){
-    wrap.append(el("div",{class:"agent-foot"},el("span",{class:"ro"},"Vous supervisez cet agent")));
+    wrap.append(el("div",{class:"agent-foot"},el("span",{class:"ro"},"Tu supervises cet agent")));
   }
   return wrap;
 }
@@ -1299,7 +1238,7 @@ function remarkBlock(a,ctx){
   if(canFormation())FORMATIONS.filter(x=>(a.formations||{})[x.id]).forEach(x=>ctxs.push({id:x.id,label:"Formation "+x.label}));
   if(ctxs.length){
     if(s.rCtx==null||!ctxs.some(c=>c.id===s.rCtx))s.rCtx=ctxs[0].id;
-    const ta=el("textarea",{id:"t-"+ctx+a.id,placeholder:"Rédigez une remarque…","aria-label":"Remarque pour "+a.name,maxlength:"800"});
+    const ta=el("textarea",{id:"t-"+ctx+a.id,placeholder:"Écris une remarque…","aria-label":"Remarque pour "+a.name,maxlength:"800"});
     ta.value=s.text;ta.addEventListener("input",()=>{s.text=ta.value});
     ta.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();addEntry(ctx,a)}});
     const date=el("input",{type:"date",id:"d-"+ctx+a.id,"aria-label":"Date"});date.value=s.date;date.addEventListener("change",()=>{s.date=date.value});
@@ -1315,7 +1254,7 @@ async function setStatus(a,sid){
   if(!canEditAgent(a))return;
   const v=a.status===sid?null:sid;
   try{await db.doc("agents/"+a.id).update({status:v});toast(a.name+" : "+(v?STATUS.find(x=>x.id===v).label:"statut retiré"));
-    if(v)notify(a.id,"Votre statut de montée en grade est maintenant « "+STATUS.find(x=>x.id===v).label+" ».",a.id)}catch(e){fail(e)}
+    if(v)notify(a.id,"Ton statut de montée en grade est maintenant « "+STATUS.find(x=>x.id===v).label+" ».",a.id)}catch(e){fail(e)}
 }
 async function setMatricule(a,v){
   if(!perm("edit"))return;
@@ -1328,16 +1267,16 @@ async function setMatricule(a,v){
 async function setSupervisor(a,sid){
   if(!perm("edit"))return;
   try{await db.doc("agents/"+a.id).update({supervisor:sid||null});toast(sid?a.name+" supervisé par "+agentName(sid):"Superviseur retiré pour "+a.name);
-    if(sid){notify(sid,"Vous êtes maintenant l'officier superviseur de "+a.name+".",a.id);notify(a.id,"Votre officier superviseur est maintenant "+agentName(sid)+".",a.id)}}catch(e){fail(e)}
+    if(sid){notify(sid,"Tu es maintenant l'officier superviseur de "+a.name+".",a.id);notify(a.id,"Ton officier superviseur est maintenant "+agentName(sid)+".",a.id)}}catch(e){fail(e)}
 }
 async function addEntry(ctx,a){
   const s=st(ctx+a.id);const note=s.text.trim();const f=s.rCtx||"";
   if(f?!canFormation():!canEditAgent(a))return;
-  if(!note){toast("Rédigez une remarque avant d'enregistrer.");return}
+  if(!note){toast("Écris une remarque avant d'enregistrer.");return}
   const d={agentId:a.id,kind:"remarque",note,date:s.date||today(),createdAt:Date.now(),by:me.id,byName:me.name||me.id};
   if(f)d.formation=f;
   try{await db.collection("entries").add(d);s.text="";renderShell();toast("Remarque enregistrée pour "+a.name);
-    notify(a.id,(me.name||me.id)+" a ajouté une remarque"+(f?" (formation "+fLabel(f)+")":"")+" sur votre fiche : « "+note.slice(0,80)+(note.length>80?"…":"")+" »",a.id)}catch(e){fail(e)}
+    notify(a.id,(me.name||me.id)+" a ajouté une remarque"+(f?" (formation "+fLabel(f)+")":"")+" sur ta fiche : « "+note.slice(0,80)+(note.length>80?"…":"")+" »",a.id)}catch(e){fail(e)}
 }
 async function delEntry(ctx,aid,eid){
   const a=agents.find(x=>x.id===aid),e=entries.find(x=>x.id===eid);if(!a||!e)return;
@@ -1355,8 +1294,8 @@ async function promote(ctx,a){
   try{
     await db.doc("agents/"+a.id).update({grade:nextG.id,status:null,lastPromotion:{from:a.grade,to:nextG.id,by:me.name||me.id,date:today()}});
     toast(a.name+" monte au grade "+nextG.label);audit("Montée en grade",a.name+" : "+gradeLabel(a.grade)+" → "+nextG.label);
-    notify(a.id,"Félicitations : vous passez "+nextG.label+" (validé par "+(me.name||me.id)+").",a.id);
-    if(a.supervisor)notify(a.supervisor,a.name+", que vous supervisez, passe "+nextG.label+".",a.id);
+    notify(a.id,"Félicitations : tu passes "+nextG.label+" (validé par "+(me.name||me.id)+").",a.id);
+    if(a.supervisor)notify(a.supervisor,a.name+", que tu supervises, passe "+nextG.label+".",a.id);
   }catch(e){fail(e)}
 }
 async function changeGrade(a,g){if(!perm("admin"))return;try{await db.doc("agents/"+a.id).update({grade:g});toast(a.name+" → "+gradeLabel(g));audit("Grade corrigé",a.name+" : "+gradeLabel(a.grade)+" → "+gradeLabel(g))}catch(e){fail(e)}}
@@ -1378,8 +1317,8 @@ async function delAgent(ctx,a){
 async function enroll(a,f,trainer){
   if(!canFormation())return;
   try{await db.doc("agents/"+a.id).update({formations:{[f]:{status:"encours",since:today(),trainer:trainer||null,acquired:{}}}});toast(a.name+" inscrit en formation "+fLabel(f));
-    notify(a.id,"Vous êtes inscrit en formation "+fLabel(f)+(trainer?" avec "+agentName(trainer)+" comme formateur":"")+".",a.id);
-    if(trainer)notify(trainer,"Vous êtes le formateur de "+a.name+" pour la formation "+fLabel(f)+".",a.id)}catch(e){fail(e)}
+    notify(a.id,"Tu es inscrit en formation "+fLabel(f)+(trainer?" avec "+agentName(trainer)+" comme formateur":"")+".",a.id);
+    if(trainer)notify(trainer,"Tu es le formateur de "+a.name+" pour la formation "+fLabel(f)+".",a.id)}catch(e){fail(e)}
 }
 async function fToggle(a,f,cid,val){if(!canFormation())return;try{await db.doc("agents/"+a.id).update({formations:{[f]:{acquired:{[cid]:val}}}})}catch(e){fail(e)}}
 async function fStatus(a,f,sid){
@@ -1387,10 +1326,10 @@ async function fStatus(a,f,sid){
   const d={status:sid};
   if(sid==="valide"){d.validatedBy=me.name||me.id;d.validatedAt=today()}
   try{await db.doc("agents/"+a.id).update({formations:{[f]:d}});toast("Formation "+fLabel(f)+" : "+fsLabel(sid)+" pour "+a.name);
-    if(sid!=="encours")notify(a.id,"Votre formation "+fLabel(f)+" est "+(sid==="valide"?"validée":"marquée comme échouée")+".",a.id)}catch(e){fail(e)}
+    if(sid!=="encours")notify(a.id,"Ta formation "+fLabel(f)+" est "+(sid==="valide"?"validée":"marquée comme échouée")+".",a.id)}catch(e){fail(e)}
 }
 async function fTrainer(a,f,t){if(!canFormation())return;try{await db.doc("agents/"+a.id).update({formations:{[f]:{trainer:t||null}}});toast(t?"Formateur : "+agentName(t):"Formateur retiré");
-  if(t)notify(t,"Vous êtes le formateur de "+a.name+" pour la formation "+fLabel(f)+".",a.id)}catch(e){fail(e)}}
+  if(t)notify(t,"Tu es le formateur de "+a.name+" pour la formation "+fLabel(f)+".",a.id)}catch(e){fail(e)}}
 async function unenroll(ctx,a,f){
   if(!canFormation())return;
   const s=st(ctx+a.id),key="un-"+f;
@@ -1402,10 +1341,10 @@ async function unenroll(ctx,a,f){
 async function addBlame(ctx,a){
   if(!canBlame())return;
   const s=st(ctx+a.id);const reason=(s.blText||"").trim();
-  if(!reason){toast("Indiquez le motif du blâme.");return}
+  if(!reason){toast("Écris le motif du blâme.");return}
   try{await db.collection("blames").add({agentId:a.id,reason,date:s.blDate||today(),createdAt:Date.now(),by:me.name||me.id});s.blText="";renderShell();toast("Blâme donné à "+a.name);audit("Blâme donné",a.name+" : "+reason.slice(0,120));
-    notify(a.id,"Vous avez reçu un blâme : « "+reason.slice(0,100)+(reason.length>100?"…":"")+" »",a.id);
-    if(a.supervisor)notify(a.supervisor,a.name+", que vous supervisez, a reçu un blâme.",a.id)}catch(e){fail(e)}
+    notify(a.id,"Tu as reçu un blâme : « "+reason.slice(0,100)+(reason.length>100?"…":"")+" »",a.id);
+    if(a.supervisor)notify(a.supervisor,a.name+", que tu supervises, a reçu un blâme.",a.id)}catch(e){fail(e)}
 }
 async function delBlame(ctx,a,bid){
   if(!canBlame())return;
@@ -1422,23 +1361,23 @@ function renderFormations(){
   const inF=agents.filter(a=>(a.formations||{})[fd.id]);
   keepFocus(()=>{
     root.replaceChildren();
-    root.append(el("div",{class:"view-head"},el("div",{},el("h2",{},"Formation "+fd.label),
-      el("p",{class:"lede"},"Suivi de la formation : inscriptions, modules acquis et validation. Ouvrez une fiche pour consulter le dossier de l'agent.")),
+    root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Formations"),el("h2",{},"Formation "+fd.label),
+      el("p",{class:"lede"},"Inscris les agents, coche les modules acquis et valide la formation. Clique sur une fiche pour voir le détail de l'agent.")),
       el("div",{class:"stats"},
         el("div",{class:"stat"},el("b",{},String(inF.length)),el("span",{},"Inscrits")),
         el("div",{class:"stat warn"},el("b",{},String(inF.filter(a=>a.formations[fd.id].status==="encours").length)),el("span",{},"En formation")),
         el("div",{class:"stat good"},el("b",{},String(inF.filter(a=>a.formations[fd.id].status==="valide").length)),el("span",{},"Validées")),
         el("div",{class:"stat bad"},el("b",{},String(inF.filter(a=>a.formations[fd.id].status==="echec").length)),el("span",{},"Échouées")))));
-    root.append(el("div",{class:"filters subtabs",role:"group","aria-label":"Choisir la formation"},
+    root.append(el("div",{class:"filters",role:"group","aria-label":"Choisir la formation",style:"margin:0 0 16px"},
       FORMATIONS.map(x=>el("button",{class:"chip",type:"button","aria-pressed":String(x.id===fd.id),onclick:()=>{fView=x.id;renderFormations()}},x.label+" · "+agents.filter(a=>(a.formations||{})[x.id]).length))));
-    if(!can)root.append(el("div",{class:"notice"},"Vous pouvez consulter les formations. Seuls les administrateurs peuvent inscrire, cocher les modules et valider."));
+    if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter les formations. Seuls les administrateurs et le propriétaire peuvent inscrire, cocher les modules et valider."));
     root.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation.",ph:"Ajouter un module…"},can));
     if(can){
       const notIn=agents.filter(a=>!(a.formations||{})[fd.id]).sort((x,y)=>String(x.name).localeCompare(y.name));
       const sa=el("select",{id:"fe-agent","aria-label":"Agent à inscrire"},el("option",{value:""},"— Choisir un agent —"),agentOpts(notIn,null));
       const all=[...agents].sort((x,y)=>String(x.name).localeCompare(y.name));
       const st2=el("select",{id:"fe-trainer","aria-label":"Formateur"},el("option",{value:""},"— Formateur (optionnel) —"),agentOpts(all,null));
-      root.append(el("form",{class:"panel newagent",onsubmit:ev=>{ev.preventDefault();const a=agents.find(x=>x.id===sa.value);if(!a){toast("Choisissez un agent.");return}enroll(a,fd.id,st2.value)}},
+      root.append(el("form",{class:"panel newagent",onsubmit:ev=>{ev.preventDefault();const a=agents.find(x=>x.id===sa.value);if(!a){toast("Choisis un agent.");return}enroll(a,fd.id,st2.value)}},
         el("h3",{},"Inscrire"),sa,st2,el("button",{class:"primary",type:"submit"},"Inscrire en formation "+fd.label)));
     }
     const qi=el("input",{type:"search",id:"fq",placeholder:"Rechercher un agent…","aria-label":"Rechercher un agent",value:fQuery});
@@ -1450,7 +1389,7 @@ function renderFormations(){
       const list=inF.filter(a=>a.formations[fd.id].status===fsd.id&&(!q||String(a.name).toLowerCase().includes(q))).sort((x,y)=>String(x.name).localeCompare(y.name));
       if(!list.length)continue;
       const sec=el("section",{class:"grade"},el("div",{class:"grade-head"},el("h2",{},fsd.label),el("span",{class:"count"},plural(list.length,"agent"))));
-      const grid=el("div",{class:"roster"});list.forEach(a=>grid.append(preview(a,fd.id)));sec.append(grid);root.append(sec);
+      const grid=el("div",{class:"grid"});list.forEach(a=>grid.append(preview(a,fd.id)));sec.append(grid);root.append(sec);
     }
   });
 }
@@ -1488,8 +1427,8 @@ const EXAMS={
     ]
   },
   rookie:{
-    eyebrow:"Los Santos Police Academy",title:"Entretien Rookie",
-    lede:"20 questions de recrutement pour décider de l'admission du candidat comme Rookie. Chaque question indique les bons signes et les signaux d'alerte ; la note sur 20 se calcule automatiquement.",
+    eyebrow:"Los Santos Police Academy · Formulaire d'entretien",title:"Entretien Rookie",
+    lede:"20 questions de recrutement pour décider si on accepte le candidat comme Rookie. Pour chaque question : les bons signes et les signaux d'alerte. La note sur 20 se calcule toute seule.",
     fields:[{id:"name",label:"Nom du candidat (RP)",ph:"ex. John Carter"},{id:"discord",label:"Pseudo / Discord",ph:"ex. jcarter#0000"},{id:"examiner",label:"Examinateur (FTO)",ph:"ex. Sgt. Ramirez"}],
     max:20,pass:14,labels:{ok:"Convaincant",mid:"Moyen",ko:"Insuffisant"},okText:"Accepté",koText:"Refusé",reset:"Nouveau candidat",
     note:"Barème : Convaincant = 1 point, Moyen = 0,5, Insuffisant = 0. Seuil conseillé pour accepter : 14/20. Un signal d'alerte grave (corruption acceptée, envie de « tirer », mépris des collègues) peut justifier un refus même avec une bonne note.",
@@ -1527,8 +1466,8 @@ function buildExam(k){
     X.Q.forEach((it,i)=>{if(it.c!==cat)return;
       qs+=`<article class="q" id="${k}-q${i}"><div class="num">${String(i+1).padStart(2,"0")}</div><div class="q-body">
         <p class="q-text">${it.e?'<span class="elim">Éliminatoire</span>':""}${it.q}</p>
-        <div class="q-actions"><button class="reveal" type="button" data-i="${i}" aria-expanded="false" aria-controls="${k}-a${i}">Voir les repères</button><span class="spacer"></span>
-        <span class="rate-group" role="group" aria-label="Note de la question ${i+1}">${["ok","mid","ko"].map(r=>`<button class="rate ${r}" type="button" data-i="${i}" data-r="${r}" aria-pressed="false">${X.labels[r]}</button>`).join("")}</span></div>
+        <div class="q-actions"><button class="reveal" type="button" data-i="${i}" aria-expanded="false" aria-controls="${k}-a${i}">Voir quoi écouter</button><span class="spacer"></span>
+        ${["ok","mid","ko"].map(r=>`<button class="rate ${r}" type="button" data-i="${i}" data-r="${r}" aria-pressed="false">${X.labels[r]}</button>`).join("")}</div>
         <div class="answer" id="${k}-a${i}" hidden><div class="answer-grid"><div><h4 class="good">Bons signes</h4><ul>${it.g.map(x=>`<li>${x}</li>`).join("")}</ul></div><div><h4 class="bad">Signaux d'alerte</h4><ul>${it.b.map(x=>`<li>${x}</li>`).join("")}</ul></div></div></div>
       </div></article>`;});
     qs+=`</div></section>`;
@@ -1552,7 +1491,7 @@ function buildExam(k){
   $("#"+k+"-f-date").value=today();
   root.addEventListener("click",e=>{
     const rev=e.target.closest(".reveal");
-    if(rev){const a=$("#"+k+"-a"+rev.dataset.i);a.hidden=!a.hidden;rev.setAttribute("aria-expanded",String(!a.hidden));rev.textContent=a.hidden?"Voir les repères":"Masquer les repères";return}
+    if(rev){const a=$("#"+k+"-a"+rev.dataset.i);a.hidden=!a.hidden;rev.setAttribute("aria-expanded",String(!a.hidden));rev.textContent=a.hidden?"Voir quoi écouter":"Masquer la réponse";return}
     const rate=e.target.closest(".rate");
     if(rate){const i=+rate.dataset.i;ratings[k][i]=ratings[k][i]===rate.dataset.r?null:rate.dataset.r;updateExam(k);return}
     const chip=e.target.closest(".chip");
@@ -1565,7 +1504,7 @@ function buildExam(k){
     X.fields.forEach(f=>{if(f.id!=="examiner")$("#"+k+"-f-"+f.id).value=""});
     $("#"+k+"-f-date").value=today();
     root.querySelectorAll(".answer").forEach(a=>a.hidden=true);
-    root.querySelectorAll(".reveal").forEach(b=>{b.textContent="Voir les repères";b.setAttribute("aria-expanded","false")});
+    root.querySelectorAll(".reveal").forEach(b=>{b.textContent="Voir quoi écouter";b.setAttribute("aria-expanded","false")});
     updateExam(k);window.scrollTo({top:0});
   });
   updateExam(k);
@@ -1611,11 +1550,11 @@ function updateRookieCreate(){
   const t=$("#rk-create-txt"),b=$("#rk-create-btn");if(!t||!b)return;
   const r=rookieResult(),name=($("#rookie-f-name").value||"").trim();
   let msg,can=false;
-  if(!r.complete)msg="Notez toutes les questions pour pouvoir créer la fiche du candidat.";
+  if(!r.complete)msg="Note toutes les questions pour pouvoir créer la fiche du candidat.";
   else if(!r.ok)msg="Candidat refusé : pas de fiche à créer.";
-  else if(!name)msg="Candidat accepté : indiquez son nom en haut du formulaire pour créer sa fiche Rookie.";
+  else if(!name)msg="Candidat accepté : écris son nom en haut pour créer sa fiche Rookie.";
   else if(rkCreatedName&&rkCreatedName===name.toLowerCase())msg="Fiche Rookie créée pour "+name+".";
-  else{msg="Candidat accepté : vous pouvez créer sa fiche Rookie dans le registre.";can=true}
+  else{msg="Candidat accepté : crée sa fiche Rookie dans le registre.";can=true}
   t.textContent=msg;b.disabled=!can;
 }
 async function createRookieFiche(){
@@ -1629,7 +1568,7 @@ async function createRookieFiche(){
       discord:($("#rookie-f-discord").value||"").trim(),
       interview:{score:r.score,max:r.max,date:$("#rookie-f-date").value||today(),examiner:($("#rookie-f-examiner").value||"").trim()}});
     rkCreatedName=name.toLowerCase();toast("Fiche Rookie créée pour "+name);
-    {const sv=$("#rk-sup").value;if(sv)notify(sv,"Vous supervisez le nouveau Rookie "+name+".",null)}
+    {const sv=$("#rk-sup").value;if(sv)notify(sv,"Tu supervises le nouveau Rookie "+name+".",null)}
   }catch(e){fail(e)}
   updateRookieCreate();
 }
@@ -1716,10 +1655,10 @@ function updatePpaSave(){
   const r=ppaResult(),w=ppaWho();
   const key=JSON.stringify([w.type,w.agentId,normName(w.name),r.ratings]);
   let msg,can=false;
-  if(!w.name)msg=w.type==="agent"?"Choisissez l'agent en haut du questionnaire pour pouvoir enregistrer son résultat.":"Indiquez le nom du civil en haut du questionnaire pour pouvoir enregistrer son résultat.";
-  else if(!r.done)msg="Notez toutes les questions pour pouvoir enregistrer le résultat dans l'historique.";
+  if(!w.name)msg=w.type==="agent"?"Choisis l'agent en haut du questionnaire pour pouvoir enregistrer son résultat.":"Écris le nom du civil en haut du questionnaire pour pouvoir enregistrer son résultat.";
+  else if(!r.done)msg="Note toutes les questions pour pouvoir enregistrer le résultat dans l'historique.";
   else if(ppaSavedKey===key)msg="Résultat enregistré dans l'historique"+(w.type==="agent"?" et dans le registre de l'agent.":".");
-  else{msg=(r.ok?"Permis délivré":"Permis refusé")+" ("+String(r.score).replace(".",",")+"/"+r.max+(r.elim?", question éliminatoire ratée":"")+"). Enregistrez-le dans l'historique"+(w.type==="agent"?" et le registre de l'agent.":".");can=true}
+  else{msg=(r.ok?"Permis délivré":"Permis refusé")+" ("+String(r.score).replace(".",",")+"/"+r.max+(r.elim?", question éliminatoire ratée":"")+"). Enregistre-le dans l'historique"+(w.type==="agent"?" et le registre de l'agent.":".");can=true}
   t.textContent=msg;b.disabled=!can||!perm("ppa");
   const sw=$("#ppa-serial-wrap");if(sw)sw.hidden=!(can&&w.type==="civil"&&r.ok);
 }
@@ -1737,8 +1676,8 @@ async function savePpa(){
     const serial=($("#ppa-serial").value||"").trim();
     if(w.type==="civil"&&r.ok&&serial){await addCivilWeapon(w.name,serial,"");$("#ppa-serial").value=""}
     toast("PPA enregistré : "+(r.ok?"permis délivré":"permis refusé")+" pour "+w.name);
-    if(w.agentId){notify(w.agentId,"Votre test PPA : "+(r.ok?"permis délivré":"permis refusé")+" ("+fmtScore(d)+").",w.agentId);
-      const ag=agents.find(x=>x.id===w.agentId);if(ag&&ag.supervisor)notify(ag.supervisor,w.name+", que vous supervisez, a passé le PPA : "+(r.ok?"délivré":"refusé")+".",w.agentId)}
+    if(w.agentId){notify(w.agentId,"Ton test PPA : "+(r.ok?"permis délivré":"permis refusé")+" ("+fmtScore(d)+").",w.agentId);
+      const ag=agents.find(x=>x.id===w.agentId);if(ag&&ag.supervisor)notify(ag.supervisor,w.name+", que tu supervises, a passé le PPA : "+(r.ok?"délivré":"refusé")+".",w.agentId)}
   }catch(e){fail(e)}
   renderPpaExtras();
 }
@@ -1753,7 +1692,7 @@ function renderPpaHist(){
     list=list.filter(l=>!q||normName(l[0].agentId?agentName(l[0].agentId)||l[0].name:l[0].name).includes(q));
     list.sort((a,b)=>(b[0].createdAt||0)-(a[0].createdAt||0));
     $("#ppa-hist-count").textContent=plural(ppas.length,"passage")+" · "+plural(groups.size,"personne");
-    if(!ppas.length){root.append(el("div",{class:"state"},"Aucun PPA enregistré pour l'instant. Terminez un questionnaire puis cliquez sur « Enregistrer le résultat »."));return}
+    if(!ppas.length){root.append(el("div",{class:"state"},"Aucun PPA enregistré pour l'instant. Termine un questionnaire puis clique sur « Enregistrer le résultat »."));return}
     if(!list.length){root.append(el("div",{class:"state"},"Personne ne correspond à cette recherche."));return}
     list.forEach(l=>{
       const last=l[0],isAg=!!last.agentId&&agents.some(a=>a.id===last.agentId);
@@ -1848,11 +1787,11 @@ function renderCivils(){
   keepFocus(()=>{
     root.replaceChildren();
     root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Bureau des licences d'armes"),el("h2",{},"Civils"),
-      el("p",{class:"lede"},can?"Les civils titulaires du permis de port d'arme et les armes enregistrées à leur nom. Enregistrez un numéro de série avec le formulaire ou directement sur la fiche du civil. La recherche fonctionne aussi par numéro de série."
-        :"Les civils titulaires du permis de port d'arme et les armes enregistrées à leur nom. La recherche fonctionne aussi par numéro de série."),
-        can?null:el("span",{class:"ro"},"Lecture seule")),
+      el("p",{class:"lede"},can?"Les civils qui ont réussi le permis de port d'arme et les armes enregistrées à leur nom. Enregistre un numéro de série avec le formulaire ou sur la carte du civil. La recherche marche aussi avec un numéro de série."
+        :"Les civils qui ont réussi le permis de port d'arme et les armes enregistrées à leur nom. La recherche marche aussi avec un numéro de série."),
+        can?null:el("span",{class:"fchip"},"Lecture seule")),
       el("div",{class:"stats"},el("div",{class:"stat good"},el("b",{},String(rows.filter(r=>r.ppaOk).length)),el("span",{},"Permis valides")),el("div",{class:"stat"},el("b",{},String(nW)),el("span",{},"Armes enregistrées")))));
-    if(!can)root.append(el("div",{class:"notice"},"Vous pouvez consulter cette liste. Seuls les agents habilités au « Test PPA » peuvent ajouter ou retirer un numéro de série."));
+    if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter cette liste. Seuls ceux qui ont la permission « Test PPA » peuvent ajouter ou retirer un numéro de série."));
     const qi=el("input",{type:"search",id:"civ-q",placeholder:"Rechercher un civil ou un numéro de série…","aria-label":"Rechercher un civil ou un numéro de série",value:civQ});
     qi.addEventListener("input",()=>{civQ=qi.value;renderCivils()});
     if(can){
@@ -1865,7 +1804,7 @@ function renderCivils(){
       fn.addEventListener("input",()=>{nu.name=fn.value});fs.addEventListener("input",()=>{nu.serial=fs.value});fm.addEventListener("input",()=>{nu.model=fm.value});
       const go=async ev=>{ev.preventDefault();
         const n=nu.name.trim(),sn=nu.serial.trim();
-        if(!n||!sn){toast("Indiquez le nom du civil et le numéro de série.");return}
+        if(!n||!sn){toast("Écris le nom du civil et le numéro de série.");return}
         const owner=Object.values(civils).find(c=>(c.weapons||[]).some(w=>String(w.serial).toLowerCase()===sn.toLowerCase()));
         if(owner&&civKey(owner.name)!==civKey(n)){toast("Ce numéro de série est déjà enregistré au nom de "+owner.name+".");return}
         const pk=civKey(n),hasPpa=ppas.some(p=>!p.agentId&&civKey(p.name)===pk&&p.result==="ok");
@@ -1894,8 +1833,8 @@ function renderCivils(){
           u.confirm=null;delCivilWeapon(r.last.name,w.id)}},u.confirm===w.id?"Confirmer":"✕"):el("span")))));
       if(can){
         const sn=el("input",{id:"civ-sn-"+r.k,placeholder:"N° de série",maxlength:"40",autocomplete:"off","aria-label":"Numéro de série pour "+r.last.name,style:"font-family:var(--f-mono)"});sn.value=u.serial;sn.addEventListener("input",()=>{u.serial=sn.value});
-        const md=el("input",{id:"civ-md-"+r.k,placeholder:"Type (optionnel)",maxlength:"40","aria-label":"Type d'arme"});md.value=u.model;md.addEventListener("input",()=>{u.model=md.value});
-        const add=async()=>{const v=u.serial.trim();if(!v){toast("Indiquez le numéro de série.");return}
+        const md=el("input",{id:"civ-md-"+r.k,placeholder:"Arme (optionnel), ex. Pistolet",maxlength:"40","aria-label":"Type d'arme"});md.value=u.model;md.addEventListener("input",()=>{u.model=md.value});
+        const add=async()=>{const v=u.serial.trim();if(!v){toast("Écris le numéro de série.");return}
           try{if(await addCivilWeapon(r.last.name,v,u.model.trim())){u.serial="";u.model="";renderCivils()}}catch(e){fail(e)}};
         sn.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();add()}});
         card.append(el("div",{class:"add civ-add"},el("div",{class:"add-row"},sn,md,el("button",{type:"button",class:"primary",onclick:add},"Ajouter"))));
@@ -1916,7 +1855,7 @@ buildExam("ppa");buildExam("rookie");
   // onglets du Test PPA : Questionnaire / Cours / Historique
   const root=$("#v-ppa"),head=root.querySelector(".view-head");
   const exam=el("div",{id:"ppa-exam"});[...root.children].filter(c=>c!==head).forEach(c=>exam.append(c));
-  const tabs=el("div",{class:"filters subtabs",id:"ppa-tabs",role:"group","aria-label":"Partie du Test PPA"},
+  const tabs=el("div",{class:"filters",id:"ppa-tabs",role:"group","aria-label":"Partie du Test PPA",style:"margin:0 0 14px"},
     [["exam","Questionnaire"],["cours","Cours"],["hist","Historique"]].map(([t,l])=>el("button",{class:"chip",type:"button","data-t":t,"aria-pressed":String(t==="exam"),onclick:()=>setPpaTab(t)},l)));
   const cours=el("div",{id:"ppa-cours",hidden:true});cours.innerHTML=PPA_COURS;
   const q=el("input",{type:"search",id:"ppa-hq",placeholder:"Rechercher une personne…","aria-label":"Rechercher une personne"});
@@ -1969,19 +1908,19 @@ function renderAdmin(){
     const list=$("#acc-list");list.replaceChildren();
     const q=accQuery.trim().toLowerCase();
     const accs=[...accounts].filter(a=>!q||a.id.includes(q)||String(a.name||"").toLowerCase().includes(q)).sort((a,b)=>(b.uid===OWNER_UID)-(a.uid===OWNER_UID)||isOwnerAcc(b)-isOwnerAcc(a)||String(a.name||a.id).localeCompare(b.name||b.id));
-    if(!accounts.length)list.append(el("div",{class:"panel state"},"Aucun compte pour l'instant. Créez le premier avec le formulaire."));
+    if(!accounts.length)list.append(el("div",{class:"panel state"},"Aucun compte pour l'instant. Crée le premier avec le formulaire."));
     else if(!accs.length)list.append(el("div",{class:"panel state"},"Aucun compte ne correspond à cette recherche."));
     // regroupés par grade (fiche agent reliée), du plus haut au plus bas
     const groups=[];
     const own=accs.filter(isOwnerAcc);
-    if(own.length)groups.push({label:own.length>1?"Propriétaires":"Propriétaire",g:null,list:own});
+    if(own.length)groups.push({label:own.length>1?"Propriétaires":"Propriétaire",chev:0,list:own});
     const rest=accs.filter(a=>!isOwnerAcc(a));
     const gOf=a=>{const ag=agents.find(x=>x.id===a.agentId);return ag?ag.grade:null};
-    [...GRADES].reverse().forEach(g=>{const l=rest.filter(a=>gOf(a)===g.id);if(l.length)groups.push({label:g.label,g:g.id,list:l})});
+    [...GRADES].reverse().forEach(g=>{const l=rest.filter(a=>gOf(a)===g.id);if(l.length)groups.push({label:g.label,chev:g.chev,list:l})});
     const none=rest.filter(a=>!GRADES.some(g=>g.id===gOf(a)));
-    if(none.length)groups.push({label:"Sans fiche agent",g:null,list:none});
+    if(none.length)groups.push({label:"Sans fiche agent",chev:0,list:none});
     groups.forEach(gr=>{
-      list.append(el("div",{class:"grade-head acc-grade"},el("h2",{},gr.g?insignia(gr.g):null,gr.label),el("span",{class:"count"},plural(gr.list.length,"compte"))));
+      list.append(el("div",{class:"grade-head acc-grade"},el("h2",{},chev(gr.chev),gr.label),el("span",{class:"count"},plural(gr.list.length,"compte"))));
       gr.list.forEach(a=>list.append(accCard(a)));
     });
   });
@@ -1994,15 +1933,15 @@ function accCard(a){
   const c=el("article",{class:"acc"+(a.disabled&&!ownerAcc?" off":"")});
   c.append(el("div",{class:"acc-top"},
     el("div",{class:"mono-ini","aria-hidden":"true"},initials(a.name||a.id)),
-    el("div",{class:"agent-id"},el("h3",{},a.name||a.id),el("span",{class:"idtag"},el("code",{},"@"+a.id),ag?" · "+ag.name:"")),
+    el("div",{class:"agent-id"},el("h3",{},a.name||a.id),el("span",{class:"idtag"},"@"+a.id+(ag?" · "+ag.name:""))),
     el("div",{class:"pills"},
       ownerAcc?el("span",{class:"flag gold"},mainAcc?"Propriétaire":"Copropriétaire"):a.perms&&a.perms.admin?el("span",{class:"flag gold"},"Admin"):null,
-      self?el("span",{class:"flag"},"Vous"):null,
+      self?el("span",{class:"flag"},"Toi"):null,
       a.mustChange?el("span",{class:"flag"},"Mot de passe provisoire"):null,
       a.disabled?el("span",{class:"flag bad"},"Désactivé"):null)));
   const selfLock=self&&!isOwner;
   const privAcc=!!(a.perms&&(a.perms.admin||a.perms.pwview||a.perms.blame));
-  const sel=el("select",{id:"acc-ag-"+a.id,"aria-label":"Fiche agent de "+(a.name||a.id),disabled:selfLock,title:selfLock?"Seul un propriétaire peut modifier votre propre compte":false,onchange:ev=>saveAcc(a.id,{agentId:ev.target.value||null},"Fiche reliée")});
+  const sel=el("select",{id:"acc-ag-"+a.id,"aria-label":"Fiche agent de "+(a.name||a.id),disabled:selfLock,title:selfLock?"Seul un propriétaire peut modifier ton propre compte":false,onchange:ev=>saveAcc(a.id,{agentId:ev.target.value||null},"Fiche reliée")});
   agentOptions(sel,a.agentId);
   c.append(el("div",{class:"acc-row"},el("span",{class:"lbl"},"Fiche agent"),sel));
   if(mainAcc&&self){
@@ -2014,9 +1953,9 @@ function accCard(a){
   PERMS.forEach(p=>{
     const ownerOnlyLock=p.ownerOnly&&!isOwner;
     const on=ownerAcc||!!(a.perms&&a.perms[p.id]);const lock=ownerAcc||(self&&p.id==="admin")||ownerOnlyLock||selfLock;
-    const cb=el("input",{type:"checkbox",id:"acc-p-"+a.id+"-"+p.id,disabled:lock,title:lock?"Vous ne pouvez pas retirer votre propre accès administrateur":false});cb.checked=on;
+    const cb=el("input",{type:"checkbox",id:"acc-p-"+a.id+"-"+p.id,disabled:lock,title:lock?"Tu ne peux pas retirer ton propre accès administrateur":false});cb.checked=on;
     if(ownerOnlyLock)cb.title="Seul le propriétaire peut donner ou retirer ce rôle";
-    if(selfLock)cb.title="Seul un propriétaire peut modifier vos propres accès";
+    if(selfLock)cb.title="Seul un propriétaire peut modifier tes propres accès";
     if(ownerAcc)cb.title="Le propriétaire a toujours tous les accès";
     cb.addEventListener("change",()=>saveAcc(a.id,{perms:{...(a.perms||{}),[p.id]:cb.checked}},p.label+(cb.checked?" accordé":" retiré")));
     tg.append(el("label",{class:"toggle"+(on?" on":"")+(lock?" dis":""),for:cb.id,title:p.desc},cb,p.label));
@@ -2024,19 +1963,19 @@ function accCard(a){
   if(isMainOwner&&!mainAcc){
     const co=el("input",{type:"checkbox",id:"acc-co-"+a.id});co.checked=!!a.coowner;
     co.addEventListener("change",()=>saveAcc(a.id,{coowner:co.checked},co.checked?(a.name||a.id)+" est maintenant copropriétaire":(a.name||a.id)+" n'est plus copropriétaire"));
-    tg.append(el("label",{class:"toggle owner-toggle"+(a.coowner?" on":""),for:co.id,title:"Donne les mêmes droits que le propriétaire. Seul le propriétaire principal peut le donner ou le retirer."},co,"Copropriétaire"));
+    tg.append(el("label",{class:"toggle owner-toggle"+(a.coowner?" on":""),for:co.id,title:"Donne les mêmes droits que le propriétaire. Seul toi peux le donner ou le retirer."},co,"Copropriétaire"));
   }
   c.append(tg);
   if(canSeePw()){
     const known=pwv[a.id]&&pwv[a.id].pw;const shown=!!pwShow[a.id];
     const box=el("div",{class:"pwbox"},el("span",{class:"lbl"},"Mot de passe"));
-    if(mainAcc)box.append(el("small",{},self?"Votre mot de passe est géré par Firebase : il n'est enregistré nulle part en clair. Vous pouvez le changer dans « Ma fiche ».":"Le mot de passe du propriétaire n'est jamais visible."));
+    if(mainAcc)box.append(el("small",{},self?"Ton mot de passe est géré par Firebase : il n'est enregistré nulle part en clair. Tu peux le changer dans « Ma fiche ».":"Le mot de passe du propriétaire n'est jamais visible."));
     else if(known){
       box.append(...[el("code",{},shown?known:"••••••••"),
         el("button",{type:"button",onclick:()=>{pwShow[a.id]=!shown;renderAdmin()}},shown?"Masquer":"Afficher"),
-        a.mustChange?null:el("small",{},"L'agent l'a changé depuis : celui-ci n'est plus valable.")].filter(Boolean));
-    }else if(pwErr)box.append(el("small",{},isOwner?"Firebase refuse la lecture des mots de passe. Republiez les dernières règles (firestore.rules).":"Firebase refuse encore l'accès aux mots de passe : le propriétaire doit publier les dernières règles (firestore.rules) dans Firebase."));
-    else box.append(el("small",{},"Non enregistré : ce compte a été créé sans mot de passe provisoire visible. Réinitialisez son mot de passe pour en définir un nouveau."));
+        a.mustChange?null:el("small",{},"L'agent l'a changé depuis : celui-ci ne marche plus.")].filter(Boolean));
+    }else if(pwErr)box.append(el("small",{},isOwner?"Firebase refuse la lecture des mots de passe. Republie les dernières règles (firestore.rules).":"Firebase refuse encore l'accès aux mots de passe : le propriétaire doit publier les dernières règles (firestore.rules) dans Firebase."));
+    else box.append(el("small",{},"Pas enregistré : ce compte a été créé sans mot de passe provisoire visible. Pour le voir ici, recrée le compte avec un mot de passe provisoire."));
     c.append(box);
   }
   const manageable=!self&&!mainAcc&&(!a.coowner||isMainOwner);
@@ -2063,7 +2002,7 @@ function renderBulk(){
   const box=$("#bulk-box");const todo=agentsWithoutAccount();
   box.hidden=!perm("admin")||(!todo.length&&!bulkResult.length);
   if(box.hidden)return;
-  $("#bulk-txt").textContent=todo.length?plural(todo.length,"agent")+" du registre "+(todo.length>1?"n'ont":"n'a")+" pas encore de compte : "+todo.map(a=>a.name).join(", ")+". Le bouton crée pour chacun un identifiant « prénomnom » et un mot de passe provisoire, relié à sa fiche, sans permission particulière (vous pourrez en ajouter ensuite).":"Tous les agents du registre ont un compte.";
+  $("#bulk-txt").textContent=todo.length?plural(todo.length,"agent")+" du registre "+(todo.length>1?"n'ont":"n'a")+" pas encore de compte : "+todo.map(a=>a.name).join(", ")+". Le bouton crée pour chacun un identifiant « prénomnom » et un mot de passe provisoire, relié à sa fiche, sans permission particulière (tu pourras en ajouter ensuite).":"Tous les agents du registre ont un compte.";
   const b=$("#bulk-btn");b.hidden=!todo.length;b.disabled=bulkBusy;
   b.textContent=bulkBusy?"Création en cours…":bulkArmed?"Confirmer : créer "+plural(todo.length,"compte"):"Créer "+plural(todo.length,"compte");
   $("#bulk-out").hidden=!bulkResult.length;
@@ -2090,7 +2029,7 @@ async function bulkCreate(){
       audit("Compte créé (création groupée)","@"+login);
       try{await db.doc("pwview/"+login).set({pw,at:Date.now()})}catch(e){}
       taken.add(login);bulkResult.push({name:a.name,login,pw});
-    }catch(e){console.error(e);bulkResult.push({name:a.name,err:e&&e.code==="auth/too-many-requests"?"Trop de créations d'un coup : réessayez dans quelques minutes":"Échec ("+((e&&e.code)||"erreur")+")"})}
+    }catch(e){console.error(e);bulkResult.push({name:a.name,err:e&&e.code==="auth/too-many-requests"?"Trop de créations d'un coup : réessaie dans quelques minutes":"Échec ("+((e&&e.code)||"erreur")+")"})}
     renderBulk();
   }
   bulkBusy=false;$("#bulk-prog").textContent="";renderBulk();
@@ -2099,7 +2038,7 @@ async function bulkCreate(){
 $("#bulk-btn").addEventListener("click",bulkCreate);
 $("#bulk-copy").addEventListener("click",async()=>{
   const txt=bulkResult.filter(r=>!r.err).map(r=>r.name+" : identifiant "+r.login+" / mot de passe "+r.pw).join("\n");
-  try{await navigator.clipboard.writeText(txt);toast("Liste copiée")}catch(e){toast("Copie impossible : sélectionnez le tableau manuellement.")}
+  try{await navigator.clipboard.writeText(txt);toast("Liste copiée")}catch(e){toast("Copie impossible : sélectionne le tableau à la main.")}
 });
 
 // Réinitialisation : crée un nouveau compte Firebase pour le même identifiant avec un mot de passe
@@ -2107,7 +2046,7 @@ $("#bulk-copy").addEventListener("click",async()=>{
 async function resetPw(a){
   if(!perm("admin")||a.uid===OWNER_UID||(a.coowner&&!isMainOwner)||(me&&a.id===me.id))return;
   const u=accUI[a.id]||(accUI[a.id]={});const p=(u.pw||"").trim();
-  if(p.length<6){toast("Indiquez un mot de passe provisoire d'au moins 6 caractères.");return}
+  if(p.length<6){toast("Écris un mot de passe provisoire d'au moins 6 caractères.");return}
   if(!u.confirmReset){u.confirmReset=true;renderAdmin();clearTimeout(u.hr);u.hr=setTimeout(()=>{u.confirmReset=false;renderAdmin()},6000);return}
   u.confirmReset=false;u.resetting=true;renderAdmin();
   try{
@@ -2119,7 +2058,7 @@ async function resetPw(a){
     audit("Mot de passe réinitialisé","@"+a.id);
     if(a.uid&&a.uid!==uid){try{await db.doc("users/"+a.uid).delete()}catch(e){console.error(e)}}
     try{await db.doc("pwview/"+a.id).set({pw:p,at:Date.now()})}catch(e){}
-    u.pw="";toast("Mot de passe de @"+a.id+" réinitialisé. Transmettez-lui le nouveau mot de passe provisoire.");
+    u.pw="";toast("Mot de passe de @"+a.id+" réinitialisé. Transmets-lui le nouveau mot de passe provisoire.");
   }catch(e){
     if(e&&e.code==="auth/weak-password")toast("Mot de passe trop faible : 6 caractères minimum.");else fail(e);
   }finally{u.resetting=false;renderAdmin()}
@@ -2149,7 +2088,7 @@ $("#new-acc").addEventListener("submit",async ev=>{
     let uid;
     try{const cred=await createUserWithEmailAndPassword(auth2,emailOf(id),pw);uid=cred.user.uid;await signOut(auth2)}
     catch(e){
-      err.textContent=e&&e.code==="auth/email-already-in-use"?"Cet identifiant existe encore dans Firebase. Supprimez d'abord l'utilisateur dans la console Firebase (Authentication).":e&&e.code==="auth/weak-password"?"Mot de passe trop faible : 6 caractères minimum.":"Création impossible ("+((e&&e.code)||"erreur")+").";
+      err.textContent=e&&e.code==="auth/email-already-in-use"?"Cet identifiant existe encore dans Firebase. Supprime d'abord l'utilisateur dans la console Firebase (Authentication).":e&&e.code==="auth/weak-password"?"Mot de passe trop faible : 6 caractères minimum.":"Création impossible ("+((e&&e.code)||"erreur")+").";
       return;
     }
     const grade=$("#na-grade2").value||"rookie";
@@ -2162,7 +2101,7 @@ $("#new-acc").addEventListener("submit",async ev=>{
     audit("Compte créé","@"+id+(Object.keys(perms).filter(k=>perms[k]).length?" · accès : "+PERMS.filter(p=>perms[p.id]).map(p=>p.label).join(", "):""));
     try{await db.doc("pwview/"+id).set({pw,at:Date.now()})}catch(e){}
     ["#na-id","#na-dn","#na-pw"].forEach(s=>$(s).value="");PERMS.forEach(p=>$("#na-p-"+p.id).checked=false);$("#na-agent").value="";$("#na-grade2").value="rookie";
-    err.className="form-err form-ok";err.textContent="Compte @"+id+" créé. Transmettez-lui son identifiant et son mot de passe provisoire.";
+    err.className="form-err form-ok";err.textContent="Compte @"+id+" créé. Transmets-lui son identifiant et son mot de passe provisoire.";
   }catch(e){fail(e)}
   finally{$("#na-btn").disabled=false}
 });
@@ -2202,9 +2141,9 @@ $("#import-btn").addEventListener("click",async()=>{
 
 function fail(e){
   console.error(e);
-  if(e&&e.code==="permission-denied")toast(perm("admin")?"Firebase a refusé l'enregistrement. Vérifiez que les dernières règles (firestore.rules) sont bien publiées dans Firebase.":"Vous n'avez pas le droit d'effectuer cette modification.");
+  if(e&&e.code==="permission-denied")toast(perm("admin")?"Firebase a refusé l'enregistrement. Vérifie que les dernières règles (firestore.rules) sont bien publiées dans Firebase.":"Tu n'as pas le droit d'enregistrer cette modification.");
   else if(e&&e.code==="resource-exhausted")toast("Le quota gratuit de Firebase est atteint pour aujourd'hui.");
-  else toast("L'enregistrement a échoué. Réessayez dans un instant.");
+  else toast("L'enregistrement a échoué. Réessaie dans un instant.");
 }
 
 /* ---------- journal de sécurité ---------- */
@@ -2278,7 +2217,7 @@ function renderNotifs(){
   $("#notif-btn").setAttribute("aria-label",unread?"Notifications ("+unread+" non lues)":"Notifications");
   if($("#notif-panel").hidden)return;
   const list=$("#notif-list");list.replaceChildren();
-  if(!me||!me.agentId)list.append(el("div",{class:"notif-empty"},"Reliez votre compte à une fiche agent pour recevoir des notifications."));
+  if(!me||!me.agentId)list.append(el("div",{class:"notif-empty"},"Relie ton compte à une fiche agent pour recevoir des notifications."));
   else if(!notifs.length)list.append(el("div",{class:"notif-empty"},"Aucune notification pour l'instant."));
   else notifs.slice(0,40).forEach(n=>list.append(el("div",{class:"notif-row"},
     el("button",{type:"button",class:"notif-item"+(n.read?"":" unread"),onclick:()=>openNotif(n)},
@@ -2338,14 +2277,14 @@ function startListeners(){
     if(loaded.acc&&isMainOwner)ensureOwnerAccount();
     renderShell();
   },e=>{console.error(e);
-    if(e&&e.code==="permission-denied"&&authUser&&authUser.uid!==OWNER_UID){$("#l-err").textContent="Accès refusé : ce compte est désactivé ou n'est relié à aucun identifiant. Contactez un administrateur.";signOut(auth)}
-    else $("#l-err").textContent="Impossible de charger les comptes. Vérifiez les règles Firestore.";}));
+    if(e&&e.code==="permission-denied"&&authUser&&authUser.uid!==OWNER_UID){$("#l-err").textContent="Accès refusé : ce compte est désactivé ou n'est relié à aucun identifiant. Contacte un administrateur.";signOut(auth)}
+    else $("#l-err").textContent="Impossible de charger les comptes. Vérifie les règles Firestore.";}));
   unsubs.push(db.collection("agents").onSnapshot(s=>{agents=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>toast("Impossible de charger les agents.")));
   unsubs.push(db.collection("criteria").onSnapshot(s=>{criteria={};s.docs.forEach(d=>criteria[d.id]=d.data());renderShell()},()=>{}));
   unsubs.push(db.collection("civils").onSnapshot(s=>{civils={};s.docs.forEach(d=>civils[d.id]=d.data());renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("ppa").onSnapshot(s=>{ppas=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("blames").onSnapshot(s=>{blames=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>{}));
-  unsubs.push(db.collection("entries").onSnapshot(s=>{entries=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>toast("Impossible de charger les remarques.")));
+  unsubs.push(db.collection("entries").onSnapshot(s=>{entries=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>toast("Impossible de charger les notes.")));
 
 }
 /* ---------- déconnexion après 10 minutes d'inactivité ---------- */
@@ -2357,7 +2296,7 @@ function markActive(){lastAct=Date.now();if(lastAct-lastSaved>15000){lastSaved=l
 function idleLogout(){
   if(!authUser)return;
   signOut(auth);history.replaceState(null,"",location.pathname+location.search);
-  $("#l-err").textContent="Vous avez été déconnecté après 10 minutes d'inactivité. Reconnectez-vous.";
+  $("#l-err").textContent="Tu as été déconnecté après 10 minutes d'inactivité. Reconnecte-toi.";
 }
 setInterval(()=>{if(authUser&&Date.now()-lastAct>IDLE_MS)idleLogout()},15000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&authUser&&Date.now()-Math.max(lastAct,idleStore.get())>IDLE_MS)idleLogout()});
