@@ -196,7 +196,7 @@ service cloud.firestore {
       allow delete: if isMainOwner();
     }
 
-    // ---------- mots de passe provisoires ----------
+    // ---------- configuration ----------
     // configuration modifiable par les admins : formations ajoutées et questions ajoutées aux examens
     match /config/{id} {
       allow read: if active() || isOwner();
@@ -208,6 +208,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ---------- mots de passe provisoires ----------
     match /pwview/{login} {
       allow read: if hasRole('pwview');
       allow create, update: if can('admin') && (isOwner() || !accExists(login) || !privileged(acc(login)));
