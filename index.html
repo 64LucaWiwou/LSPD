@@ -3274,13 +3274,9 @@ const msgUnread=()=>msgsIn.filter(m=>!m.read).length;
 // fil de discussion avec un agent
 const msgThread=id=>[...msgsIn.filter(m=>m.from===id),...msgsOut.filter(m=>m.to===id)].sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
 // peut-on écrire à cet agent ? son superviseur, un Sergent ou plus, ses propres agents, ou n'importe qui si on est soi-même Sergent ou plus
+// tout le monde peut écrire à tout le monde (sauf à soi-même)
 function canWriteTo(a){
-  if(!me||!me.agentId||!a||a.id===me.agentId)return false;
-  const mine=agents.find(x=>x.id===me.agentId);
-  if(mine&&mine.supervisor===a.id)return true;
-  if(gIdx(a.grade)>=SUP_MIN)return true;
-  if(a.supervisor===me.agentId)return true;
-  return !!mine&&gIdx(mine.grade)>=SUP_MIN;
+  return !!(me&&me.agentId&&a&&a.id!==me.agentId);
 }
 async function sendMsg(){
   const a=agents.find(x=>x.id===ctSel);if(!a||!canWriteTo(a))return;
@@ -3303,7 +3299,7 @@ function renderContact(){
     const oldThread=root.querySelector(".ct-thread"),wasBottom=!oldThread||oldThread.scrollHeight-oldThread.scrollTop-oldThread.clientHeight<40;
     root.replaceChildren();
     root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Messagerie interne"),el("h2",{},"Contact"),
-      el("p",{class:"lede"},"Écris à ton superviseur attitré ou à un superviseur (Sergent et plus). Les messages arrivent en direct, avec une notification."))));
+      el("p",{class:"lede"},"Écris à n'importe quel agent : ton superviseur attitré, les superviseurs (Sergent et plus) ou tes collègues. Les messages arrivent en direct, avec une notification."))));
     if(!mine){root.append(el("div",{class:"notice"},"Ton compte n'est relié à aucune fiche agent : demande à un administrateur de faire le lien pour pouvoir envoyer et recevoir des messages."));return}
     const q=normName(ctQ),match=a=>!q||normName(a.name).includes(q)||normName(gradeLabel(a.grade)).includes(q);
     const mySup=mine.supervisor&&mine.supervisor!==mine.id?agents.find(x=>x.id===mine.supervisor):null;
@@ -3326,8 +3322,9 @@ function renderContact(){
       ...sec("Mon superviseur attitré",mySup?[mySup]:[]),
       ...sec("Conversations",convs.filter(a=>!mySup||a.id!==mySup.id)),
       ...sec("Superviseurs (Sergent et plus)",sups.filter(a=>!lastBy[a.id]&&(!mySup||a.id!==mySup.id))),
-      ...(gIdx(mine.grade)>=SUP_MIN?sec("Mes agents",myAgents.filter(a=>!lastBy[a.id])):[]),
-      !mySup&&!sups.length?el("p",{class:"sup-line"},"Aucun superviseur pour l'instant."):null));
+      ...sec("Mes agents",myAgents.filter(a=>!lastBy[a.id])),
+      ...sec("Tous les agents",agents.filter(a=>a.id!==mine.id&&!lastBy[a.id]&&(!mySup||a.id!==mySup.id)&&gIdx(a.grade)<SUP_MIN&&a.supervisor!==mine.id).sort(byLastName)),
+      agents.length<2?el("p",{class:"sup-line"},"Aucun autre agent pour l'instant."):null));
     // conversation ouverte
     const a=agents.find(x=>x.id===ctSel);
     const main=el("section",{class:"panel ct-main"});

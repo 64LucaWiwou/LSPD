@@ -228,11 +228,8 @@ service cloud.firestore {
     }
 
     // ---------- messagerie (onglet Contact) ----------
-    // on lit ses propres messages ; on écrit à son superviseur, à un Sergent ou plus, à ses agents,
-    // ou à n'importe qui si on est soi-même Sergent ou plus
-    function agentGrade(id) { return gi(get(/databases/$(database)/documents/agents/$(id)).data.grade); }
+    // chacun lit ses propres conversations et peut écrire à n'importe quel agent
     function otherOf(d) { return d.from == myAgent() ? d.to : d.from; }
-    function agentSup(id) { return get(/databases/$(database)/documents/agents/$(id)).data.get('supervisor', null); }
     match /messages/{id} {
       allow read: if active() && myAgent() != null && (resource.data.from == myAgent() || resource.data.to == myAgent());
       allow create: if active() && myAgent() != null &&
@@ -240,9 +237,7 @@ service cloud.firestore {
         request.resource.data.from == myAgent() && request.resource.data.to is string && request.resource.data.to != myAgent() &&
         exists(/databases/$(database)/documents/agents/$(request.resource.data.to)) &&
         str(request.resource.data.text, 1000) && request.resource.data.text.size() > 0 &&
-        str(request.resource.data.fromName, 60) && request.resource.data.read == false && request.resource.data.createdAt is number &&
-        (agentGrade(request.resource.data.to) >= 5 || myGradeIdx() >= 5 ||
-          agentSup(myAgent()) == request.resource.data.to || agentSup(request.resource.data.to) == myAgent());
+        str(request.resource.data.fromName, 60) && request.resource.data.read == false && request.resource.data.createdAt is number;
       allow update: if active() && myAgent() != null && (
         // le destinataire marque comme lu
         (resource.data.to == myAgent() && changed().hasOnly(['read']) && request.resource.data.read == true) ||
