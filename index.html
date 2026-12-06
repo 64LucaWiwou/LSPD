@@ -747,6 +747,11 @@ button.small{padding:5px 12px;font-size:.8rem}
 .ct-list{display:flex;flex-direction:column;gap:4px;overflow-y:auto;min-height:0;margin:0 -4px;padding:0 4px}
 .ct-list>*,.ct-thread>*,.mini-list>*,.sess-list>*,.req-list>*{flex:none}
 .ct-row .mono-ini{min-width:34px}
+/* liste des contacts : chaque ligne garde sa hauteur, quel que soit le navigateur */
+.ct-side .ct-list{display:block}
+.ct-side .ct-row{display:flex;flex-shrink:0;min-height:54px;height:auto;margin:0 0 6px;padding:9px 10px;overflow:visible}
+.ct-side .ct-h{display:block;margin:14px 0 6px}
+.ct-side .ct-txt b,.ct-side .ct-txt small{display:block;line-height:1.35}
 .ct-h{margin:10px 0 4px;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .ct-h:first-child{margin-top:0}
 .ct-row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:8px 10px;border-radius:12px;border:1px solid transparent;background:none;color:var(--fg);font:inherit;font-weight:400}
