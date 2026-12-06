@@ -722,6 +722,25 @@ button.small{padding:5px 12px;font-size:.8rem}
 .agent.preview.no-sup{border-color:rgba(255,92,92,.7);background:linear-gradient(145deg,rgba(80,16,20,.55),rgba(20,10,12,.9));box-shadow:inset 0 0 0 1px rgba(255,92,92,.25),0 18px 40px -24px rgba(255,60,60,.6)}
 .sup-missing{color:#ff7a7a!important;font-weight:700}
 /* contact */
+.ct-line{display:flex;align-items:center;gap:6px;position:relative}
+.ct-msg.me .ct-line{flex-direction:row-reverse}
+.ct-react-btn{opacity:0;padding:2px 7px;font-size:.78rem;border-radius:99px;min-height:0;line-height:1.4;transition:opacity .15s}
+.ct-msg:hover .ct-react-btn,.ct-react-btn:focus-visible,.ct-react-btn[aria-expanded=true]{opacity:1}
+@media (hover:none){.ct-react-btn{opacity:.7}}
+.ct-react-pick{position:absolute;bottom:calc(100% + 6px);z-index:5;display:flex;gap:2px;padding:5px;border-radius:99px;background:#1a1f2b;border:1px solid var(--stroke);box-shadow:0 12px 30px -10px rgba(0,0,0,.8)}
+.ct-msg.me .ct-react-pick{right:0}.ct-msg.them .ct-react-pick{left:0}
+.ct-react-pick button{background:none;border:0;padding:4px 6px;font-size:1.15rem;border-radius:99px;min-height:0;line-height:1;transition:transform .12s}
+.ct-react-pick button:hover{transform:scale(1.3)}
+.ct-react-pick button.on{background:rgba(224,180,74,.25)}
+.ct-reacts{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.ct-rc{padding:1px 8px;font-size:.82rem;border-radius:99px;min-height:0;line-height:1.5;background:rgba(255,255,255,.06);border:1px solid var(--stroke)}
+.ct-rc.mine{border-color:var(--gold);background:rgba(224,180,74,.15)}
+.ct-compose{position:relative}
+.ct-emo-btn{font-size:1.2rem;padding:6px 10px;align-self:flex-end;min-height:46px}
+.ct-emo-panel{position:absolute;bottom:calc(100% + 6px);left:12px;z-index:6;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:8px;border-radius:14px;background:#1a1f2b;border:1px solid var(--stroke);box-shadow:0 16px 40px -12px rgba(0,0,0,.85);max-width:calc(100% - 24px)}
+.ct-emo-panel button{background:none;border:0;padding:5px;font-size:1.25rem;border-radius:8px;min-height:0;line-height:1}
+.ct-emo-panel button:hover{background:rgba(255,255,255,.08)}
+
 .ct-layout{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:16px;height:calc(100vh - 380px);min-height:440px}
 .ct-side{display:flex;flex-direction:column;gap:10px;padding:12px;min-height:0}
 .ct-side input{width:100%}
@@ -3217,7 +3236,30 @@ function renderEquip(){
 }
 
 /* ---------- Contact : messagerie avec son superviseur et les superviseurs (Sergent et plus) ---------- */
-let msgsIn=[],msgsOut=[],msgAgent=null,msgUnsubs=[],ctSel=null,ctQ="",ctDraft={},ctScrollBottom=true;
+let msgsIn=[],msgsOut=[],msgAgent=null,msgUnsubs=[],ctSel=null,ctQ="",ctDraft={},ctScrollBottom=true,ctReactOpen=null,ctEmojiOpen=false;
+// réactions rapides et émojis du clavier
+const REACTS=["👍","❤️","😂","😮","😢","🙏","✅","🔥","👮"];
+const EMOJIS=["😀","😁","😂","🤣","😊","😉","😍","😎","🤔","😐","😅","😬","😢","😭","😡","🤯","😴","🥳","👍","👎","👏","🙏","💪","🤝","👋","👌","✌️","🫡","❤️","🔥","⭐","✅","❌","⚠️","❓","❗","🚓","🚨","👮","🚔","🔫","🛡️","📻","📋","📍","🕐","☕","🎉"];
+function insertEmoji(e){
+  const a=agents.find(x=>x.id===ctSel),t=$("#ct-text");if(!a||!t)return;
+  const st=t.selectionStart??t.value.length,en=t.selectionEnd??t.value.length;
+  t.value=t.value.slice(0,st)+e+t.value.slice(en);ctDraft[a.id]=t.value;
+  const pos=st+e.length;t.focus();t.setSelectionRange(pos,pos);
+}
+// une réaction par personne et par message ; recliquer la même la retire
+async function reactMsg(m,e){
+  if(!me||!me.agentId)return;ctReactOpen=null;
+  const cur=(m.reactions||{})[me.agentId];
+  try{await db.doc("messages/"+m.id).update({reactions:{[me.agentId]:cur===e?deleteField():e}})}catch(err){fail(err)}
+  renderContact();
+}
+function reactChips(m,myId){
+  const R=m.reactions||{},count={};Object.values(R).forEach(e=>{if(e)count[e]=(count[e]||0)+1});
+  const list=Object.keys(count);if(!list.length)return null;
+  return el("div",{class:"ct-reacts"},list.map(e=>el("button",{type:"button",class:"ct-rc"+(R[myId]===e?" mine":""),title:R[myId]===e?"Retirer ma réaction":"Réagir aussi",onclick:()=>reactMsg(m,e)},e+(count[e]>1?" "+count[e]:""))));
+}
+document.addEventListener("click",()=>{if(ctReactOpen||ctEmojiOpen){ctReactOpen=null;ctEmojiOpen=false;if(view==="contact")renderContact()}});
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&(ctReactOpen||ctEmojiOpen)){ctReactOpen=null;ctEmojiOpen=false;if(view==="contact")renderContact()}});
 const SUP_MIN=gIdx("sergent");
 function syncMsgListener(){
   const want=me&&me.agentId?me.agentId:null;
@@ -3297,14 +3339,21 @@ function renderContact(){
       const thread=el("div",{class:"ct-thread"},th.length?th.flatMap((m,i)=>{const prev=th[i-1],day=new Date(m.createdAt).toDateString(),newDay=!prev||new Date(prev.createdAt).toDateString()!==day;
         const d=new Date(m.createdAt),hm=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
         return[newDay?el("div",{class:"ct-day"},relDay(m.createdAt)):null,
-          el("div",{class:"ct-msg "+(m.from===mine.id?"me":"them")},el("div",{class:"ct-bubble"},m.text),
+          el("div",{class:"ct-msg "+(m.from===mine.id?"me":"them")},
+            el("div",{class:"ct-line"},el("div",{class:"ct-bubble"},m.text),
+              el("button",{type:"button",class:"ct-react-btn",title:"Réagir","aria-label":"Réagir à ce message","aria-expanded":String(ctReactOpen===m.id),onclick:ev=>{ev.stopPropagation();ctReactOpen=ctReactOpen===m.id?null:m.id;renderContact()}},"☺+"),
+              ctReactOpen===m.id?el("div",{class:"ct-react-pick",onclick:ev=>ev.stopPropagation()},REACTS.map(e=>el("button",{type:"button",class:(m.reactions||{})[mine.id]===e?"on":"",onclick:()=>reactMsg(m,e)},e))):null),
+            reactChips(m,mine.id),
             el("span",{class:"ct-meta"},hm+(m.from===mine.id?(m.read?" · lu":" · envoyé"):"")))]}):el("p",{class:"ct-empty"},"Aucun message pour l'instant. Écris le premier !"));
       main.append(thread);
       if(canWriteTo(a)){
         const ta=el("textarea",{id:"ct-text",maxlength:"1000",placeholder:"Écris ton message à "+a.name+"… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)","aria-label":"Message à "+a.name});
         ta.value=ctDraft[a.id]||"";ta.addEventListener("input",()=>{ctDraft[a.id]=ta.value});
         ta.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&!ev.shiftKey){ev.preventDefault();sendMsg()}});
-        main.append(el("div",{class:"ct-compose"},ta,el("button",{type:"button",class:"primary",onclick:sendMsg},"Envoyer")));
+        const emoBtn=el("button",{type:"button",class:"ct-emo-btn",title:"Ajouter un émoji","aria-label":"Ajouter un émoji","aria-expanded":String(ctEmojiOpen),onclick:ev=>{ev.stopPropagation();ctEmojiOpen=!ctEmojiOpen;renderContact();setTimeout(()=>{const t=$("#ct-text");if(t)t.focus()},0)}},"😊");
+        main.append(el("div",{class:"ct-compose"},
+          ctEmojiOpen?el("div",{class:"ct-emo-panel",onclick:ev=>ev.stopPropagation()},EMOJIS.map(e=>el("button",{type:"button",onmousedown:ev=>ev.preventDefault(),onclick:()=>insertEmoji(e)},e))):null,
+          emoBtn,ta,el("button",{type:"button",class:"primary",onclick:sendMsg},"Envoyer")));
       }else main.append(el("p",{class:"sup-line",style:"padding:10px 14px"},"Tu ne peux pas écrire à cet agent."));
       setTimeout(()=>{const t=root.querySelector(".ct-thread");if(t&&(ctScrollBottom||wasBottom))t.scrollTop=t.scrollHeight;ctScrollBottom=false},0);
       if(view==="contact")markThreadRead(a.id);
@@ -3955,12 +4004,18 @@ async function resetPw(a){
     await db.doc("users/"+uid).set({login:a.id});
     await db.doc("logins/"+a.id).set({email});
     audit("Mot de passe réinitialisé","@"+a.id);
-    if(a.uid&&a.uid!==uid){try{await db.doc("users/"+a.uid).delete()}catch(e){console.error(e)}}
+    if(a.uid&&a.uid!==uid){try{await db.doc("users/"+a.uid).delete()}catch(e){console.error(e)}queueAuthDelete(a.uid,a.id,"ancien mot de passe (réinitialisé)")}
     try{await db.doc("pwview/"+a.id).set({pw:p,at:Date.now()})}catch(e){}
     u.pw="";toast("Mot de passe de @"+a.id+" réinitialisé. Transmets-lui le nouveau mot de passe provisoire.");
   }catch(e){
     if(e&&e.code==="auth/weak-password")toast("Mot de passe trop faible : 6 caractères minimum.");else fail(e);
   }finally{u.resetting=false;renderAdmin()}
+}
+// Firebase Authentication ne peut être nettoyé que côté serveur : on dépose une demande,
+// traitée toutes les 10 minutes par GitHub Actions (scripts/auth-cleanup.mjs)
+function queueAuthDelete(uid,login,reason){
+  if(!uid||uid===OWNER_UID)return;
+  db.doc("authDeletions/"+uid).set({uid,login,reason,by:me.name||me.id,at:Date.now()}).catch(e=>console.error(e));
 }
 async function delAcc(a){
   if(!perm("admin")||(me&&a.id===me.id)||a.uid===OWNER_UID||(a.coowner&&!isMainOwner))return;
@@ -3968,7 +4023,7 @@ async function delAcc(a){
   if(!u.confirmDel){u.confirmDel=true;renderAdmin();setTimeout(()=>{u.confirmDel=false;renderAdmin()},4000);return}
   try{
     await db.doc("accounts/"+a.id).delete();
-    if(a.uid){try{await db.doc("users/"+a.uid).delete()}catch(e){}}
+    if(a.uid){try{await db.doc("users/"+a.uid).delete()}catch(e){}queueAuthDelete(a.uid,a.id,"compte supprimé")}
     try{await db.doc("pwview/"+a.id).delete()}catch(e){}
     try{await db.doc("logins/"+a.id).delete()}catch(e){}
     delete accUI[a.id];toast("Compte @"+a.id+" supprimé.");audit("Compte supprimé","@"+a.id+" ("+(a.name||a.id)+")");
@@ -3987,7 +4042,7 @@ $("#new-acc").addEventListener("submit",async ev=>{
     let uid;
     try{const cred=await createUserWithEmailAndPassword(auth2,emailOf(id),pw);uid=cred.user.uid;await signOut(auth2)}
     catch(e){
-      err.textContent=e&&e.code==="auth/email-already-in-use"?"Cet identifiant existe encore dans Firebase. Supprime d'abord l'utilisateur dans la console Firebase (Authentication).":e&&e.code==="auth/weak-password"?"Mot de passe trop faible : 6 caractères minimum.":"Création impossible ("+((e&&e.code)||"erreur")+").";
+      err.textContent=e&&e.code==="auth/email-already-in-use"?"Cet identifiant existe encore dans Firebase (compte supprimé il y a peu). Il est libéré automatiquement dans les 10 minutes : réessaie ensuite.":e&&e.code==="auth/weak-password"?"Mot de passe trop faible : 6 caractères minimum.":"Création impossible ("+((e&&e.code)||"erreur")+").";
       return;
     }
     const grade=$("#na-grade2").value||"rookie";
