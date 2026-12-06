@@ -522,7 +522,7 @@ html{scroll-behavior:smooth}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}}
 .rise .bar i{animation:grow .9s var(--ease) .25s both;transform-origin:left}
 @keyframes grow{from{transform:scaleX(0)}}
-.hero{view-transition-name:entete}.tabs{view-transition-name:onglets}
+.hero{view-transition-name:entete;z-index:30}.tabs{view-transition-name:onglets}
 ::view-transition-old(root){animation:vtOut .18s ease both}
 ::view-transition-new(root){animation:vtIn .32s var(--ease) both}
 @keyframes vtOut{to{opacity:0;transform:translateY(-6px)}}
