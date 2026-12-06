@@ -1424,7 +1424,7 @@ function renderShellNow(){
   isMainOwner=!!authUser&&authUser.uid===OWNER_UID;
   isOwner=isMainOwner||(!!authUser&&accounts.some(a=>a.uid===authUser.uid&&a.coowner===true&&!a.disabled));
   me=currentAccount();
-  if(authUser&&me)ensureSessListeners();
+  if(authUser&&me){ensureSessListeners();schedulePpaSync()}
   if(authUser&&!isMainOwner&&loaded.acc&&!me){
     $("#l-err").textContent="Ce compte est désactivé ou n'existe plus. Contacte un administrateur.";
     signOut(auth);
@@ -2108,6 +2108,32 @@ async function delBlame(ctx,a,bid){
 }
 
 /* ---------- formations créées par les admins ---------- */
+/* formation « PPA » : validée automatiquement pour chaque agent qui a réussi son PPA.
+   Fait par le navigateur d'un administrateur connecté (les seuls à pouvoir modifier les formations). */
+let ppaSyncT=null,ppaSyncBusy=false;
+const ppaFormationId=()=>{const f=FORMATIONS.find(x=>normName(x.label)==="ppa");return f?f.id:null};
+function schedulePpaSync(){
+  if(!me||!canFormation()||!loaded.ag||!loaded.ppa||!loaded.cfg||ppaSyncBusy)return;
+  clearTimeout(ppaSyncT);ppaSyncT=setTimeout(syncPpaFormation,2500);
+}
+async function syncPpaFormation(){
+  if(!me||!canFormation()||ppaSyncBusy)return;
+  // titulaires : agents avec au moins un PPA réussi (le plus récent réussi sert de date)
+  const okBy=new Map();
+  ppas.filter(p=>p.result==="ok").forEach(p=>{const a=ppaAgentOf(p);if(!a)return;const cur=okBy.get(a);if(!cur||(p.createdAt||0)>(cur.createdAt||0))okBy.set(a,p)});
+  const todo=agents.filter(a=>{if(!okBy.has(a.id))return false;const fid=ppaFormationId(),st=fid&&(a.formations||{})[fid];return !st||st.status==="encours"});
+  if(!todo.length)return;
+  ppaSyncBusy=true;
+  try{
+    let fid=ppaFormationId();
+    if(!fid){fid="ppa";await db.doc("config/formations").set({items:[...cfg.formations.filter(f=>f.id!=="ppa"),{id:"ppa",label:"PPA"}]});audit("Formation créée","PPA (automatique)")}
+    for(const a of todo){const p=okBy.get(a.id),cur=(a.formations||{})[fid];
+      await db.doc("agents/"+a.id).update({formations:{[fid]:{status:"valide",since:(cur&&cur.since)||p.date||today(),trainer:(cur&&cur.trainer)||null,acquired:(cur&&cur.acquired)||{},
+        validatedBy:p.examiner||"PPA réussi",validatedAt:p.date||today()}}});
+    }
+    audit("Formation PPA validée automatiquement",todo.map(a=>a.name).join(", ").slice(0,190));
+  }catch(e){console.error(e)}finally{ppaSyncBusy=false}
+}
 async function addFormation(){
   if(!canFormation())return;
   const name=fNewName.trim().slice(0,40);
@@ -4392,7 +4418,7 @@ document.addEventListener("pointerdown",e=>{
  const upd=()=>{q=false;const h=document.documentElement.scrollHeight-innerHeight;bar.style.width=(h>0?Math.min(100,scrollY/h*100):0)+"%"};
  addEventListener("scroll",()=>{if(!q){q=true;requestAnimationFrame(upd)}},{passive:true});addEventListener("resize",upd)}
 /* ---------- démarrage ---------- */
-function stopListeners(){msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];feedback=[];sess.ppa=[];sess.rookie=[];curSess.ppa=null;curSess.rookie=null;sessSub.ppa=sessSub.rookie=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];feedback=[];sess.ppa=[];sess.rookie=[];curSess.ppa=null;curSess.rookie=null;sessSub.ppa=sessSub.rookie=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;loaded.ag=loaded.ppa=loaded.cfg=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
@@ -4414,12 +4440,12 @@ function startListeners(){
   },e=>{console.error(e);
     if(e&&e.code==="permission-denied"&&authUser&&authUser.uid!==OWNER_UID){$("#l-err").textContent="Accès refusé : ce compte est désactivé ou n'est relié à aucun identifiant. Contacte un administrateur.";signOut(auth)}
     else $("#l-err").textContent="Impossible de charger les comptes. Vérifie les règles Firestore.";}));
-  unsubs.push(db.collection("agents").onSnapshot(s=>{agents=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>toast("Impossible de charger les agents.")));
+  unsubs.push(db.collection("agents").onSnapshot(s=>{agents=s.docs.map(d=>({id:d.id,...d.data()}));if(!s.metadata.fromCache)loaded.ag=true;renderShell()},()=>toast("Impossible de charger les agents.")));
   unsubs.push(db.collection("criteria").onSnapshot(s=>{criteria={};s.docs.forEach(d=>criteria[d.id]=d.data());renderShell()},()=>{}));
   unsubs.push(db.collection("civils").onSnapshot(s=>{civils={};s.docs.forEach(d=>civils[d.id]=d.data());renderShell()},e=>console.error(e)));
-  unsubs.push(db.collection("ppa").onSnapshot(s=>{ppas=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));
+  unsubs.push(db.collection("ppa").onSnapshot(s=>{ppas=s.docs.map(d=>({id:d.id,...d.data()}));if(!s.metadata.fromCache)loaded.ppa=true;renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("blames").onSnapshot(s=>{blames=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>{}));
-  unsubs.push(db.collection("config").onSnapshot(s=>{
+  unsubs.push(db.collection("config").onSnapshot(s=>{if(!s.metadata.fromCache)loaded.cfg=true;
     cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[]};defconCur=null;defconState={current:null,until:null};
     s.docs.forEach(d=>{const x=d.data()||{};if(Array.isArray(x.items))cfg[d.id]=x.items;if(d.id==="defcon")defconState={current:[1,2,3,4,5].includes(x.current)?x.current:null,until:typeof x.until==="number"?x.until:null}});
     FORMATIONS=[...BASE_FORMATIONS,...cfg.formations.filter(f=>f&&f.id&&f.label)];
