@@ -549,6 +549,40 @@ html{scroll-behavior:smooth}
   .crit::details-content,.audit-box::details-content{block-size:0;overflow-y:clip;transition:block-size .35s var(--ease),content-visibility .35s allow-discrete}
   .crit[open]::details-content,.audit-box[open]::details-content{block-size:auto}
 }
+
+/* ═══ effets visuels ═══ */
+.chip[aria-pressed="true"]:hover:not(:disabled){background:linear-gradient(135deg,var(--gold),var(--gold-2));color:#1a1405;border-color:transparent}
+.adm-tabs{margin:0 0 22px}
+.adm-sec+.adm-sec{margin-top:10px}
+#scroll-prog{position:fixed;left:0;top:0;height:3px;width:0;z-index:70;background:linear-gradient(90deg,var(--gold-2),var(--gold),#f3dc9a);box-shadow:0 0 12px var(--gold);pointer-events:none;transition:width .1s linear}
+button:not(.notif-btn),.tab,.chip{position:relative;overflow:hidden;isolation:isolate}
+.ripple{position:absolute;border-radius:50%;background:currentColor;opacity:.28;transform:scale(0);pointer-events:none;z-index:-1;animation:ripple .6s ease-out forwards}
+@keyframes ripple{to{transform:scale(1);opacity:0}}
+button.primary::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);transform:translateX(-120%);pointer-events:none}
+button.primary:hover:not(:disabled)::after{transition:transform .7s ease;transform:translateX(120%)}
+.view-head h2{background:linear-gradient(110deg,#fff 15%,#f3dc9a 35%,var(--gold) 50%,#f3dc9a 65%,#fff 85%);background-size:250% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 7s linear infinite}
+@keyframes shimmer{from{background-position:120% 0}to{background-position:-130% 0}}
+.badge{animation:float 6s ease-in-out infinite;transition:transform .6s var(--spring)}
+.badge:hover{transform:rotate(-12deg) scale(1.08)}
+@keyframes float{50%{translate:0 -3px}}
+.notif-btn.has-unread svg{animation:ring 3s ease-in-out infinite;transform-origin:50% 10%}
+@keyframes ring{0%,70%,100%{transform:rotate(0)}74%{transform:rotate(16deg)}78%{transform:rotate(-14deg)}82%{transform:rotate(10deg)}86%{transform:rotate(-6deg)}90%{transform:rotate(3deg)}}
+.notif-count{animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,107,107,0)}0%{box-shadow:0 0 0 0 rgba(255,107,107,.55)}}
+.stat{transition:transform .35s var(--spring),border-color .3s,box-shadow .3s}
+.stat:hover{transform:translateY(-4px);border-color:rgba(224,180,74,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 18px 40px -18px rgba(224,180,74,.4)}
+.panel,.acc,.crit{transition:border-color .3s,box-shadow .3s}
+.panel:hover,.acc:hover{border-color:rgba(255,255,255,.2)}
+.mono-ini{transition:transform .4s var(--spring)}
+.preview:hover .mono-ini,.acc:hover .mono-ini{transform:scale(1.1) rotate(-6deg)}
+.tab:not([aria-current="page"])::after{content:"";position:absolute;left:50%;right:50%;bottom:4px;height:2px;border-radius:2px;background:var(--gold);transition:left .3s var(--ease),right .3s var(--ease)}
+.tab:not([aria-current="page"]):hover::after{left:16px;right:16px}
+input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
+@keyframes focusGlow{from{box-shadow:0 0 0 0 rgba(224,180,74,.45)}}
+.check input{transition:transform .25s var(--spring)}
+.check input:checked{transform:scale(1.15)}
+.toast{animation:toastIn .45s var(--spring)}
+.login-card{animation:rise .7s var(--ease) both}
 /* apparition douce des vues */
 .view:not([hidden]),.login:not([hidden]){animation:viewIn .5s var(--ease)}
 @keyframes viewIn{from{opacity:0;transform:translateY(12px)}}
@@ -671,6 +705,16 @@ html{scroll-behavior:smooth}
     <div class="view-head">
       <div><p class="eyebrow">Accès restreint</p><h2>Panel administration</h2><p class="lede">Crée les identifiants, relie chaque compte à sa fiche agent et choisis ce que chacun peut faire.</p></div>
     </div>
+    <div class="filters adm-tabs" id="adm-tabs" role="group" aria-label="Partie de l'administration">
+      <button class="chip" type="button" data-t="comptes" aria-pressed="true">Comptes et accès</button>
+      <button class="chip" type="button" data-t="contenu" aria-pressed="false">Questions et formations</button>
+    </div>
+    <div id="adm-contenu" hidden>
+      <section class="adm-sec"><h2 class="section-title"><span class="stag">Formations</span>Formations et modules</h2><div id="f-admin"></div></section>
+      <section class="adm-sec"><h2 class="section-title"><span class="stag">Test PPA</span>Questions du Test PPA</h2><div id="ppa-qadmin"></div></section>
+      <section class="adm-sec"><h2 class="section-title"><span class="stag">Entretien Rookie</span>Questions de l'entretien Rookie</h2><div id="rookie-qadmin"></div></section>
+    </div>
+    <div id="adm-comptes">
     <section class="panel bulk" id="bulk-box" hidden>
       <h3>Comptes des agents déjà enregistrés</h3>
       <p class="bulk-txt" id="bulk-txt"></p>
@@ -713,6 +757,7 @@ html{scroll-behavior:smooth}
         <p class="foot-note">Un nouveau compte doit changer son mot de passe à la première connexion. Les mots de passe sont gérés par Firebase. Si quelqu'un a oublié son mot de passe, utilise « Réinitialiser le mot de passe » sur sa carte : il reçoit un nouveau mot de passe provisoire et devra le changer à sa prochaine connexion. « Panel administration » donne aussi tous les autres accès, sauf les rôles « Blâmes » et « Voir les mots de passe », qui se donnent à part.</p>
       </section>
     </div>
+    </div>
   </main>
 </div>
 <div class="modal" id="detail" hidden role="dialog" aria-modal="true" aria-labelledby="dt-name">
@@ -722,6 +767,7 @@ html{scroll-behavior:smooth}
   </div>
 </div>
 <div class="toast" id="toast" hidden></div>
+<div id="scroll-prog" aria-hidden="true"></div>
 
 <script>
 /* Sécurité : le site refuse d'être affiché à l'intérieur d'un autre site (piège à clics) */
@@ -1435,17 +1481,17 @@ async function addFormation(){
   if(FORMATIONS.some(f=>normName(f.label)===normName(name))){toast("La formation "+name+" existe déjà.");return}
   if(cfg.formations.length>=30){toast("30 formations ajoutées au maximum.");return}
   const id="x"+Date.now().toString(36);
-  try{await db.doc("config/formations").set({items:[...cfg.formations,{id,label:name}]});fNewName="";fView=id;toast("Formation "+name+" créée");audit("Formation créée",name)}catch(e){fail(e)}
+  try{await db.doc("config/formations").set({items:[...cfg.formations,{id,label:name}]});fNewName="";fView=id;admF=id;toast("Formation "+name+" créée");audit("Formation créée",name)}catch(e){fail(e)}
 }
 async function delFormation(id){
   if(!canFormation()||!isCustomF(id))return;
-  if(fDelArmed!==id){fDelArmed=id;renderFormations();setTimeout(()=>{if(fDelArmed===id){fDelArmed=null;renderFormations()}},5000);return}
+  if(fDelArmed!==id){fDelArmed=id;renderShell();setTimeout(()=>{if(fDelArmed===id){fDelArmed=null;renderShell()}},5000);return}
   fDelArmed=null;const label=fLabel(id);
   try{
     for(const a of agents.filter(x=>(x.formations||{})[id]))await db.doc("agents/"+a.id).update({formations:{[id]:deleteField()}});
     await db.doc("config/formations").set({items:cfg.formations.filter(f=>f.id!==id)});
     try{await db.doc("criteria/"+fKey(id)).delete()}catch(e){}
-    fView=BASE_FORMATIONS[0].id;toast("Formation "+label+" supprimée");audit("Formation supprimée",label);
+    fView=BASE_FORMATIONS[0].id;admF=fView;toast("Formation "+label+" supprimée");audit("Formation supprimée",label);
   }catch(e){fail(e)}
 }
 
@@ -1466,16 +1512,8 @@ function renderFormations(){
     root.append(el("div",{class:"filters",role:"group","aria-label":"Choisir la formation",style:"margin:0 0 16px"},
       FORMATIONS.map(x=>el("button",{class:"chip",type:"button","aria-pressed":String(x.id===fd.id),onclick:()=>{fView=x.id;renderFormations()}},x.label+" · "+agents.filter(a=>(a.formations||{})[x.id]).length))));
     if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter les formations. Seuls les administrateurs et le propriétaire peuvent inscrire, cocher les modules et valider."));
-    root.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation.",ph:"Ajouter un module…"},can));
-    if(can){
-      const ni=el("input",{id:"f-new-name",placeholder:"Nom de la nouvelle formation",maxlength:"40","aria-label":"Nom de la nouvelle formation"});ni.value=fNewName;
-      ni.addEventListener("input",()=>{fNewName=ni.value});
-      ni.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();addFormation()}});
-      root.append(el("div",{class:"panel newagent f-manage"},el("h3",{},"Gérer les formations"),ni,
-        el("button",{type:"button",class:"primary",onclick:addFormation},"Créer la formation"),
-        isCustomF(fd.id)?el("button",{type:"button",class:"x"+(fDelArmed===fd.id?" confirm":""),onclick:()=>delFormation(fd.id)},
-          fDelArmed===fd.id?"Confirmer : supprimer « "+fd.label+" » et ses inscriptions":"Supprimer la formation "+fd.label):null));
-    }
+    root.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation."},false));
+    if(can)root.append(el("p",{class:"sup-line",style:"margin:-6px 0 16px"},"Pour créer une formation ou modifier ses modules : Administration › Questions et formations."));
     if(can){
       const notIn=agents.filter(a=>!(a.formations||{})[fd.id]).sort((x,y)=>String(x.name).localeCompare(y.name));
       const sa=el("select",{id:"fe-agent","aria-label":"Agent à inscrire"},el("option",{value:""},"— Choisir un agent —"),agentOpts(notIn,null));
@@ -1667,7 +1705,7 @@ function buildExam(k){
         ${Object.entries(X.CATS).map(([id,c])=>`<button class="chip" type="button" data-cat="${id}" aria-pressed="false">${c.chip}</button>`).join("")}
         <button class="btn-ghost" type="button" id="${k}-reset">${X.reset}</button>
       </div></div>
-    <div id="${k}-qs">${qs}</div><div id="${k}-qadmin"></div><p class="note" id="${k}-note">${noteOf(k)}</p>`;
+    <div id="${k}-qs">${qs}</div><p class="note" id="${k}-note">${noteOf(k)}</p>`;
   $("#"+k+"-f-date").value=today();
   root.addEventListener("click",e=>{
     const rev=e.target.closest(".reveal");
@@ -1707,7 +1745,6 @@ function updateExam(k){
 }
 function prefillExaminer(k){
   const f=$("#"+k+"-f-examiner");if(f&&!f.value&&me)f.value=me.name||"";
-  renderQAdmin(k);
   if(k==="rookie")fillRookieSup();
   if(k==="ppa"){applyPpaAccess();renderPpaExtras()}
 }
@@ -2085,8 +2122,31 @@ function agentOptions(sel,current){
   sel.replaceChildren(el("option",{value:""},"— Aucune fiche —"),...agentOpts(sorted,null));
   sel.value=current&&agents.some(a=>a.id===current)?current:"";
 }
+let admTab="comptes",admF="marie";
+document.querySelectorAll("#adm-tabs .chip").forEach(c=>c.addEventListener("click",()=>{admTab=c.dataset.t;renderAdmin();animateView($("#adm-"+admTab))}));
+function renderFAdmin(){
+  const box=$("#f-admin");if(!box)return;
+  if(!FORMATIONS.some(f=>f.id===admF))admF=FORMATIONS[0].id;
+  const fd=FORMATIONS.find(f=>f.id===admF);
+  keepFocus(()=>{
+    box.replaceChildren();
+    const ni=el("input",{id:"f-new-name",placeholder:"Nom de la nouvelle formation",maxlength:"40","aria-label":"Nom de la nouvelle formation"});ni.value=fNewName;
+    ni.addEventListener("input",()=>{fNewName=ni.value});
+    ni.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();addFormation()}});
+    box.append(el("div",{class:"panel newagent f-manage"},el("h3",{},"Nouvelle formation"),ni,el("button",{type:"button",class:"primary",onclick:addFormation},"Créer la formation")));
+    box.append(el("div",{class:"filters",role:"group","aria-label":"Formation à modifier",style:"margin:0 0 12px"},
+      FORMATIONS.map(x=>el("button",{class:"chip",type:"button","aria-pressed":String(x.id===admF),onclick:()=>{admF=x.id;renderFAdmin()}},x.label+" · "+plural(critOf(fKey(x.id)).length,"module")))));
+    box.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation.",ph:"Ajouter un module…"},true));
+    if(isCustomF(fd.id))box.append(el("div",{class:"acc-row"},el("span",{class:"sup-line"},"Formation créée par l'administration · "+plural(agents.filter(a=>(a.formations||{})[fd.id]).length,"inscrit")),el("span",{class:"grow"}),
+      el("button",{type:"button",class:"x"+(fDelArmed===fd.id?" confirm":""),onclick:()=>delFormation(fd.id)},fDelArmed===fd.id?"Confirmer : supprimer « "+fd.label+" » et ses inscriptions":"Supprimer la formation "+fd.label)));
+    else box.append(el("p",{class:"sup-line"},"Marie, Henri et Bravo sont les formations de base : leurs modules se modifient, mais elles ne peuvent pas être supprimées."));
+  });
+}
 function renderAdmin(){
   if(!perm("admin"))return;
+  document.querySelectorAll("#adm-tabs .chip").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.t===admTab)));
+  $("#adm-comptes").hidden=admTab!=="comptes";$("#adm-contenu").hidden=admTab!=="contenu";
+  if(admTab==="contenu"){renderFAdmin();renderQAdmin("ppa");renderQAdmin("rookie");return}
   PERMS.filter(p=>p.ownerOnly).forEach(p=>{const cb=$("#na-p-"+p.id);if(cb){cb.disabled=!isOwner;if(!isOwner)cb.checked=false;cb.closest(".perm").hidden=!isOwner}});
   $("#import-box").hidden=!(me.owner&&!agents.length);
   renderBulk();renderAudit();
@@ -2401,7 +2461,7 @@ function relTime(t){
 }
 function renderNotifs(){
   const unread=notifs.filter(n=>!n.read).length;
-  const c=$("#notif-count");c.hidden=!unread;c.textContent=unread>99?"99+":String(unread);
+  const c=$("#notif-count");c.hidden=!unread;$("#notif-btn").classList.toggle("has-unread",!!unread);c.textContent=unread>99?"99+":String(unread);
   $("#notif-btn").setAttribute("aria-label",unread?"Notifications ("+unread+" non lues)":"Notifications");
   if($("#notif-panel").hidden)return;
   const list=$("#notif-list");list.replaceChildren();
@@ -2444,6 +2504,17 @@ $("#notif-clear").addEventListener("click",ev=>{
 document.addEventListener("click",ev=>{const p=$("#notif-panel");if(!p.hidden&&!ev.target.closest(".notif-wrap"))toggleNotifPanel(false)});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("#notif-panel").hidden)toggleNotifPanel(false)});
 
+
+/* ---------- effets : vague au clic, barre de lecture ---------- */
+document.addEventListener("pointerdown",e=>{
+  const b=e.target.closest("button:not(.notif-btn),.tab,.chip");if(!b||b.disabled||reduceMotion())return;
+  const r=b.getBoundingClientRect(),z=Math.max(r.width,r.height)*2,d=document.createElement("span");
+  d.className="ripple";d.setAttribute("aria-hidden","true");d.style.cssText="width:"+z+"px;height:"+z+"px;left:"+(e.clientX-r.left-z/2)+"px;top:"+(e.clientY-r.top-z/2)+"px";
+  b.append(d);setTimeout(()=>d.remove(),650);
+},{passive:true});
+{let q=false;const bar=$("#scroll-prog");
+ const upd=()=>{q=false;const h=document.documentElement.scrollHeight-innerHeight;bar.style.width=(h>0?Math.min(100,scrollY/h*100):0)+"%"};
+ addEventListener("scroll",()=>{if(!q){q=true;requestAnimationFrame(upd)}},{passive:true});addEventListener("resize",upd)}
 /* ---------- démarrage ---------- */
 function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};loaded.acc=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[]};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
