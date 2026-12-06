@@ -557,6 +557,31 @@ select option:disabled{color:#93a0b9!important}
 img.badge{width:auto;height:56px;object-fit:contain}
 .tabs .tab{flex:none}
 @media (max-width:600px){img.badge{height:44px}.hero h1{font-size:1.3rem}}
+
+/* DEFCON */
+.defcon-chip{--dc:#6fd394;display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:999px;font-family:var(--f-mono);font-weight:700;font-size:.82rem;letter-spacing:.1em;color:var(--dc);text-decoration:none;border:1px solid color-mix(in srgb,var(--dc) 55%,transparent);background:color-mix(in srgb,var(--dc) 14%,transparent);white-space:nowrap}
+.defcon-chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--dc);box-shadow:0 0 10px var(--dc);animation:pulse 2s ease-in-out infinite}
+.defcon-now{--dc:#6fd394;display:flex;gap:16px;align-items:center;padding:16px 18px;margin-bottom:18px;border-radius:var(--r-lg);border:1px solid color-mix(in srgb,var(--dc) 60%,transparent);background:linear-gradient(120deg,color-mix(in srgb,var(--dc) 20%,transparent),transparent 70%)}
+.defcon-now b{display:block;font-family:var(--f-display);font-size:1.15rem;color:var(--fg)}
+.defcon-now span:not(.dn-lvl){color:var(--muted);font-size:.9rem}
+.dn-lvl,.dc-num{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:14px;font-family:var(--f-display);font-weight:800;font-size:1.7rem;color:#0b0d12;background:var(--dc);box-shadow:0 10px 26px -10px var(--dc)}
+.dc-num{width:44px;height:44px;font-size:1.4rem;border-radius:12px}
+.defcon-set{margin-bottom:18px}
+.dc-chip[aria-pressed="true"],.dc-chip[aria-pressed="true"]:hover:not(:disabled){background:var(--dc)!important;color:#0b0d12!important}
+.dc-chip{border-color:color-mix(in srgb,var(--dc) 50%,transparent)!important;color:var(--dc)}
+.defcon-list{display:flex;flex-direction:column;gap:14px}
+.defcon-card{--dc:#6fd394;border-left:4px solid var(--dc)!important}
+.defcon-card.on{box-shadow:0 0 0 1px var(--dc),0 24px 60px -28px var(--dc)}
+.dc-head{display:flex;gap:14px;align-items:center;margin-bottom:10px}
+.dc-head h3{margin:0 0 4px}
+.dc-desc{margin:0 0 12px;color:var(--fg)}
+.dc-sub{margin:0 0 6px;font-family:var(--f-mono);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--dc)}
+.dc-actions{margin:0;padding-left:1.2rem;display:flex;flex-direction:column;gap:5px}
+.dc-actions li::marker{color:var(--dc)}
+.defcon-edits{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.defcon-edit{--dc:#6fd394;border-top:3px solid var(--dc)!important;display:flex;flex-direction:column;gap:10px}
+.defcon-edit h3{color:var(--dc);margin:0}
+@media (max-width:600px){.defcon-chip{padding:5px 10px;font-size:.72rem}}
 /* ═══ effets visuels ═══ */
 .chip[aria-pressed="true"]:hover:not(:disabled){background:linear-gradient(135deg,var(--gold),var(--gold-2));color:#1a1405;border-color:transparent}
 .adm-tabs{margin:0 0 22px}
@@ -605,6 +630,7 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
       <h1>LSPD — Centre de commandement</h1>
       <p>Los Santos Police Department · Registre, examens et administration</p>
     </div>
+    <a class="defcon-chip" id="defcon-chip" href="#defcon" hidden></a>
     <div class="who" id="who" hidden>
       <div class="notif-wrap">
         <button type="button" id="notif-btn" class="notif-btn" aria-haspopup="true" aria-expanded="false" aria-label="Notifications">
@@ -702,6 +728,7 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
   <main id="v-ppa" class="view wrap narrow" hidden></main>
   <main id="v-rookie" class="view wrap narrow" hidden></main>
   <main id="v-civils" class="view wrap" hidden></main>
+  <main id="v-defcon" class="view wrap narrow" hidden></main>
 
   <!-- Administration -->
   <main id="v-admin" class="view wrap" hidden>
@@ -715,6 +742,7 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
     <div id="adm-contenu" hidden>
       <section class="adm-sec"><h2 class="section-title"><span class="stag">Formations</span>Formations et modules</h2><div id="f-admin"></div></section>
       <section class="adm-sec"><h2 class="section-title"><span class="stag">Test PPA</span>Questions du Test PPA</h2><div id="ppa-qadmin"></div></section>
+      <section class="adm-sec"><h2 class="section-title"><span class="stag">DEFCON</span>Textes des niveaux DEFCON</h2><div id="def-admin" class="defcon-edits"></div></section>
       <section class="adm-sec"><h2 class="section-title"><span class="stag">Entretien Rookie</span>Questions de l'entretien Rookie</h2><div id="rookie-qadmin"></div></section>
     </div>
     <div id="adm-comptes">
@@ -931,6 +959,7 @@ const TABS=[
   {id:"ppa",label:"Test PPA",can:()=>!!me},
   {id:"rookie",label:"Entretien Rookie",can:()=>perm("rookie")},
   {id:"civils",label:"Civils",can:()=>!!me},
+  {id:"defcon",label:"DEFCON",can:()=>!!me},
   {id:"admin",label:"Administration",can:()=>perm("admin"),cls:"admin"},
 ];
 function hashView(){const h=(location.hash||"").slice(1);return TABS.some(t=>t.id===h)?h:"fiche"}
@@ -982,7 +1011,9 @@ function renderShellNow(){
   else if(view==="admin")renderAdmin();
   else if(view==="formations")renderFormations();
   else if(view==="civils")renderCivils();
+  else if(view==="defcon")renderDefcon();
   else prefillExaminer(view);
+  renderDefconChip();
   if(view!==lastView){lastView=view;animateView($("#v-"+view))}
   renderDetail();
 }
@@ -1022,7 +1053,7 @@ $("#logout").addEventListener("click",()=>{signOut(auth);history.replaceState(nu
 const BASE_FORMATIONS=[{id:"marie",label:"Marie"},{id:"henri",label:"Henri"},{id:"bravo",label:"Bravo"}];
 // formations créées par les admins (Firestore config/formations), ajoutées aux trois de base
 let FORMATIONS=[...BASE_FORMATIONS];
-let cfg={formations:[],"exam-ppa":[],"exam-rookie":[]};
+let cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[]};
 const isCustomF=id=>cfg.formations.some(f=>f.id===id);
 const FSTATUS=[{id:"encours",label:"En formation"},{id:"valide",label:"Validée"},{id:"echec",label:"Échouée"}];
 const fLabel=id=>(FORMATIONS.find(f=>f.id===id)||{label:id}).label;
@@ -2160,6 +2191,82 @@ function renderCivils(){
   });
 }
 
+/* ---------- DEFCON : niveaux d'alerte de la ville ---------- */
+const DEFCON_BASE=[
+  {lvl:5,title:"Situation normale",desc:"La ville est calme : activité criminelle habituelle, aucune menace particulière.",
+   actions:["Patrouilles normales, seul ou en binôme","Contrôles routiers et contrôles d'identité autorisés","Tenue réglementaire et armement de service standard","Interventions selon les procédures habituelles","Points radio aux changements de secteur"]},
+  {lvl:4,title:"Vigilance renforcée",desc:"Hausse de l'activité criminelle : braquages plus fréquents, tensions entre groupes, rumeurs d'attaques.",
+   actions:["Patrouilles en binôme obligatoires","Gilet pare-balles fortement conseillé","Point radio régulier avec le central","Contrôles renforcés dans les quartiers sensibles","Prévenir son superviseur avant toute intervention à risque"]},
+  {lvl:3,title:"Alerte",desc:"Menace sérieuse et identifiée : fusillades répétées, guerre de gangs, agents pris pour cible.",
+   actions:["Jamais seul : binôme obligatoire en toutes circonstances","Gilet pare-balles obligatoire","Armes longues autorisées sur décision d'un Sergent ou plus","Renforts systématiques sur les appels à risque","Éviter les zones sensibles hors intervention","Rapport écrit après chaque intervention armée"]},
+  {lvl:2,title:"Alerte grave",desc:"Attaques coordonnées, prise d'otages majeure ou menace directe contre le LSPD.",
+   actions:["Déplacements en convoi de 3 à 4 agents minimum","Gilet et arme longue obligatoires","Commandement des opérations par un Lieutenant ou plus","Points de contrôle aux entrées des zones concernées","Rappel en service de tous les agents disponibles","Population invitée à rester chez elle"]},
+  {lvl:1,title:"Urgence maximale",desc:"Situation hors de contrôle : attaque terroriste, émeutes, état d'urgence déclaré.",
+   actions:["Mobilisation de tous les agents","Couvre-feu possible sur ordre du commandement","Engagement des unités spéciales","Ordres donnés directement par le Capitaine ou le Commandant","Radio réservée aux communications prioritaires","Usage de la force selon les règles d'engagement renforcées"]},
+];
+const DEFCON_COL={5:"#6fd394",4:"#5b9cf0",3:"#f0bb4a",2:"#ff8a3d",1:"#ff5c5c"};
+let defconCur=null;const defUI={};
+// niveaux : texte de base, remplacé par la version modifiée par l'administration s'il y en a une
+const defconLevels=()=>DEFCON_BASE.map(b=>{const o=(cfg.defcon||[]).find(x=>x&&x.lvl===b.lvl);return o?{...b,...o,actions:Array.isArray(o.actions)?o.actions:b.actions}:b});
+function renderDefconChip(){
+  const c=$("#defcon-chip");if(!c)return;
+  c.hidden=!me||!defconCur;if(c.hidden)return;
+  c.textContent="DEFCON "+defconCur;c.style.setProperty("--dc",DEFCON_COL[defconCur]);
+  c.title="Niveau d'alerte en vigueur : "+((defconLevels().find(l=>l.lvl===defconCur)||{}).title||"");
+}
+async function setDefcon(n){
+  if(!perm("admin"))return;
+  const v=defconCur===n?null:n;
+  try{await db.doc("config/defcon").set({items:cfg.defcon||[],current:v});toast(v?"DEFCON "+v+" en vigueur":"Niveau DEFCON retiré");audit("Niveau DEFCON changé",v?"DEFCON "+v+" · "+(defconLevels().find(l=>l.lvl===v)||{}).title:"aucun")}catch(e){fail(e)}
+}
+function renderDefcon(){
+  const root=$("#v-defcon"),can=perm("admin"),levels=defconLevels(),cur=levels.find(l=>l.lvl===defconCur);
+  keepFocus(()=>{
+    root.replaceChildren();
+    root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Niveaux d'alerte"),el("h2",{},"DEFCON"),
+      el("p",{class:"lede"},"Du DEFCON 5 (situation normale) au DEFCON 1 (urgence maximale). Chaque niveau indique la situation dans la ville et ce que chaque agent doit appliquer. Le niveau en vigueur est annoncé par le commandement."))));
+    root.append(cur?el("div",{class:"defcon-now",style:"--dc:"+DEFCON_COL[cur.lvl]},el("span",{class:"dn-lvl"},String(cur.lvl)),
+        el("div",{},el("b",{},"DEFCON "+cur.lvl+" en vigueur · "+cur.title),el("span",{},"Appliquez les consignes de ce niveau ci-dessous.")))
+      :el("div",{class:"notice"},"Aucun niveau DEFCON n'est annoncé pour le moment."));
+    if(can)root.append(el("div",{class:"panel defcon-set"},el("h3",{},"Annoncer le niveau"),
+      el("div",{class:"filters",role:"group","aria-label":"Niveau DEFCON en vigueur"},levels.map(l=>el("button",{class:"chip dc-chip",type:"button",style:"--dc:"+DEFCON_COL[l.lvl],"aria-pressed":String(defconCur===l.lvl),onclick:()=>setDefcon(l.lvl)},"DEFCON "+l.lvl))),
+      el("p",{class:"sup-line",style:"margin-top:8px"},"Réservé aux administrateurs. Cliquer à nouveau sur le niveau en vigueur le retire.")));
+    const list=el("div",{class:"defcon-list"});
+    levels.forEach(l=>list.append(el("section",{class:"panel defcon-card"+(l.lvl===defconCur?" on":""),style:"--dc:"+DEFCON_COL[l.lvl]},
+      el("div",{class:"dc-head"},el("span",{class:"dc-num"},String(l.lvl)),el("div",{},el("h3",{},"DEFCON "+l.lvl+" · "+l.title),l.lvl===defconCur?el("span",{class:"fchip valide"},"En vigueur"):null)),
+      el("p",{class:"dc-desc"},l.desc),
+      el("h4",{class:"dc-sub"},"À appliquer"),
+      el("ul",{class:"dc-actions"},l.actions.map(a=>el("li",{},a))))));
+    root.append(list);
+  });
+}
+// éditeur des textes (Administration › Questions et formations)
+function renderDefAdmin(){
+  const box=$("#def-admin");if(!box)return;
+  const sig=JSON.stringify(cfg.defcon||[]);if(box.dataset.sig===sig)return;box.dataset.sig=sig;
+  box.replaceChildren();
+  defconLevels().forEach(l=>{
+    const u=defUI[l.lvl]={title:l.title,desc:l.desc,actions:l.actions.join("\n")};
+    const t=el("input",{id:"dc-t-"+l.lvl,maxlength:"60","aria-label":"Titre du DEFCON "+l.lvl});t.value=u.title;t.addEventListener("input",()=>{u.title=t.value});
+    const d=el("textarea",{id:"dc-d-"+l.lvl,maxlength:"400","aria-label":"Explication du DEFCON "+l.lvl});d.value=u.desc;d.addEventListener("input",()=>{u.desc=d.value});
+    const a=el("textarea",{id:"dc-a-"+l.lvl,maxlength:"2000","aria-label":"Consignes du DEFCON "+l.lvl,style:"min-height:110px"});a.value=u.actions;a.addEventListener("input",()=>{u.actions=a.value});
+    const custom=(cfg.defcon||[]).some(x=>x&&x.lvl===l.lvl);
+    box.append(el("div",{class:"panel defcon-edit",style:"--dc:"+DEFCON_COL[l.lvl]},el("h3",{},"DEFCON "+l.lvl),
+      el("div",{class:"field"},el("label",{for:t.id},"Titre"),t),el("div",{class:"field"},el("label",{for:d.id},"Explication"),d),
+      el("div",{class:"field"},el("label",{for:a.id},"À appliquer (une consigne par ligne)"),a),
+      el("div",{class:"acc-row"},custom?el("button",{type:"button",class:"x",onclick:()=>saveDefLevel(l.lvl,true)},"Remettre le texte d'origine"):null,el("span",{class:"grow"}),
+        el("button",{type:"button",class:"primary",onclick:()=>saveDefLevel(l.lvl,false)},"Enregistrer le DEFCON "+l.lvl))));
+  });
+}
+async function saveDefLevel(lvl,reset){
+  if(!perm("admin"))return;
+  const u=defUI[lvl],rest=(cfg.defcon||[]).filter(x=>x&&x.lvl!==lvl);
+  const item={lvl,title:String(u.title||"").trim().slice(0,60)||"DEFCON "+lvl,desc:String(u.desc||"").trim().slice(0,400),
+    actions:String(u.actions||"").split("\n").map(x=>x.trim()).filter(Boolean).slice(0,15).map(x=>x.slice(0,200))};
+  try{await db.doc("config/defcon").set({items:reset?rest:[...rest,item].sort((a,b)=>b.lvl-a.lvl),current:defconCur});$("#def-admin").dataset.sig="";
+    toast(reset?"Texte d'origine remis pour le DEFCON "+lvl:"DEFCON "+lvl+" enregistré");audit(reset?"DEFCON remis par défaut":"Texte DEFCON modifié","DEFCON "+lvl)}catch(e){fail(e)}
+}
+
 buildExam("ppa");buildExam("rookie");
 (function(){
   // onglets du Test PPA : Questionnaire / Cours / Historique
@@ -2234,7 +2341,7 @@ function renderAdmin(){
   if(!perm("admin"))return;
   document.querySelectorAll("#adm-tabs .chip").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.t===admTab)));
   $("#adm-comptes").hidden=admTab!=="comptes";$("#adm-contenu").hidden=admTab!=="contenu";
-  if(admTab==="contenu"){renderFAdmin();renderQAdmin("ppa");renderQAdmin("rookie");return}
+  if(admTab==="contenu"){renderFAdmin();renderQAdmin("ppa");renderQAdmin("rookie");renderDefAdmin();return}
   PERMS.filter(p=>p.ownerOnly).forEach(p=>{const cb=$("#na-p-"+p.id);if(cb){cb.disabled=!isOwner;if(!isOwner)cb.checked=false;cb.closest(".perm").hidden=!isOwner}});
   $("#import-box").hidden=!(me.owner&&!agents.length);
   renderBulk();renderAudit();
@@ -2604,7 +2711,7 @@ document.addEventListener("pointerdown",e=>{
  const upd=()=>{q=false;const h=document.documentElement.scrollHeight-innerHeight;bar.style.width=(h>0?Math.min(100,scrollY/h*100):0)+"%"};
  addEventListener("scroll",()=>{if(!q){q=true;requestAnimationFrame(upd)}},{passive:true});addEventListener("resize",upd)}
 /* ---------- démarrage ---------- */
-function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[]};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[]};defconCur=null;FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
@@ -2632,8 +2739,8 @@ function startListeners(){
   unsubs.push(db.collection("ppa").onSnapshot(s=>{ppas=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("blames").onSnapshot(s=>{blames=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>{}));
   unsubs.push(db.collection("config").onSnapshot(s=>{
-    cfg={formations:[],"exam-ppa":[],"exam-rookie":[]};
-    s.docs.forEach(d=>{const it=(d.data()||{}).items;if(Array.isArray(it))cfg[d.id]=it});
+    cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[]};defconCur=null;
+    s.docs.forEach(d=>{const x=d.data()||{};if(Array.isArray(x.items))cfg[d.id]=x.items;if(d.id==="defcon"&&[1,2,3,4,5].includes(x.current))defconCur=x.current});
     FORMATIONS=[...BASE_FORMATIONS,...cfg.formations.filter(f=>f&&f.id&&f.label)];
     refreshExams();renderShell();
   },e=>console.error(e)));
