@@ -609,7 +609,17 @@ button.org-card:hover:not(:disabled){border-color:var(--gc);transform:translateY
 .org-rank{font-family:var(--f-mono);font-size:.7rem;letter-spacing:.06em;color:var(--gc);text-transform:uppercase}
 .org-n{font-size:.72rem;color:var(--muted)}
 .org-card.hit{box-shadow:0 0 0 2px var(--gold),0 0 24px -4px var(--gold)}
-.org-alone{display:flex;flex-wrap:wrap;gap:10px}
+.org-alone{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.org-drop{min-height:78px;padding:12px;border:2px dashed rgba(224,180,74,.25);border-radius:var(--r-lg);transition:border-color .15s,background .15s}
+.org-drop-hint{color:var(--muted);font-size:.85rem;padding:0 6px}
+.org-card.movable{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.org-card.dragging{opacity:.35;transform:none!important}
+.org-ghost{position:fixed;left:0;top:0;z-index:200;pointer-events:none;margin:0;opacity:.95;box-shadow:0 22px 44px -12px rgba(0,0,0,.7),0 0 0 2px var(--gold);transition:none!important}
+body.org-dragging,body.org-dragging *{cursor:grabbing!important}
+.org-card.drop-ok{box-shadow:0 0 0 3px #6fd394,0 0 26px -4px #6fd394!important;transform:scale(1.05)}
+.org-card.drop-no{box-shadow:0 0 0 3px #ff5c5c!important}
+.org-drop.drop-ok{border-color:#6fd394;background:rgba(111,211,148,.08)}
+.org-drop.drop-no{border-color:#ff5c5c}
 .dc-editbtn{font-size:.8rem;padding:6px 12px}
 .dc-edit{display:flex;flex-direction:column;gap:10px}
 .dc-edit textarea{min-height:70px}
@@ -2364,12 +2374,14 @@ function renderOrg(){
   const kids=new Map();agents.forEach(a=>{const s=supOfA(a);if(s){if(!kids.has(s))kids.set(s,[]);kids.get(s).push(a)}});
   const ord=(x,y)=>gIdx(y.grade)-gIdx(x.grade)||String(x.name).localeCompare(String(y.name),"fr",{sensitivity:"base"});
   const q=normName(orgQ),hit=a=>q&&(normName(a.name).includes(q)||normName(a.matricule||"").includes(q));
-  const canOpen=perm("viewAll")||perm("edit");
+  const canOpen=perm("viewAll")||perm("edit"),canMove=perm("edit");
   const card=a=>{const n=(kids.get(a.id)||[]).length;
-    return el(canOpen?"button":"div",{type:canOpen?"button":null,class:"org-card"+(hit(a)?" hit":""),style:"--gc:"+(["#9aa6bf","#6fd394","#5bc0a8","#5b9cf0","#7b8cff","#a77bff","#d27bff","#f0bb4a","#ff9f4a","#ff7a6b","#e0b44a"][gIdx(a.grade)]||"#9aa6bf"),onclick:canOpen?()=>openAgent(a.id,null):null},
+    const c=el(canOpen?"button":"div",{type:canOpen?"button":null,"data-id":a.id,class:"org-card"+(hit(a)?" hit":"")+(canMove?" movable":""),style:"--gc:"+(["#9aa6bf","#6fd394","#5bc0a8","#5b9cf0","#7b8cff","#a77bff","#d27bff","#f0bb4a","#ff9f4a","#ff7a6b","#e0b44a"][gIdx(a.grade)]||"#9aa6bf"),onclick:canOpen?()=>{if(Date.now()-orgDrag.end<350)return;openAgent(a.id,null)}:null},
       el("span",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
       el("span",{class:"org-txt"},el("b",{},a.name),el("span",{class:"org-rank"},gradeLabel(a.grade)+(a.matricule?" · "+a.matricule:"")),
-        n?el("span",{class:"org-n"},"Supervise "+plural(n,"agent")):null))};
+        n?el("span",{class:"org-n"},"Supervise "+plural(n,"agent")):null));
+    if(canMove)c.addEventListener("pointerdown",ev=>orgPointerDown(ev,a,c,kids));
+    return c};
   const seen=new Set();
   const node=a=>{seen.add(a.id);const ch=(kids.get(a.id)||[]).filter(c=>!seen.has(c.id)).sort(ord);
     return el("li",{},card(a),ch.length?el("ul",{},ch.map(node)):null)};
@@ -2379,22 +2391,87 @@ function renderOrg(){
   keepFocus(()=>{
     root.replaceChildren();
     root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Encadrement"),el("h2",{},"Organigramme"),
-      el("p",{class:"lede"},"Qui supervise qui, du plus haut grade au plus bas. Le superviseur se choisit sur la fiche de chaque agent (Registre)."+(canOpen?" Clique sur un agent pour ouvrir sa fiche.":""))),
+      el("p",{class:"lede"},"Qui supervise qui, du plus haut grade au plus bas."+(canMove?" Glisse un agent sur un autre pour qu'il devienne son superviseur, ou dans la zone du bas pour retirer son superviseur (sur téléphone : appui long puis glisser). Un simple clic ouvre la fiche.":canOpen?" Clique sur un agent pour ouvrir sa fiche.":""))),
       el("div",{class:"stats"},el("div",{class:"stat"},el("b",{},String(nSup)),el("span",{},"Superviseurs")),el("div",{class:"stat good"},el("b",{},String(nSuped)),el("span",{},"Agents supervisés")),el("div",{class:"stat warn"},el("b",{},String(alone.length)),el("span",{},"Sans lien")))));
     const qi=el("input",{type:"search",id:"org-q",placeholder:"Surligner un agent ou un matricule…","aria-label":"Rechercher dans l'organigramme",value:orgQ});
     qi.addEventListener("input",()=>{orgQ=qi.value;renderOrg()});
     root.append(el("div",{class:"toolbar"},qi));
     if(!agents.length){root.append(el("div",{class:"state"},"Aucun agent dans le registre."));return}
-    if(!chiefs.length)root.append(el("div",{class:"state"},"Aucun lien de supervision pour l'instant. Choisis un superviseur sur la fiche d'un agent pour construire l'organigramme."));
+    if(!chiefs.length)root.append(el("div",{class:"state"},"Aucun lien de supervision pour l'instant. "+(canMove?"Glisse un agent sur un autre pour commencer l'organigramme.":"Le superviseur se choisit sur la fiche de chaque agent.")));
     chiefs.forEach(c=>root.append(el("div",{class:"org-box"},el("div",{class:"org"},el("ul",{},node(c))))));
     // agents restés hors de l'arbre (boucle de supervision : A supervise B qui supervise A)
     const loop=agents.filter(a=>!seen.has(a.id)&&supOfA(a)).sort(ord);
     if(loop.length)root.append(el("div",{class:"notice bad"},"Boucle de supervision à corriger : "+loop.map(a=>a.name+" ← "+agentName(a.supervisor)).join(", ")));
-    if(alone.length){
+    if(alone.length||canMove){
       root.append(el("h3",{class:"section-title"},el("span",{class:"stag"},"Hors organigramme"),"Ni superviseur ni supervisé",el("span",{class:"count"},String(alone.length))));
-      root.append(el("div",{class:"org-alone"},alone.map(card)));
+      root.append(el("div",{class:"org-alone"+(canMove?" org-drop":""),"data-drop":"none"},alone.map(card),
+        canMove?el("span",{class:"org-drop-hint"},alone.length?"Dépose un agent ici pour retirer son superviseur":"Dépose un agent ici pour le sortir de l'organigramme"):null));
     }
   });
+}
+
+/* glisser-déposer dans l'organigramme (souris : tout de suite ; tactile : appui long) */
+const orgDrag={end:0};
+function orgPointerDown(ev,a,card,kids){
+  if(ev.button>0||orgDrag.a)return;
+  const touch=ev.pointerType!=="mouse",x0=ev.clientX,y0=ev.clientY;
+  // l'agent ne peut pas passer sous lui-même ni sous quelqu'un qu'il supervise (boucle)
+  const banned=new Set([a.id]);const walk=id=>(kids.get(id)||[]).forEach(k=>{if(!banned.has(k.id)){banned.add(k.id);walk(k.id)}});walk(a.id);
+  let started=false,ghost=null,target=null,timer=null,last={x:x0,y:y0};
+  const begin=()=>{
+    started=true;orgDrag.a=a;
+    const r=card.getBoundingClientRect();
+    ghost=card.cloneNode(true);ghost.classList.add("org-ghost");ghost.removeAttribute("data-id");
+    ghost.style.width=r.width+"px";ghost.dataset.dx=x0-r.left;ghost.dataset.dy=y0-r.top;
+    document.body.append(ghost);card.classList.add("dragging");document.body.classList.add("org-dragging");
+    if(navigator.vibrate&&touch)try{navigator.vibrate(15)}catch(e){}
+    move(last.x,last.y);
+  };
+  const pick=(x,y)=>{
+    const t=document.elementFromPoint(x,y);
+    const c=t&&t.closest(".org-card[data-id]"),z=t&&t.closest("[data-drop=none]");
+    if(c&&c!==card){const id=c.dataset.id;return{el:c,id,ok:!banned.has(id)&&a.supervisor!==id}}
+    if(z)return{el:z,id:null,ok:!!a.supervisor};
+    return null;
+  };
+  const move=(x,y)=>{
+    ghost.style.transform="translate("+(x-ghost.dataset.dx)+"px,"+(y-ghost.dataset.dy)+"px) rotate(-2deg)";
+    const t=pick(x,y);
+    if(target&&(!t||t.el!==target.el))target.el.classList.remove("drop-ok","drop-no");
+    target=t;if(t)t.el.classList.add(t.ok?"drop-ok":"drop-no");
+    // défilement automatique près des bords
+    const m=60;if(y<m)scrollBy(0,-12);else if(y>innerHeight-m)scrollBy(0,12);
+    const box=document.elementFromPoint(x,y);const ob=box&&box.closest(".org-box");
+    if(ob){const r=ob.getBoundingClientRect();if(x<r.left+m)ob.scrollLeft-=12;else if(x>r.right-m)ob.scrollLeft+=12}
+  };
+  const blockScroll=e=>{if(started)e.preventDefault()};
+  const onMove=e=>{
+    last={x:e.clientX,y:e.clientY};
+    if(!started){
+      const d=Math.hypot(e.clientX-x0,e.clientY-y0);
+      if(touch){if(d>10)cleanup()}else if(d>6)begin();
+      return;
+    }
+    e.preventDefault();move(e.clientX,e.clientY);
+  };
+  const cleanup=()=>{
+    clearTimeout(timer);
+    removeEventListener("pointermove",onMove);removeEventListener("pointerup",onUp);removeEventListener("pointercancel",onCancel);
+    document.removeEventListener("touchmove",blockScroll,{passive:false});
+    if(ghost)ghost.remove();card.classList.remove("dragging");document.body.classList.remove("org-dragging");
+    if(target)target.el.classList.remove("drop-ok","drop-no");
+    if(started)orgDrag.end=Date.now();orgDrag.a=null;
+  };
+  const onUp=()=>{
+    const t=target,was=started;cleanup();
+    if(!was||!t)return;
+    if(!t.ok){toast(t.id?(banned.has(t.id)?a.name+" ne peut pas être placé sous un agent qu'il supervise.":a.name+" est déjà sous cet agent."):a.name+" n'a pas de superviseur.");return}
+    setSupervisor(a,t.id);
+  };
+  const onCancel=()=>cleanup();
+  addEventListener("pointermove",onMove,{passive:false});addEventListener("pointerup",onUp);addEventListener("pointercancel",onCancel);
+  document.addEventListener("touchmove",blockScroll,{passive:false});
+  if(touch)timer=setTimeout(begin,380);
 }
 
 /* ---------- sauvegarde téléchargeable ---------- */
