@@ -705,7 +705,10 @@ button.small{padding:5px 12px;font-size:.8rem}
 .org-fold{margin-top:6px;padding:1px 10px;font-size:.72rem;border-radius:99px;line-height:1.5;min-height:0;background:rgba(255,255,255,.04);color:var(--muted);position:relative;z-index:1}
 .org-fold:hover{color:var(--gold);border-color:var(--gold)}
 .org li:has(>.org-fold)>ul{padding-top:16px}
-.org-zone{position:fixed;z-index:199;pointer-events:none;display:grid;grid-template-rows:22px 1fr 22px;gap:2px}
+.org-zone{position:fixed;z-index:199;pointer-events:none;display:grid;grid-template-rows:22px 1fr 22px;grid-template-columns:22px 1fr 22px;grid-template-areas:". t ." "l m r" ". b .";gap:2px 4px}
+.org-zone .oz-top{grid-area:t}.org-zone .oz-bot{grid-area:b}.org-zone .oz-mid{grid-area:m}.org-zone .oz-left{grid-area:l}.org-zone .oz-right{grid-area:r}
+.org-zone.left .oz-left,.org-zone.right .oz-right{visibility:visible;background:#6fd394;color:#08120c;border-radius:10px;font-size:1rem}
+.org-zone.no.left .oz-left,.org-zone.no.right .oz-right{background:#ff5c5c;color:#fff}
 .org-zone>div{display:flex;align-items:center;justify-content:center;font-size:.74rem;font-weight:700;border-radius:99px;visibility:hidden}
 .org-zone .oz-mid{visibility:visible;border:2px solid #6fd394;border-radius:16px}
 .org-zone.up .oz-top,.org-zone.down .oz-bot{visibility:visible;background:#6fd394;color:#08120c}
@@ -2859,8 +2862,8 @@ function renderOrg(){
     if(edit)root.append(el("section",{class:"panel org-help"},
       el("h3",{},"Mode modification"),
       el("div",{class:"org-steps"},
-        el("div",{},el("b",{},"Glisser-déposer"),el("span",{},"Attrape un agent et lâche-le sur un autre. Une étiquette verte te dit où il va : ",el("em",{},"en dessous")," (l'autre devient son superviseur) ou ",el("em",{},"au-dessus")," (il devient le superviseur de l'autre).")),
-        el("div",{},el("b",{},"Ou en un clic"),el("span",{},"Clique sur un agent, puis choisis son superviseur dans la liste. Pratique sur téléphone.")),
+        el("div",{},el("b",{},"Glisser-déposer"),el("span",{},"Attrape un agent et lâche-le sur un autre : sur le ",el("em",{},"haut")," de la carte il passe au-dessus (il devient son superviseur), sur le ",el("em",{},"bas")," il passe en dessous, sur un ",el("em",{},"côté")," il se met à côté, au même niveau (même superviseur). Une étiquette verte te dit ce qui va se passer.")),
+        el("div",{},el("b",{},"Ou en un clic"),el("span",{},"Clique sur un agent, puis choisis son superviseur ou à côté de qui le mettre. Pratique sur téléphone.")),
         el("div",{},el("b",{},"Sortir quelqu'un"),el("span",{},"Lâche-le dans la zone « Sans place » en bas de la page."))),
       orgUndo?el("div",{class:"acc-row",style:"margin-top:10px"},el("span",{class:"sup-line"},"Dernier changement : "+orgUndo.label),el("button",{type:"button",onclick:orgUndoLast},"↶ Annuler ce changement")):null));
     // panneau de placement (mode modification, après un clic sur un agent)
@@ -2896,6 +2899,11 @@ function orgPlacePanel(a,below){
       el("button",{type:"button",class:"primary",onclick:()=>{const v=sel.value||null;if((a.supervisor||null)===v){toast("Rien n'a changé.");return}orgMove(a,v);orgSel=null}},"Valider"),
       el("span",{class:"grow"}),
       canOpenFiche()?el("button",{type:"button",onclick:()=>openAgent(a.id,null)},"Ouvrir la fiche"):null),
+    (()=>{const ss=el("select",{id:"org-place-side","aria-label":"Mettre "+a.name+" à côté de"},el("option",{value:""},"— Choisir un agent —"),agentOpts(opts.filter(x=>!x.supervisor||!ban.has(x.supervisor)),null));
+      return el("div",{class:"acc-row",style:"margin-top:8px"},el("label",{class:"lbl",for:ss.id},"Ou à côté de"),ss,
+        el("button",{type:"button",onclick:()=>{const t=agents.find(x=>x.id===ss.value);if(!t){toast("Choisis un agent.");return}
+          const sup=t.supervisor&&t.supervisor!==t.id&&agents.some(z=>z.id===t.supervisor)?t.supervisor:null;
+          if((a.supervisor||null)===sup){toast(a.name+" est déjà au même niveau que "+t.name+".");return}orgMove(a,sup);orgSel=null}},"Mettre au même niveau"))})(),
     el("p",{class:"sup-line",style:"margin-top:6px"},"Les agents qu'il supervise restent avec lui."));
 }
 const canOpenFiche=()=>perm("viewAll")||perm("edit");
@@ -2939,7 +2947,7 @@ function orgPointerDown(ev,a,card,below){
     ghost.style.width=r.width+"px";
     hint=el("div",{class:"org-hint"});
     // calque posé sur la carte visée : moitié haute « au-dessus », moitié basse « en dessous »
-    zone=el("div",{class:"org-zone",hidden:true},el("div",{class:"oz-top"},"↑ Au-dessus"),el("div",{class:"oz-mid"}),el("div",{class:"oz-bot"},"↓ En dessous"));
+    zone=el("div",{class:"org-zone",hidden:true},el("div",{class:"oz-top"},"↑ Au-dessus"),el("div",{class:"oz-left"},"⇠"),el("div",{class:"oz-mid"}),el("div",{class:"oz-right"},"⇢"),el("div",{class:"oz-bot"},"↓ En dessous"));
     document.body.append(zone,ghost,hint);card.classList.add("dragging");document.body.classList.add("org-dragging");
     if(navigator.vibrate&&touch)try{navigator.vibrate(15)}catch(e){}
     move(last.x,last.y);
@@ -2949,6 +2957,10 @@ function orgPointerDown(ev,a,card,below){
     const c=t&&t.closest(".org-card[data-id]"),z=t&&t.closest("[data-drop=none]");
     if(c&&c!==card){
       const id=c.dataset.id,r=c.getBoundingClientRect(),up=y<r.top+r.height/2,tg=agents.find(x=>x.id===id);
+      // bords gauche / droit : à côté (même superviseur que la cible)
+      const side=x<r.left+r.width*.22?"left":x>r.right-r.width*.22?"right":null;
+      if(side&&tg){const ts=tg.supervisor&&tg.supervisor!==tg.id&&agents.some(z=>z.id===tg.supervisor)?tg.supervisor:null;
+        return{el:c,id,rect:r,mode:"side",side,sup:ts,ok:!banned.has(id)&&(a.supervisor||null)!==ts&&!banned.has(ts),name:tg.name}}
       if(up)return{el:c,id,rect:r,mode:"above",ok:!!tg&&!banned.has(id)&&tg.supervisor!==a.id,name:tg?tg.name:""};
       return{el:c,id,rect:r,mode:"below",ok:!banned.has(id)&&a.supervisor!==id,name:tg?tg.name:""};
     }
@@ -2963,10 +2975,10 @@ function orgPointerDown(ev,a,card,below){
     target=t;if(t)t.el.classList.add(t.ok?"drop-ok":"drop-no");
     if(t&&t.rect){
       const r=t.rect;zone.hidden=false;
-      Object.assign(zone.style,{left:(r.left-6)+"px",top:(r.top-30)+"px",width:(r.width+12)+"px",height:(r.height+60)+"px"});
-      zone.className="org-zone "+(t.mode==="above"?"up":"down")+(t.ok?"":" no");
+      Object.assign(zone.style,{left:(r.left-32)+"px",top:(r.top-30)+"px",width:(r.width+64)+"px",height:(r.height+60)+"px"});
+      zone.className="org-zone "+(t.mode==="above"?"up":t.mode==="side"?t.side:"down")+(t.ok?"":" no");
     }else zone.hidden=true;
-    hint.textContent=!t?"":!t.ok?"Impossible ici":t.mode==="above"?a.name+" deviendra le superviseur de "+t.name:t.mode==="below"?a.name+" sera supervisé par "+t.name:"Sortir "+a.name+" de l'organigramme";
+    hint.textContent=!t?"":!t.ok?"Impossible ici":t.mode==="above"?a.name+" deviendra le superviseur de "+t.name:t.mode==="side"?a.name+" sera à côté de "+t.name+(t.sup?" (sous "+agentName(t.sup)+")":" (sans superviseur)"):t.mode==="below"?a.name+" sera supervisé par "+t.name:"Sortir "+a.name+" de l'organigramme";
     hint.className="org-hint"+(t?(t.ok?" ok":" no"):"");
     // défilement automatique près des bords
     const m=60;if(y<m)scrollBy(0,-12);else if(y>innerHeight-m)scrollBy(0,12);
@@ -2994,8 +3006,8 @@ function orgPointerDown(ev,a,card,below){
   const onUp=()=>{
     const t=target,was=started;cleanup();
     if(!was||!t)return;
-    if(!t.ok){toast(!t.id?a.name+" n'a pas de superviseur.":banned.has(t.id)?a.name+" supervise déjà "+t.name+" (directement ou plus bas) : impossible.":t.mode==="above"?a.name+" supervise déjà "+t.name+".":a.name+" est déjà sous "+t.name+".");return}
-    if(t.mode==="above")orgPlaceAbove(a,t.id);else orgMove(a,t.id);
+    if(!t.ok){toast(!t.id?a.name+" n'a pas de superviseur.":t.mode==="side"&&!banned.has(t.id)?a.name+" est déjà au même niveau que "+t.name+".":banned.has(t.id)?a.name+" supervise déjà "+t.name+" (directement ou plus bas) : impossible.":t.mode==="above"?a.name+" supervise déjà "+t.name+".":a.name+" est déjà sous "+t.name+".");return}
+    if(t.mode==="above")orgPlaceAbove(a,t.id);else if(t.mode==="side")orgMove(a,t.sup);else orgMove(a,t.id);
   };
   const onCancel=()=>cleanup();
   addEventListener("pointermove",onMove,{passive:false});addEventListener("pointerup",onUp);addEventListener("pointercancel",onCancel);
