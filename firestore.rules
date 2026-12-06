@@ -224,7 +224,7 @@ service cloud.firestore {
     // configuration modifiable par les admins : formations ajoutées et questions ajoutées aux examens
     match /config/{id} {
       allow read: if active() || isOwner();
-      allow create, update: if can('admin') && id in ['formations', 'exam-ppa', 'exam-rookie', 'defcon', 'formation-req'] &&
+      allow create, update: if can('admin') && id in ['formations', 'exam-ppa', 'exam-rookie', 'defcon', 'formation-req', 'equipment'] &&
         request.resource.data.keys().hasOnly(['items', 'current', 'until']) &&
         request.resource.data.items is list && request.resource.data.items.size() <= 60 &&
         (request.resource.data.get('current', null) == null || request.resource.data.current in [1, 2, 3, 4, 5]) &&

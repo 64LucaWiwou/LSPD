@@ -636,6 +636,55 @@ button.small{padding:5px 12px;font-size:.8rem}
 .imp-table td.diff{color:#f0bb4a;font-weight:600}
 .notice.good{background:rgba(111,211,148,.1);border-color:rgba(111,211,148,.5);color:#bfeccd}
 
+/* équipement */
+.eq-now{display:flex;gap:14px;align-items:center;padding:12px 16px;border-radius:16px;border:1px solid var(--dc);background:color-mix(in srgb,var(--dc) 12%,transparent);color:var(--fg);text-decoration:none;margin-bottom:18px}
+.eq-now .dn-lvl{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--dc);color:#0b0d12;font-weight:800;font-size:1.3rem;flex:none}
+.eq-now b{display:block}
+.eq-now span{font-size:.86rem;color:var(--muted)}
+.eq-top{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:22px;align-items:start}
+.eq-sim h4{margin:10px 0 6px;font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.eq-list{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:4px}
+.eq-list li{padding:6px 10px;border-radius:10px;font-size:.9rem}
+.eq-list.ok li{background:rgba(111,211,148,.1);border:1px solid rgba(111,211,148,.35)}
+.eq-list.ok li::before{content:"✓ ";color:#6fd394;font-weight:700}
+.eq-list.no li{color:var(--muted);border:1px dashed var(--stroke)}
+.eq-list.no li::before{content:"✕ ";color:#ff5c5c}
+.eq-list small{color:var(--muted)}
+.eq-table-wrap{overflow-x:auto;border:1px solid var(--stroke);border-radius:var(--r-lg)}
+.eq-table{border-collapse:collapse;width:100%;min-width:1080px;font-size:.88rem}
+.eq-table td:first-child{min-width:190px}
+.eq-table .eq-sel{width:100%}
+.eq-table td.eq-act .eq-sel{width:auto}
+.eq-table th,.eq-table td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.eq-table th{font-size:.74rem;letter-spacing:.06em;color:var(--dc,var(--muted));font-weight:700;white-space:nowrap}
+.eq-table th.cur,.eq-table td.cur{background:rgba(224,180,74,.08)}
+.eq-table td small{display:block;color:var(--muted);font-size:.75rem}
+.eq-table tr.eq-cat td{font-size:.74rem;text-transform:uppercase;letter-spacing:.1em;color:var(--gold);background:rgba(255,255,255,.02);padding:6px 10px}
+.eq-sel{font-size:.8rem;padding:4px 6px;max-width:150px}
+.eq-sel.none{color:#ff8a8a}
+.eq-cell{font-size:.82rem;font-weight:600}
+.eq-cell.none{color:#ff8a8a}
+.eq-cell.all{color:#6fd394}
+.eq-act{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.eq-agent{display:flex;flex-direction:column;gap:8px}
+.eq-agent.compact{gap:6px;padding:4px 0}
+.eq-line{display:flex;gap:10px;align-items:flex-start}
+.eq-line .lbl{min-width:120px;padding-top:3px}
+.eq-chips{display:flex;flex-wrap:wrap;gap:5px}
+.eq-chip{font-size:.78rem;padding:3px 9px;border-radius:99px;border:1px solid var(--stroke);background:rgba(255,255,255,.04)}
+.eq-chip.arme{border-color:rgba(91,156,240,.45);background:rgba(91,156,240,.1)}
+.eq-chip.tenue{border-color:rgba(167,123,255,.45);background:rgba(167,123,255,.1)}
+.eq-chip.reg{font-family:var(--f-mono);font-size:.72rem}
+.eq-chip.warn{border-color:#ff8a3d;color:#ffb27a}
+.eq-agents{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px}
+.eq-ag-head{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.eq-ag-head .mono-ini{width:34px;height:34px;font-size:.8rem}
+.eq-ag-head>div{display:flex;flex-direction:column}
+.linkish{background:none;border:0;padding:0;color:var(--fg);font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.linkish:hover{color:var(--gold);text-decoration:underline}
+.dt-sec .eq-agent{padding:4px 14px 8px}
+.dt-sec .eq-line .lbl{min-width:110px}
+
 /* organigramme */
 .org-tools{flex-wrap:wrap;gap:8px}
 .org-tools input{flex:1 1 260px}
@@ -867,6 +916,7 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
   <main id="v-rookie" class="view wrap narrow" hidden></main>
   <main id="v-civils" class="view wrap" hidden></main>
   <main id="v-defcon" class="view wrap narrow" hidden></main>
+  <main id="v-equipement" class="view wrap" hidden></main>
 
   <!-- Administration -->
   <main id="v-admin" class="view wrap" hidden>
@@ -1117,6 +1167,7 @@ const TABS=[
   {id:"rookie",label:"Entretien Rookie",can:()=>perm("rookie")},
   {id:"civils",label:"Civils",can:()=>!!me},
   {id:"defcon",label:"DEFCON",can:()=>!!me},
+  {id:"equipement",label:"Équipement",can:()=>!!me},
   {id:"admin",label:"Administration",can:()=>perm("admin"),cls:"admin"},
   {id:"profil",label:"Mon profil",can:()=>true,hidden:true},
 ];
@@ -1175,6 +1226,7 @@ function renderShellNow(){
   else if(view==="civils")renderCivils();
   else if(view==="defcon")renderDefcon();
   else if(view==="profil")renderProfil();
+  else if(view==="equipement")renderEquip();
   else prefillExaminer(view);
   renderDefconChip();
   if(view!==lastView){lastView=view;animateView($("#v-"+view))}
@@ -1216,7 +1268,7 @@ $("#logout").addEventListener("click",()=>{signOut(auth);history.replaceState(nu
 const BASE_FORMATIONS=[{id:"marie",label:"Marie"},{id:"henri",label:"Henri"},{id:"bravo",label:"Bravo"}];
 // formations créées par les admins (Firestore config/formations), ajoutées aux trois de base
 let FORMATIONS=[...BASE_FORMATIONS];
-let cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[]};
+let cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[]};
 const isCustomF=id=>cfg.formations.some(f=>f.id===id);
 const FSTATUS=[{id:"encours",label:"En formation"},{id:"valide",label:"Validée"},{id:"echec",label:"Échouée"}];
 const fLabel=id=>(FORMATIONS.find(f=>f.id===id)||{label:id}).label;
@@ -1498,6 +1550,9 @@ function agentDetail(a,ctx,f){
     notIn.map(x=>el("button",{type:"button",onclick:()=>enroll(a,x.id,null)},x.label))));
   if(!enrolled.length)sec2.append(el("p",{class:"empty-entries"},f?"Aucune autre formation.":"Aucune formation."));
   colA.append(sec2);
+
+  // équipement autorisé (grade + DEFCON en vigueur)
+  if(eqItems().length)colB.append(el("section",{class:"dt-sec"},el("h4",{class:"dt-h"},"Équipement autorisé",el("span",{class:"pill",style:"margin-left:8px"},"DEFCON "+eqLevel())),eqAgentBlock(a,true)));
 
   // permis de port d'arme
   {const list=ppas.filter(p=>ppaAgentOf(p)===a.id).sort((x,y)=>(y.createdAt||0)-(x.createdAt||0));
@@ -2603,6 +2658,146 @@ async function saveDefLevel(lvl,reset,src){
   renderShell();
 }
 
+/* ---------- équipement : tenues et armes autorisées selon le grade et le DEFCON ---------- */
+// config/equipment : items [{id, cat:"tenue"|"arme", name, note, min:{"5":gradeId|"none",…,"1":…}}]
+const EQ_CATS=[["tenue","Tenues"],["arme","Armes"]];
+const EQ_LVLS=[5,4,3,2,1];
+const EQ_NONE="none";
+let eqGrade=null,eqDef=null,eqNew={cat:"arme",name:"",note:""},eqDelArmed=null,eqQ="";
+const eqItems=()=>(cfg.equipment||[]).filter(x=>x&&x.id&&x.name);
+const eqLevel=()=>defconActive()||5; // sans DEFCON annoncé : règles de la situation normale (DEFCON 5)
+const eqMin=(it,l)=>{const m=(it.min||{})[l];return m==null?"rookie":m};
+const eqAllowed=(it,g,l)=>{const m=eqMin(it,l);return m!==EQ_NONE&&gIdx(g)>=Math.max(gIdx(m),0)};
+const eqFor=(g,l)=>eqItems().filter(it=>eqAllowed(it,g,l));
+const eqWhy=(it,l)=>{const m=eqMin(it,l);return m===EQ_NONE?"interdit en DEFCON "+l:"à partir de "+gradeLabel(m)};
+const agentWeapons=id=>((civils["agent-"+id]||{}).weapons)||[];
+// une arme enregistrée est « dans la liste » si son type ressemble au nom d'une arme autorisée
+const eqMatch=(model,list)=>{const m=normName(model||"");if(!m)return null;return list.some(it=>{const n=normName(it.name);return n&&(m.includes(n)||n.includes(m))})};
+const eqDefTitle=l=>((defconLevels().find(x=>x.lvl===l)||{}).title||"");
+async function saveEq(items,msg,target){
+  if(!perm("admin"))return false;
+  try{await db.doc("config/equipment").set({items});if(msg){toast(msg);audit(msg,target||"")}return true}catch(e){fail(e);return false}
+}
+async function addEq(){
+  const name=eqNew.name.trim().slice(0,60);if(!name){toast("Écris le nom de la tenue ou de l'arme.");return}
+  if(eqItems().some(x=>normName(x.name)===normName(name))){toast(name+" est déjà dans la liste.");return}
+  if(eqItems().length>=60){toast("60 éléments au maximum.");return}
+  const min={};EQ_LVLS.forEach(l=>min[l]="rookie");
+  if(await saveEq([...eqItems(),{id:"e"+Date.now().toString(36),cat:eqNew.cat,name,note:eqNew.note.trim().slice(0,200),min}],"Équipement ajouté",name)){eqNew={cat:eqNew.cat,name:"",note:""};renderEquip()}
+}
+async function delEq(id){
+  const it=eqItems().find(x=>x.id===id);if(!it)return;
+  if(eqDelArmed!==id){eqDelArmed=id;renderEquip();setTimeout(()=>{if(eqDelArmed===id){eqDelArmed=null;renderEquip()}},4000);return}
+  eqDelArmed=null;saveEq(eqItems().filter(x=>x.id!==id),"Équipement retiré",it.name);
+}
+function setEqMin(id,l,v){
+  const items=eqItems().map(x=>x.id===id?{...x,min:{...(x.min||{}),[l]:v}}:x);const it=items.find(x=>x.id===id);
+  saveEq(items,"Règle d'équipement modifiée",it.name+" · DEFCON "+l+" : "+(v===EQ_NONE?"interdit":"dès "+gradeLabel(v)));
+}
+function setEqAll(id,v){
+  const items=eqItems().map(x=>x.id===id?{...x,min:Object.fromEntries(EQ_LVLS.map(l=>[l,v]))}:x);const it=items.find(x=>x.id===id);
+  saveEq(items,"Règle d'équipement modifiée",it.name+" · tous les DEFCON : "+(v===EQ_NONE?"interdit":"dès "+gradeLabel(v)));
+}
+function eqSeed(){
+  const m=(a,b,c,d,e)=>({5:a,4:b,3:c,2:d,1:e});const N=EQ_NONE,R="rookie";
+  const base=[
+    ["tenue","Tenue de patrouille","Uniforme standard",m(R,R,R,R,R)],
+    ["tenue","Gilet pare-balles","Obligatoire en intervention armée",m(R,R,R,R,R)],
+    ["tenue","Tenue de cérémonie","Événements officiels",m(R,R,N,N,N)],
+    ["tenue","Tenue tactique","Opérations à risque",m("sergent","sergent","officier3","officier1",R)],
+    ["arme","Matraque","",m(R,R,R,R,R)],
+    ["arme","Taser","",m(R,R,R,R,R)],
+    ["arme","Pistolet de service","",m(R,R,R,R,R)],
+    ["arme","Fusil à pompe","",m("officier3","officier2","officier1",R,R)],
+    ["arme","Fusil d'assaut","",m(N,"sergent","officier3","officier2","officier1")],
+    ["arme","Fusil de précision","",m(N,N,"sergent","sergent","officier3")]];
+  saveEq(base.map(([cat,name,note,min],i)=>({id:"e"+Date.now().toString(36)+i,cat,name,note,min})),"Liste d'équipement de départ chargée","");
+}
+// bloc « dotation » d'un agent (fiche, page Équipement)
+function eqAgentBlock(a,compact){
+  const l=eqLevel(),ok=eqFor(a.grade,l),ws=agentWeapons(a.id),armes=ok.filter(x=>x.cat==="arme");
+  const chips=(list,cls)=>list.length?el("div",{class:"eq-chips"},list.map(x=>el("span",{class:"eq-chip "+cls,title:x.note||""},x.name))):el("span",{class:"sup-line"},"Aucune");
+  return el("div",{class:"eq-agent"+(compact?" compact":"")},
+    EQ_CATS.map(([c,lab])=>el("div",{class:"eq-line"},el("span",{class:"lbl"},lab),chips(ok.filter(x=>x.cat===c),c))),
+    el("div",{class:"eq-line"},el("span",{class:"lbl"},"Armes enregistrées"),
+      ws.length?el("div",{class:"eq-chips"},ws.map(w=>{const mt=eqMatch(w.model,armes);
+        return el("span",{class:"eq-chip reg"+(mt===false?" warn":""),title:mt===false?"Ce type d'arme n'est pas autorisé pour son grade en DEFCON "+l:""},(w.model||"Arme")+" · n° "+w.serial+(mt===false?" ⚠":""))})):el("span",{class:"sup-line"},"Aucune (onglet Civils)")));
+}
+function renderEquip(){
+  const root=$("#v-equipement"),can=perm("admin"),items=eqItems(),l=eqLevel(),act=defconActive();
+  const myA=me.agentId?agents.find(x=>x.id===me.agentId):null;
+  if(!eqGrade)eqGrade=myA?myA.grade:"rookie";
+  const sl=eqDef||l;
+  keepFocus(()=>{
+    root.replaceChildren();
+    root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Dotation"),el("h2",{},"Équipement"),
+      el("p",{class:"lede"},"Les tenues et les armes autorisées selon le grade et le niveau DEFCON. Tout se met à jour en direct pour tout le monde dès que la liste ou le DEFCON change."))));
+    root.append(el("a",{class:"eq-now",href:"#defcon",style:"--dc:"+DEFCON_COL[l]},el("span",{class:"dn-lvl"},String(l)),
+      el("div",{},el("b",{},act?"DEFCON "+l+" en vigueur · "+eqDefTitle(l):"Aucun DEFCON annoncé"),el("span",{},act?"Les règles ci-dessous sont celles du DEFCON "+l+".":"On applique les règles de la situation normale (DEFCON 5)."))));
+    if(!items.length){
+      root.append(el("div",{class:"state"},"Aucun équipement n'est encore défini."+(can?"":" Un administrateur doit remplir la liste.")));
+      if(can)root.append(el("div",{class:"acc-row",style:"justify-content:center;margin-bottom:18px"},el("button",{type:"button",class:"primary",onclick:eqSeed},"Charger une liste de départ (modifiable)")));
+    }
+    // ma dotation + simulateur
+    const top=el("div",{class:"eq-top"});
+    if(myA)top.append(el("section",{class:"panel"},el("h3",{},"Ma dotation"),el("p",{class:"sup-line",style:"margin:-4px 0 10px"},gradeLabel(myA.grade)+" · DEFCON "+l),eqAgentBlock(myA)));
+    if(items.length){
+      const gs=el("select",{id:"eq-g","aria-label":"Grade",onchange:ev=>{eqGrade=ev.target.value;renderEquip()}},GRADES.map(g=>el("option",{value:g.id},g.label)));gs.value=eqGrade;
+      const ok=eqFor(eqGrade,sl),no=items.filter(x=>!ok.includes(x));
+      top.append(el("section",{class:"panel"},el("h3",{},"Qui a droit à quoi ?"),
+        el("div",{class:"acc-row",style:"margin-bottom:10px"},el("span",{class:"lbl"},"Grade"),gs),
+        el("div",{class:"filters",role:"group","aria-label":"Niveau DEFCON",style:"margin:0 0 12px"},EQ_LVLS.map(x=>el("button",{type:"button",class:"chip dc-chip",style:"--dc:"+DEFCON_COL[x],"aria-pressed":String(x===sl),onclick:()=>{eqDef=x===l?null:x;renderEquip()}},"DEFCON "+x+(x===l?" (actuel)":"")))),
+        EQ_CATS.map(([c,lab])=>{const yes=ok.filter(x=>x.cat===c),nop=no.filter(x=>x.cat===c);
+          return el("div",{class:"eq-sim"},el("h4",{},lab),
+            yes.length?el("ul",{class:"eq-list ok"},yes.map(x=>el("li",{},el("b",{},x.name),x.note?el("small",{}," · "+x.note):null))):el("p",{class:"sup-line"},"Rien d'autorisé."),
+            nop.length?el("ul",{class:"eq-list no"},nop.map(x=>el("li",{},x.name,el("small",{}," · "+eqWhy(x,sl))))):null)})));
+    }
+    if(top.children.length)root.append(top);
+    // tableau des règles
+    if(items.length){
+      const gradeSel=(it,lv)=>{
+        const s=el("select",{"aria-label":it.name+" en DEFCON "+lv,class:"eq-sel"+(eqMin(it,lv)===EQ_NONE?" none":""),onchange:ev=>setEqMin(it.id,lv,ev.target.value)},
+          GRADES.map(g=>el("option",{value:g.id},g.id==="rookie"?"Tous":"Dès "+g.label)),el("option",{value:EQ_NONE},"Interdit"));
+        s.value=eqMin(it,lv);return s};
+      const txt=(it,lv)=>{const m=eqMin(it,lv);return el("span",{class:"eq-cell"+(m===EQ_NONE?" none":m==="rookie"?" all":"")},m===EQ_NONE?"Interdit":m==="rookie"?"Tous":"Dès "+gradeLabel(m))};
+      const table=el("table",{class:"eq-table"},
+        el("thead",{},el("tr",{},el("th",{},"Équipement"),EQ_LVLS.map(x=>el("th",{class:x===l?"cur":"",style:"--dc:"+DEFCON_COL[x]},"DEFCON "+x+(x===l?" ●":""))),can?el("th",{},""):null)),
+        el("tbody",{},EQ_CATS.flatMap(([c,lab])=>{const rows=items.filter(x=>x.cat===c);if(!rows.length)return[];
+          return[el("tr",{class:"eq-cat"},el("td",{colspan:String(EQ_LVLS.length+(can?2:1))},lab)),
+            ...rows.map(it=>el("tr",{},el("td",{},el("b",{},it.name),it.note?el("small",{},it.note):null),
+              EQ_LVLS.map(x=>el("td",{class:x===l?"cur":""},can?gradeSel(it,x):txt(it,x))),
+              can?el("td",{class:"eq-act"},
+                el("select",{"aria-label":"Même règle pour tous les DEFCON : "+it.name,class:"eq-sel",onchange:ev=>{if(ev.target.value)setEqAll(it.id,ev.target.value)}},
+                  el("option",{value:""},"Tous les DEFCON…"),GRADES.map(g=>el("option",{value:g.id},g.id==="rookie"?"Tous":"Dès "+g.label)),el("option",{value:EQ_NONE},"Interdit")),
+                el("button",{type:"button",class:"x"+(eqDelArmed===it.id?" confirm":""),onclick:()=>delEq(it.id)},eqDelArmed===it.id?"Confirmer":"Retirer")):null))]})));
+      root.append(el("h3",{class:"section-title"},el("span",{class:"stag"},"Règles"),"Grade minimum par niveau DEFCON",el("span",{class:"count"},String(items.length))));
+      root.append(el("div",{class:"eq-table-wrap"},table));
+      root.append(el("p",{class:"sup-line",style:"margin:6px 0 18px"},can?"Chaque case : le grade à partir duquel c'est autorisé dans ce DEFCON. Les changements s'appliquent tout de suite pour tout le monde.":"Seuls les administrateurs peuvent modifier ces règles."));
+    }
+    if(can){
+      const cs=el("select",{id:"eq-new-cat","aria-label":"Type",onchange:ev=>{eqNew.cat=ev.target.value}},EQ_CATS.map(([c,lab])=>el("option",{value:c},lab.slice(0,-1))));cs.value=eqNew.cat;
+      const ni=el("input",{id:"eq-new-name",placeholder:"Nom, ex. Taser",maxlength:"60","aria-label":"Nom"});ni.value=eqNew.name;ni.addEventListener("input",()=>{eqNew.name=ni.value});
+      ni.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();addEq()}});
+      const no=el("input",{id:"eq-new-note",placeholder:"Précision (optionnel)",maxlength:"200","aria-label":"Précision"});no.value=eqNew.note;no.addEventListener("input",()=>{eqNew.note=no.value});
+      root.append(el("div",{class:"panel newagent"},el("h3",{},"Ajouter"),cs,ni,no,el("button",{type:"button",class:"primary",onclick:addEq},"Ajouter à la liste")));
+    }
+    // armes par agent
+    if(items.some(x=>x.cat==="arme")&&agents.length){
+      const qi=el("input",{type:"search",id:"eq-q",placeholder:"Rechercher un agent…","aria-label":"Rechercher un agent",value:eqQ});
+      qi.addEventListener("input",()=>{eqQ=qi.value;renderEquip()});
+      const q=normName(eqQ);
+      const list=agents.filter(a=>!q||normName(a.name).includes(q)||normName(a.matricule||"").includes(q)).sort((x,y)=>gIdx(y.grade)-gIdx(x.grade)||String(x.name).localeCompare(y.name));
+      root.append(el("h3",{class:"section-title"},el("span",{class:"stag"},"Par agent"),"Armes autorisées et enregistrées · DEFCON "+l,el("span",{class:"count"},String(list.length))));
+      root.append(el("div",{class:"toolbar"},qi));
+      const canOpen=perm("viewAll")||perm("edit");
+      root.append(el("div",{class:"eq-agents"},list.map(a=>el("article",{class:"panel eq-ag"},
+        el("div",{class:"eq-ag-head"},el("span",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
+          el("div",{},canOpen?el("button",{type:"button",class:"linkish",onclick:()=>openAgent(a.id,null)},a.name):el("b",{},a.name),el("span",{class:"sup-line"},gradeLabel(a.grade)+(a.matricule?" · "+a.matricule:"")))),
+        eqAgentBlock(a,true)))));
+    }
+  });
+}
+
 /* ---------- organigramme : qui supervise qui ---------- */
 // Lecture : de haut en bas. Consultation par défaut ; « Modifier l'organigramme » active le glisser-déposer et le placement par clic.
 let orgQ="",orgQSeen="",orgEdit=false,orgSel=null,orgUndo=null;const orgFold=new Set();
@@ -2831,7 +3026,7 @@ function validateBackup(j){
   for(const k of["criteria","civils","config"])if(!j[k]||typeof j[k]!=="object"||Array.isArray(j[k]))return"La partie « "+k+" » manque ou est abîmée.";
   for(const[k,v]of Object.entries(j.criteria))if(!okKey(k)||!v||!Array.isArray(v.items))return"Critère « "+k+" » invalide.";
   for(const[k,v]of Object.entries(j.civils))if(!okKey(k)||!v||!isStr(v.name)||!Array.isArray(v.weapons))return"Fiche civile « "+k+" » invalide.";
-  for(const k of["formations","exam-ppa","exam-rookie","defcon","formation-req"])if(j.config[k]!=null&&!Array.isArray(j.config[k]))return"Configuration « "+k+" » invalide.";
+  for(const k of["formations","exam-ppa","exam-rookie","defcon","formation-req","equipment"])if(j.config[k]!=null&&!Array.isArray(j.config[k]))return"Configuration « "+k+" » invalide.";
   return null;
 }
 async function readBackupFile(f){
@@ -2877,7 +3072,7 @@ async function runImport(){
   const j=imp.data,strip=x=>{const{id,...d}=x;return d};
   const ops=[];
   const C=j.config||{};
-  ["formations","exam-ppa","exam-rookie","formation-req"].forEach(k=>ops.push(["config/"+k,{items:Array.isArray(C[k])?C[k]:[]}]));
+  ["formations","exam-ppa","exam-rookie","formation-req","equipment"].forEach(k=>ops.push(["config/"+k,{items:Array.isArray(C[k])?C[k]:[]}]));
   const ds=C.defconState||{};
   ops.push(["config/defcon",{items:Array.isArray(C.defcon)?C.defcon:[],current:[1,2,3,4,5].includes(ds.current)?ds.current:null,until:typeof ds.until==="number"?ds.until:null}]);
   Object.entries(j.criteria).forEach(([k,v])=>ops.push(["criteria/"+k,v]));
@@ -3388,7 +3583,7 @@ document.addEventListener("pointerdown",e=>{
  const upd=()=>{q=false;const h=document.documentElement.scrollHeight-innerHeight;bar.style.width=(h>0?Math.min(100,scrollY/h*100):0)+"%"};
  addEventListener("scroll",()=>{if(!q){q=true;requestAnimationFrame(upd)}},{passive:true});addEventListener("resize",upd)}
 /* ---------- démarrage ---------- */
-function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
@@ -3416,7 +3611,7 @@ function startListeners(){
   unsubs.push(db.collection("ppa").onSnapshot(s=>{ppas=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("blames").onSnapshot(s=>{blames=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>{}));
   unsubs.push(db.collection("config").onSnapshot(s=>{
-    cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[]};defconCur=null;defconState={current:null,until:null};
+    cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[]};defconCur=null;defconState={current:null,until:null};
     s.docs.forEach(d=>{const x=d.data()||{};if(Array.isArray(x.items))cfg[d.id]=x.items;if(d.id==="defcon")defconState={current:[1,2,3,4,5].includes(x.current)?x.current:null,until:typeof x.until==="number"?x.until:null}});
     FORMATIONS=[...BASE_FORMATIONS,...cfg.formations.filter(f=>f&&f.id&&f.label)];
     refreshExams();renderShell();
