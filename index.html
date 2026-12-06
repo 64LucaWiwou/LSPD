@@ -582,6 +582,38 @@ img.badge{width:auto;height:56px;object-fit:contain}
 .defcon-edit{--dc:#6fd394;border-top:3px solid var(--dc)!important;display:flex;flex-direction:column;gap:10px}
 .defcon-edit h3{color:var(--dc);margin:0}
 @media (max-width:600px){.defcon-chip{padding:5px 10px;font-size:.72rem}}
+
+/* organigramme */
+.org-box{overflow-x:auto;padding:6px 4px 18px;margin-bottom:14px;border:1px solid var(--stroke);border-radius:var(--r-lg);background:rgba(255,255,255,.02)}
+.org{display:inline-block;min-width:100%}
+.org ul{display:flex;justify-content:center;padding:22px 0 0;margin:0;position:relative}
+.org>ul{padding-top:6px}
+.org li{list-style:none;position:relative;padding:22px 6px 0;display:flex;flex-direction:column;align-items:center}
+.org>ul>li{padding-top:0}
+.org li::before,.org li::after{content:"";position:absolute;top:0;right:50%;width:50%;height:22px;border-top:2px solid rgba(224,180,74,.45)}
+.org li::after{right:auto;left:50%;border-left:2px solid rgba(224,180,74,.45)}
+.org li:only-child::before,.org li:only-child::after{display:none}
+.org li:only-child{padding-top:0}
+.org ul ul li:only-child{padding-top:22px}
+.org ul ul li:only-child::after{display:block;border-top:0;left:50%;width:0}
+.org li:first-child::before,.org li:last-child::after{border:0 none}
+.org li:last-child::before{border-right:2px solid rgba(224,180,74,.45);border-radius:0 8px 0 0}
+.org li:first-child::after{border-radius:8px 0 0 0}
+.org ul ul::before{content:"";position:absolute;top:0;left:50%;height:22px;border-left:2px solid rgba(224,180,74,.45)}
+.org-card{--gc:#9aa6bf;display:flex;gap:10px;align-items:center;text-align:left;min-width:170px;max-width:230px;padding:10px 12px;border-radius:14px;border:1px solid var(--stroke);border-top:3px solid var(--gc);background:var(--glass);color:var(--fg);font:inherit;font-weight:400}
+button.org-card{cursor:pointer}
+button.org-card:hover:not(:disabled){border-color:var(--gc);transform:translateY(-3px);box-shadow:0 16px 34px -18px var(--gc)}
+.org-card .mono-ini{width:36px;height:36px;font-size:.85rem}
+.org-txt{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.org-txt b{font-family:var(--f-display);font-size:.95rem;overflow-wrap:anywhere}
+.org-rank{font-family:var(--f-mono);font-size:.7rem;letter-spacing:.06em;color:var(--gc);text-transform:uppercase}
+.org-n{font-size:.72rem;color:var(--muted)}
+.org-card.hit{box-shadow:0 0 0 2px var(--gold),0 0 24px -4px var(--gold)}
+.org-alone{display:flex;flex-wrap:wrap;gap:10px}
+.dc-editbtn{font-size:.8rem;padding:6px 12px}
+.dc-edit{display:flex;flex-direction:column;gap:10px}
+.dc-edit textarea{min-height:70px}
+.save-box{max-width:760px}
 /* ═══ effets visuels ═══ */
 .chip[aria-pressed="true"]:hover:not(:disabled){background:linear-gradient(135deg,var(--gold),var(--gold-2));color:#1a1405;border-color:transparent}
 .adm-tabs{margin:0 0 22px}
@@ -722,6 +754,7 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
   </main>
 
   <!-- Formations -->
+  <main id="v-organigramme" class="view wrap" hidden></main>
   <main id="v-formations" class="view wrap" hidden></main>
 
   <!-- Examens -->
@@ -738,6 +771,15 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
     <div class="filters adm-tabs" id="adm-tabs" role="group" aria-label="Partie de l'administration">
       <button class="chip" type="button" data-t="comptes" aria-pressed="true">Comptes et accès</button>
       <button class="chip" type="button" data-t="contenu" aria-pressed="false">Questions et formations</button>
+      <button class="chip" type="button" data-t="save" aria-pressed="false">Sauvegarde</button>
+    </div>
+    <div id="adm-save" hidden>
+      <section class="panel save-box">
+        <h3>Télécharger une sauvegarde</h3>
+        <p class="bulk-txt">Un fichier avec tout le contenu du site à l'instant présent : agents, grades, matricules, superviseurs, remarques, blâmes, formations, critères, PPA, civils et armes, questions ajoutées, DEFCON et la liste des comptes avec leurs accès. Les mots de passe n'y sont jamais. Pour le propriétaire, le journal de sécurité est inclus.</p>
+        <p class="bulk-txt">Garde ce fichier en lieu sûr (il contient des informations internes). Pense à en télécharger un régulièrement, par exemple chaque semaine.</p>
+        <div class="acc-row"><button type="button" class="primary" id="save-btn">Télécharger la sauvegarde</button><span class="sup-line" id="save-info"></span></div>
+      </section>
     </div>
     <div id="adm-contenu" hidden>
       <section class="adm-sec"><h2 class="section-title"><span class="stag">Formations</span>Formations et modules</h2><div id="f-admin"></div></section>
@@ -955,6 +997,7 @@ function canPromote(a){
 const TABS=[
   {id:"fiche",label:"Ma fiche",can:()=>true},
   {id:"registre",label:"Registre",can:()=>perm("viewAll")||perm("edit")},
+  {id:"organigramme",label:"Organigramme",can:()=>!!me},
   {id:"formations",label:"Formations",can:()=>perm("viewAll")||perm("edit")},
   {id:"ppa",label:"Test PPA",can:()=>!!me},
   {id:"rookie",label:"Entretien Rookie",can:()=>perm("rookie")},
@@ -1008,6 +1051,7 @@ function renderShellNow(){
   TABS.forEach(t=>$("#v-"+t.id).hidden=t.id!==view);
   if(view==="fiche")renderFiche();
   else if(view==="registre")renderRegistre();
+  else if(view==="organigramme")renderOrg();
   else if(view==="admin")renderAdmin();
   else if(view==="formations")renderFormations();
   else if(view==="civils")renderCivils();
@@ -2205,38 +2249,81 @@ const DEFCON_BASE=[
    actions:["Mobilisation de tous les agents","Couvre-feu possible sur ordre du commandement","Engagement des unités spéciales","Ordres donnés directement par le Capitaine ou le Commandant","Radio réservée aux communications prioritaires","Usage de la force selon les règles d'engagement renforcées"]},
 ];
 const DEFCON_COL={5:"#6fd394",4:"#5b9cf0",3:"#f0bb4a",2:"#ff8a3d",1:"#ff5c5c"};
-let defconCur=null;const defUI={};
-// niveaux : texte de base, remplacé par la version modifiée par l'administration s'il y en a une
+// état enregistré : niveau annoncé + date de fin (null = sans limite) ; un niveau expiré n'est plus en vigueur
+let defconState={current:null,until:null},defconCur=null;const defUI={};let defEd=null,defDur="7";
+const DEF_DUR=[["0","Sans limite"],["1","24 heures"],["3","3 jours"],["7","7 jours"],["14","14 jours"],["30","30 jours"],["x","Autre durée…"]];
+function defconActive(){const s=defconState;return s.current&&(!s.until||Date.now()<s.until)?s.current:null}
+function fmtLeft(ms){
+  const m=Math.max(0,Math.round(ms/60000)),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;
+  return d?d+" j "+h+" h":h?h+" h "+String(mi).padStart(2,"0")+" min":mi+" min";
+}
+function fmtUntil(t){const d=new Date(t);return fmtDate(d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"))+" à "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
 const defconLevels=()=>DEFCON_BASE.map(b=>{const o=(cfg.defcon||[]).find(x=>x&&x.lvl===b.lvl);return o?{...b,...o,actions:Array.isArray(o.actions)?o.actions:b.actions}:b});
+const defconDoc=patch=>({items:cfg.defcon||[],current:defconState.current||null,until:defconState.until||null,...patch});
 function renderDefconChip(){
   const c=$("#defcon-chip");if(!c)return;
+  defconCur=defconActive();
   c.hidden=!me||!defconCur;if(c.hidden)return;
-  c.textContent="DEFCON "+defconCur;c.style.setProperty("--dc",DEFCON_COL[defconCur]);
-  c.title="Niveau d'alerte en vigueur : "+((defconLevels().find(l=>l.lvl===defconCur)||{}).title||"");
+  const u=defconState.until;
+  c.textContent="DEFCON "+defconCur+(u?" · "+fmtLeft(u-Date.now()):"");c.style.setProperty("--dc",DEFCON_COL[defconCur]);
+  c.title="Niveau d'alerte en vigueur : "+((defconLevels().find(l=>l.lvl===defconCur)||{}).title||"")+(u?" · jusqu'au "+fmtUntil(u):" · sans limite de durée");
 }
+// le compte à rebours avance tout seul ; à l'expiration, tout le site se met à jour
+setInterval(()=>{if(!me)return;const was=defconCur;renderDefconChip();const l=$("#dc-left");if(l&&defconState.until)l.textContent=fmtLeft(defconState.until-Date.now());if(was!==defconCur)renderShell()},30000);
 async function setDefcon(n){
   if(!perm("admin"))return;
-  const v=defconCur===n?null:n;
-  try{await db.doc("config/defcon").set({items:cfg.defcon||[],current:v});toast(v?"DEFCON "+v+" en vigueur":"Niveau DEFCON retiré");audit("Niveau DEFCON changé",v?"DEFCON "+v+" · "+(defconLevels().find(l=>l.lvl===v)||{}).title:"aucun")}catch(e){fail(e)}
+  const off=defconCur===n;
+  let until=null;
+  if(!off){
+    let days=defDur==="x"?parseFloat(String(($("#dc-days")||{}).value||"").replace(",",".")):+defDur;
+    if(defDur==="x"&&!(days>0&&days<=365)){toast("Indique une durée en jours (entre 0,5 et 365).");return}
+    if(days>0)until=Date.now()+Math.round(days*86400000);
+  }
+  try{await db.doc("config/defcon").set(defconDoc({current:off?null:n,until}));
+    const msg=off?"Niveau DEFCON retiré":"DEFCON "+n+" en vigueur"+(until?" jusqu'au "+fmtUntil(until):" sans limite de durée");
+    toast(msg);audit("Niveau DEFCON changé",off?"aucun":"DEFCON "+n+" · "+(defconLevels().find(l=>l.lvl===n)||{}).title+(until?" · jusqu'au "+fmtUntil(until):" · sans limite"))}catch(e){fail(e)}
+}
+function defEditor(l){
+  const u=defEd;
+  const t=el("input",{id:"dce-t",maxlength:"60","aria-label":"Titre"});t.value=u.title;t.addEventListener("input",()=>{u.title=t.value});
+  const d=el("textarea",{id:"dce-d",maxlength:"400","aria-label":"Explication"});d.value=u.desc;d.addEventListener("input",()=>{u.desc=d.value});
+  const a=el("textarea",{id:"dce-a",maxlength:"2000","aria-label":"Consignes",style:"min-height:150px"});a.value=u.actions;a.addEventListener("input",()=>{u.actions=a.value});
+  const custom=(cfg.defcon||[]).some(x=>x&&x.lvl===l.lvl);
+  return el("div",{class:"dc-edit"},
+    el("div",{class:"field"},el("label",{for:t.id},"Titre"),t),el("div",{class:"field"},el("label",{for:d.id},"Explication"),d),
+    el("div",{class:"field"},el("label",{for:a.id},"À appliquer (une consigne par ligne)"),a),
+    el("div",{class:"acc-row"},custom?el("button",{type:"button",class:"x",onclick:()=>{defEd=null;saveDefLevel(l.lvl,true)}},"Remettre le texte d'origine"):null,el("span",{class:"grow"}),
+      el("button",{type:"button",onclick:()=>{defEd=null;renderDefcon()}},"Annuler"),
+      el("button",{type:"button",class:"primary",onclick:()=>{const src=defEd;defEd=null;saveDefLevel(l.lvl,false,src)}},"Enregistrer")));
 }
 function renderDefcon(){
-  const root=$("#v-defcon"),can=perm("admin"),levels=defconLevels(),cur=levels.find(l=>l.lvl===defconCur);
+  const root=$("#v-defcon"),can=perm("admin"),levels=defconLevels();defconCur=defconActive();
+  const cur=levels.find(l=>l.lvl===defconCur),u=defconState.until;
   keepFocus(()=>{
     root.replaceChildren();
     root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Niveaux d'alerte"),el("h2",{},"DEFCON"),
-      el("p",{class:"lede"},"Du DEFCON 5 (situation normale) au DEFCON 1 (urgence maximale). Chaque niveau indique la situation dans la ville et ce que chaque agent doit appliquer. Le niveau en vigueur est annoncé par le commandement."))));
+      el("p",{class:"lede"},"Du DEFCON 5 (situation normale) au DEFCON 1 (urgence maximale). Chaque niveau indique la situation dans la ville et ce que chaque agent doit appliquer. Le niveau en vigueur est annoncé par le commandement, pour une durée donnée."))));
     root.append(cur?el("div",{class:"defcon-now",style:"--dc:"+DEFCON_COL[cur.lvl]},el("span",{class:"dn-lvl"},String(cur.lvl)),
-        el("div",{},el("b",{},"DEFCON "+cur.lvl+" en vigueur · "+cur.title),el("span",{},"Appliquez les consignes de ce niveau ci-dessous.")))
-      :el("div",{class:"notice"},"Aucun niveau DEFCON n'est annoncé pour le moment."));
-    if(can)root.append(el("div",{class:"panel defcon-set"},el("h3",{},"Annoncer le niveau"),
-      el("div",{class:"filters",role:"group","aria-label":"Niveau DEFCON en vigueur"},levels.map(l=>el("button",{class:"chip dc-chip",type:"button",style:"--dc:"+DEFCON_COL[l.lvl],"aria-pressed":String(defconCur===l.lvl),onclick:()=>setDefcon(l.lvl)},"DEFCON "+l.lvl))),
-      el("p",{class:"sup-line",style:"margin-top:8px"},"Réservé aux administrateurs. Cliquer à nouveau sur le niveau en vigueur le retire.")));
+        el("div",{},el("b",{},"DEFCON "+cur.lvl+" en vigueur · "+cur.title),
+          el("span",{},u?["Jusqu'au "+fmtUntil(u)+" · encore ",el("strong",{id:"dc-left"},fmtLeft(u-Date.now()))]:"Sans limite de durée, jusqu'à nouvel ordre.")))
+      :el("div",{class:"notice"},defconState.current&&defconState.until?"Le DEFCON "+defconState.current+" a pris fin le "+fmtUntil(defconState.until)+". Aucun niveau n'est annoncé pour le moment.":"Aucun niveau DEFCON n'est annoncé pour le moment."));
+    if(can){
+      const dur=el("select",{id:"dc-dur","aria-label":"Durée"},DEF_DUR.map(([v,l])=>{const o=el("option",{value:v},l);if(v===defDur)o.selected=true;return o}));
+      dur.addEventListener("change",()=>{defDur=dur.value;renderDefcon()});
+      const days=defDur==="x"?el("input",{id:"dc-days",type:"number",min:"0.5",max:"365",step:"0.5",placeholder:"jours","aria-label":"Nombre de jours",style:"width:110px"}):null;
+      root.append(el("div",{class:"panel defcon-set"},el("h3",{},"Annoncer le niveau"),
+        el("div",{class:"acc-row",style:"margin-bottom:10px"},el("span",{class:"lbl"},"Durée"),dur,days),
+        el("div",{class:"filters",role:"group","aria-label":"Niveau DEFCON en vigueur"},levels.map(l=>el("button",{class:"chip dc-chip",type:"button",style:"--dc:"+DEFCON_COL[l.lvl],"aria-pressed":String(defconCur===l.lvl),onclick:()=>setDefcon(l.lvl)},"DEFCON "+l.lvl))),
+        el("p",{class:"sup-line",style:"margin-top:8px"},"Réservé aux administrateurs. Choisis la durée puis le niveau : il prend fin tout seul à l'heure prévue. Cliquer à nouveau sur le niveau en vigueur le retire tout de suite.")));
+    }
     const list=el("div",{class:"defcon-list"});
-    levels.forEach(l=>list.append(el("section",{class:"panel defcon-card"+(l.lvl===defconCur?" on":""),style:"--dc:"+DEFCON_COL[l.lvl]},
-      el("div",{class:"dc-head"},el("span",{class:"dc-num"},String(l.lvl)),el("div",{},el("h3",{},"DEFCON "+l.lvl+" · "+l.title),l.lvl===defconCur?el("span",{class:"fchip valide"},"En vigueur"):null)),
-      el("p",{class:"dc-desc"},l.desc),
-      el("h4",{class:"dc-sub"},"À appliquer"),
-      el("ul",{class:"dc-actions"},l.actions.map(a=>el("li",{},a))))));
+    levels.forEach(l=>{
+      const editing=can&&defEd&&defEd.lvl===l.lvl;
+      list.append(el("section",{class:"panel defcon-card"+(l.lvl===defconCur?" on":""),style:"--dc:"+DEFCON_COL[l.lvl]},
+        el("div",{class:"dc-head"},el("span",{class:"dc-num"},String(l.lvl)),el("div",{class:"grow"},el("h3",{},"DEFCON "+l.lvl+" · "+l.title),l.lvl===defconCur?el("span",{class:"fchip valide"},"En vigueur"):null),
+          can&&!editing?el("button",{type:"button",class:"dc-editbtn",onclick:()=>{defEd={lvl:l.lvl,title:l.title,desc:l.desc,actions:l.actions.join("\n")};renderDefcon()}},"Modifier"):null),
+        editing?defEditor(l):[el("p",{class:"dc-desc"},l.desc),el("h4",{class:"dc-sub"},"À appliquer"),el("ul",{class:"dc-actions"},l.actions.map(a=>el("li",{},a)))]));
+    });
     root.append(list);
   });
 }
@@ -2258,13 +2345,72 @@ function renderDefAdmin(){
         el("button",{type:"button",class:"primary",onclick:()=>saveDefLevel(l.lvl,false)},"Enregistrer le DEFCON "+l.lvl))));
   });
 }
-async function saveDefLevel(lvl,reset){
+async function saveDefLevel(lvl,reset,src){
   if(!perm("admin"))return;
-  const u=defUI[lvl],rest=(cfg.defcon||[]).filter(x=>x&&x.lvl!==lvl);
+  const u=src||defUI[lvl],rest=(cfg.defcon||[]).filter(x=>x&&x.lvl!==lvl);
   const item={lvl,title:String(u.title||"").trim().slice(0,60)||"DEFCON "+lvl,desc:String(u.desc||"").trim().slice(0,400),
     actions:String(u.actions||"").split("\n").map(x=>x.trim()).filter(Boolean).slice(0,15).map(x=>x.slice(0,200))};
-  try{await db.doc("config/defcon").set({items:reset?rest:[...rest,item].sort((a,b)=>b.lvl-a.lvl),current:defconCur});$("#def-admin").dataset.sig="";
+  try{await db.doc("config/defcon").set(defconDoc({items:reset?rest:[...rest,item].sort((a,b)=>b.lvl-a.lvl)}));const da=$("#def-admin");if(da)da.dataset.sig="";
     toast(reset?"Texte d'origine remis pour le DEFCON "+lvl:"DEFCON "+lvl+" enregistré");audit(reset?"DEFCON remis par défaut":"Texte DEFCON modifié","DEFCON "+lvl)}catch(e){fail(e)}
+  renderShell();
+}
+
+/* ---------- organigramme : qui supervise qui ---------- */
+let orgQ="";
+function renderOrg(){
+  const root=$("#v-organigramme");
+  const byId=new Map(agents.map(a=>[a.id,a]));
+  const supOfA=a=>a.supervisor&&a.supervisor!==a.id&&byId.has(a.supervisor)?a.supervisor:null;
+  const kids=new Map();agents.forEach(a=>{const s=supOfA(a);if(s){if(!kids.has(s))kids.set(s,[]);kids.get(s).push(a)}});
+  const ord=(x,y)=>gIdx(y.grade)-gIdx(x.grade)||String(x.name).localeCompare(String(y.name),"fr",{sensitivity:"base"});
+  const q=normName(orgQ),hit=a=>q&&(normName(a.name).includes(q)||normName(a.matricule||"").includes(q));
+  const canOpen=perm("viewAll")||perm("edit");
+  const card=a=>{const n=(kids.get(a.id)||[]).length;
+    return el(canOpen?"button":"div",{type:canOpen?"button":null,class:"org-card"+(hit(a)?" hit":""),style:"--gc:"+(["#9aa6bf","#6fd394","#5bc0a8","#5b9cf0","#7b8cff","#a77bff","#d27bff","#f0bb4a","#ff9f4a","#ff7a6b","#e0b44a"][gIdx(a.grade)]||"#9aa6bf"),onclick:canOpen?()=>openAgent(a.id,null):null},
+      el("span",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
+      el("span",{class:"org-txt"},el("b",{},a.name),el("span",{class:"org-rank"},gradeLabel(a.grade)+(a.matricule?" · "+a.matricule:"")),
+        n?el("span",{class:"org-n"},"Supervise "+plural(n,"agent")):null))};
+  const seen=new Set();
+  const node=a=>{seen.add(a.id);const ch=(kids.get(a.id)||[]).filter(c=>!seen.has(c.id)).sort(ord);
+    return el("li",{},card(a),ch.length?el("ul",{},ch.map(node)):null)};
+  const roots=agents.filter(a=>!supOfA(a)).sort(ord);
+  const chiefs=roots.filter(a=>kids.has(a.id)),alone=roots.filter(a=>!kids.has(a.id));
+  const nSup=kids.size,nSuped=agents.filter(supOfA).length;
+  keepFocus(()=>{
+    root.replaceChildren();
+    root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Encadrement"),el("h2",{},"Organigramme"),
+      el("p",{class:"lede"},"Qui supervise qui, du plus haut grade au plus bas. Le superviseur se choisit sur la fiche de chaque agent (Registre)."+(canOpen?" Clique sur un agent pour ouvrir sa fiche.":""))),
+      el("div",{class:"stats"},el("div",{class:"stat"},el("b",{},String(nSup)),el("span",{},"Superviseurs")),el("div",{class:"stat good"},el("b",{},String(nSuped)),el("span",{},"Agents supervisés")),el("div",{class:"stat warn"},el("b",{},String(alone.length)),el("span",{},"Sans lien")))));
+    const qi=el("input",{type:"search",id:"org-q",placeholder:"Surligner un agent ou un matricule…","aria-label":"Rechercher dans l'organigramme",value:orgQ});
+    qi.addEventListener("input",()=>{orgQ=qi.value;renderOrg()});
+    root.append(el("div",{class:"toolbar"},qi));
+    if(!agents.length){root.append(el("div",{class:"state"},"Aucun agent dans le registre."));return}
+    if(!chiefs.length)root.append(el("div",{class:"state"},"Aucun lien de supervision pour l'instant. Choisis un superviseur sur la fiche d'un agent pour construire l'organigramme."));
+    chiefs.forEach(c=>root.append(el("div",{class:"org-box"},el("div",{class:"org"},el("ul",{},node(c))))));
+    // agents restés hors de l'arbre (boucle de supervision : A supervise B qui supervise A)
+    const loop=agents.filter(a=>!seen.has(a.id)&&supOfA(a)).sort(ord);
+    if(loop.length)root.append(el("div",{class:"notice bad"},"Boucle de supervision à corriger : "+loop.map(a=>a.name+" ← "+agentName(a.supervisor)).join(", ")));
+    if(alone.length){
+      root.append(el("h3",{class:"section-title"},el("span",{class:"stag"},"Hors organigramme"),"Ni superviseur ni supervisé",el("span",{class:"count"},String(alone.length))));
+      root.append(el("div",{class:"org-alone"},alone.map(card)));
+    }
+  });
+}
+
+/* ---------- sauvegarde téléchargeable ---------- */
+async function downloadBackup(){
+  if(!perm("admin"))return;
+  const now=new Date(),pad=n=>String(n).padStart(2,"0");
+  const stamp=now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate())+"_"+pad(now.getHours())+"h"+pad(now.getMinutes());
+  const clean=o=>JSON.parse(JSON.stringify(o,(k,v)=>v&&typeof v.toMillis==="function"?new Date(v.toMillis()).toISOString():v));
+  const data={site:"LSPD — Centre de commandement",version:1,exportedAt:now.toISOString(),exportedBy:me.name||me.id,
+    agents,entries,blames,criteria,ppa:ppas,civils,config:{...cfg,defconState},
+    accounts:accounts.map(a=>({id:a.id,name:a.name,agentId:a.agentId||null,perms:a.perms||{},disabled:!!a.disabled,coowner:!!a.coowner,owner:!!a.owner,mustChange:!!a.mustChange,createdAt:a.createdAt||null})),
+    audit:isOwner?audits:undefined};
+  const blob=new Blob([JSON.stringify(clean(data),null,2)],{type:"application/json"});
+  const link=document.createElement("a");link.href=URL.createObjectURL(blob);link.download="sauvegarde-lspd-"+stamp+".json";
+  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+  toast("Sauvegarde téléchargée");audit("Sauvegarde téléchargée",plural(agents.length,"agent")+" · "+plural(ppas.length,"PPA"));
 }
 
 buildExam("ppa");buildExam("rookie");
@@ -2318,6 +2464,7 @@ function agentOptions(sel,current){
   sel.value=current&&agents.some(a=>a.id===current)?current:"";
 }
 let admTab="comptes",admF="marie";
+$("#save-btn").addEventListener("click",downloadBackup);
 document.querySelectorAll("#adm-tabs .chip").forEach(c=>c.addEventListener("click",()=>{admTab=c.dataset.t;renderAdmin();animateView($("#adm-"+admTab))}));
 function renderFAdmin(){
   const box=$("#f-admin");if(!box)return;
@@ -2340,7 +2487,8 @@ function renderFAdmin(){
 function renderAdmin(){
   if(!perm("admin"))return;
   document.querySelectorAll("#adm-tabs .chip").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.t===admTab)));
-  $("#adm-comptes").hidden=admTab!=="comptes";$("#adm-contenu").hidden=admTab!=="contenu";
+  $("#adm-comptes").hidden=admTab!=="comptes";$("#adm-contenu").hidden=admTab!=="contenu";$("#adm-save").hidden=admTab!=="save";
+  if(admTab==="save"){$("#save-info").textContent=plural(agents.length,"agent")+" · "+plural(entries.length,"remarque")+" · "+plural(ppas.length,"PPA")+" · "+plural(accounts.length,"compte");return}
   if(admTab==="contenu"){renderFAdmin();renderQAdmin("ppa");renderQAdmin("rookie");renderDefAdmin();return}
   PERMS.filter(p=>p.ownerOnly).forEach(p=>{const cb=$("#na-p-"+p.id);if(cb){cb.disabled=!isOwner;if(!isOwner)cb.checked=false;cb.closest(".perm").hidden=!isOwner}});
   $("#import-box").hidden=!(me.owner&&!agents.length);
@@ -2711,7 +2859,7 @@ document.addEventListener("pointerdown",e=>{
  const upd=()=>{q=false;const h=document.documentElement.scrollHeight-innerHeight;bar.style.width=(h>0?Math.min(100,scrollY/h*100):0)+"%"};
  addEventListener("scroll",()=>{if(!q){q=true;requestAnimationFrame(upd)}},{passive:true});addEventListener("resize",upd)}
 /* ---------- démarrage ---------- */
-function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[]};defconCur=null;FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
@@ -2739,8 +2887,8 @@ function startListeners(){
   unsubs.push(db.collection("ppa").onSnapshot(s=>{ppas=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("blames").onSnapshot(s=>{blames=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>{}));
   unsubs.push(db.collection("config").onSnapshot(s=>{
-    cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[]};defconCur=null;
-    s.docs.forEach(d=>{const x=d.data()||{};if(Array.isArray(x.items))cfg[d.id]=x.items;if(d.id==="defcon"&&[1,2,3,4,5].includes(x.current))defconCur=x.current});
+    cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[]};defconCur=null;defconState={current:null,until:null};
+    s.docs.forEach(d=>{const x=d.data()||{};if(Array.isArray(x.items))cfg[d.id]=x.items;if(d.id==="defcon")defconState={current:[1,2,3,4,5].includes(x.current)?x.current:null,until:typeof x.until==="number"?x.until:null}});
     FORMATIONS=[...BASE_FORMATIONS,...cfg.formations.filter(f=>f&&f.id&&f.label)];
     refreshExams();renderShell();
   },e=>console.error(e)));

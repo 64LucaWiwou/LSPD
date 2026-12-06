@@ -201,9 +201,10 @@ service cloud.firestore {
     match /config/{id} {
       allow read: if active() || isOwner();
       allow create, update: if can('admin') && id in ['formations', 'exam-ppa', 'exam-rookie', 'defcon'] &&
-        request.resource.data.keys().hasOnly(['items', 'current']) &&
+        request.resource.data.keys().hasOnly(['items', 'current', 'until']) &&
         request.resource.data.items is list && request.resource.data.items.size() <= 60 &&
-        (request.resource.data.get('current', null) == null || request.resource.data.current in [1, 2, 3, 4, 5]);
+        (request.resource.data.get('current', null) == null || request.resource.data.current in [1, 2, 3, 4, 5]) &&
+        (request.resource.data.get('until', null) == null || request.resource.data.until is number);
       allow delete: if false;
     }
 
