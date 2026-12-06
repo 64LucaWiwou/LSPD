@@ -1982,7 +1982,9 @@ const PPA_COURS=`
 </div>`;
 
 /* ---------- onglet Civils : réussites PPA et numéros de série ---------- */
-let civils={},civQ="";const civUI={};
+let civils={},civQ="",civType="all";const civUI={};
+// nom affiché d'un PPA : le nom actuel de la fiche pour un agent du LSPD
+const ppaName=p=>p.agentId?(agentName(p.agentId)||p.name):p.name;
 const civKey=n=>"c-"+normName(n).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80);
 const canCivil=()=>perm("ppa");
 async function addCivilWeapon(name,serial,model){
@@ -1997,31 +1999,35 @@ async function delCivilWeapon(name,wid){
 }
 function renderCivils(){
   const root=$("#v-civils");const can=canCivil();
-  // civils dont le dernier PPA est réussi
+  // civils et agents du LSPD dont le dernier PPA est réussi (les armes sont rangées au nom de la personne)
   const by=new Map();
-  ppas.filter(p=>!p.agentId).forEach(p=>{const k=civKey(p.name);if(!by.has(k))by.set(k,[]);by.get(k).push(p)});
-  let rows=[...by.entries()].map(([k,l])=>{l.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));return {k,last:l[0],ok:l.find(p=>p.result==="ok"),count:l.length,ppaOk:l[0].result==="ok"}})
+  ppas.forEach(p=>{const k=civKey(ppaName(p));if(!by.has(k))by.set(k,[]);by.get(k).push(p)});
+  let rows=[...by.entries()].map(([k,l])=>{l.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));const ag=(l.find(p=>p.agentId)||{}).agentId||null;
+      return {k,agentId:ag,last:{...l[0],name:ppaName(l[0])},ok:l.find(p=>p.result==="ok"),count:l.length,ppaOk:l[0].result==="ok"}})
     .filter(r=>r.last.result==="ok"||(((civils[r.k]||{}).weapons)||[]).length);
   // civils avec une arme enregistrée mais sans PPA enregistré
   Object.entries(civils).forEach(([k,c])=>{if(!rows.some(r=>r.k===k)&&(c.weapons||[]).length)rows.push({k,last:{name:c.name,date:null,job:c.job||"",examiner:"",score:null,max:null},count:0,ppaOk:false,noPpa:true})});
+  // armes enregistrées au nom d'un agent sans PPA : on le reconnaît quand même comme agent
+  rows.forEach(r=>{if(!r.agentId){const a=agents.find(x=>civKey(x.name)===r.k);if(a)r.agentId=a.id}});
   rows.sort((a,b)=>String(a.last.name).localeCompare(String(b.last.name),"fr",{sensitivity:"base"}));
   const q=normName(civQ);
-  const shown=rows.filter(r=>{if(!q)return true;const ws=(civils[r.k]&&civils[r.k].weapons)||[];return normName(r.last.name).includes(q)||ws.some(w=>normName(w.serial).includes(q))});
+  const nCiv=rows.filter(r=>!r.agentId).length,nAg=rows.length-nCiv;
+  const shown=rows.filter(r=>civType==="all"||(civType==="agent")===!!r.agentId).filter(r=>{if(!q)return true;const ws=(civils[r.k]&&civils[r.k].weapons)||[];return normName(r.last.name).includes(q)||ws.some(w=>normName(w.serial).includes(q))});
   const nW=rows.reduce((t,r)=>t+(((civils[r.k]||{}).weapons)||[]).length,0);
   keepFocus(()=>{
     root.replaceChildren();
     root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Bureau des licences d'armes"),el("h2",{},"Civils"),
-      el("p",{class:"lede"},can?"Les civils qui ont réussi le permis de port d'arme et les armes enregistrées à leur nom. Enregistre un numéro de série avec le formulaire ou sur la carte du civil. La recherche marche aussi avec un numéro de série."
-        :"Les civils qui ont réussi le permis de port d'arme et les armes enregistrées à leur nom. La recherche marche aussi avec un numéro de série."),
+      el("p",{class:"lede"},can?"Les civils et les agents du LSPD qui ont réussi le permis de port d'arme, avec les armes enregistrées à leur nom. Enregistre un numéro de série avec le formulaire ou sur la carte de la personne. La recherche marche aussi avec un numéro de série."
+        :"Les civils et les agents du LSPD qui ont réussi le permis de port d'arme, avec les armes enregistrées à leur nom. La recherche marche aussi avec un numéro de série."),
         can?null:el("span",{class:"fchip"},"Lecture seule")),
-      el("div",{class:"stats"},el("div",{class:"stat good"},el("b",{},String(rows.filter(r=>r.ppaOk).length)),el("span",{},"Permis valides")),el("div",{class:"stat"},el("b",{},String(nW)),el("span",{},"Armes enregistrées")))));
+      el("div",{class:"stats"},el("div",{class:"stat good"},el("b",{},String(rows.filter(r=>r.ppaOk).length)),el("span",{},"Permis valides")),el("div",{class:"stat"},el("b",{},String(nAg)),el("span",{},"Agents LSPD")),el("div",{class:"stat"},el("b",{},String(nW)),el("span",{},"Armes enregistrées")))));
     if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter cette liste. Seuls ceux qui ont la permission « Test PPA » peuvent ajouter ou retirer un numéro de série."));
     const qi=el("input",{type:"search",id:"civ-q",placeholder:"Rechercher un civil ou un numéro de série…","aria-label":"Rechercher un civil ou un numéro de série",value:civQ});
     qi.addEventListener("input",()=>{civQ=qi.value;renderCivils()});
     if(can){
-      const known=[...new Set([...rows.map(r=>r.last.name),...ppas.filter(p=>!p.agentId).map(p=>p.name)])].sort((a,b)=>a.localeCompare(b,"fr"));
+      const known=[...new Set([...rows.map(r=>r.last.name),...ppas.map(ppaName),...agents.map(a=>a.name)])].sort((a,b)=>a.localeCompare(b,"fr"));
       const dl=el("datalist",{id:"civ-names"},known.map(n=>el("option",{value:n})));
-      const fn=el("input",{id:"civ-new-name",list:"civ-names",placeholder:"Nom et prénom du civil",maxlength:"60","aria-label":"Nom du civil"});fn.value=civUI.__new?civUI.__new.name:"";
+      const fn=el("input",{id:"civ-new-name",list:"civ-names",placeholder:"Nom et prénom (civil ou agent)",maxlength:"60","aria-label":"Nom du civil ou de l'agent"});fn.value=civUI.__new?civUI.__new.name:"";
       const fs=el("input",{id:"civ-new-sn",placeholder:"N° de série",maxlength:"40",autocomplete:"off","aria-label":"Numéro de série",style:"font-family:var(--f-mono)"});fs.value=civUI.__new?civUI.__new.serial:"";
       const fm=el("input",{id:"civ-new-md",placeholder:"Arme (optionnel), ex. Pistolet",maxlength:"40","aria-label":"Type d'arme"});fm.value=civUI.__new?civUI.__new.model:"";
       const nu=civUI.__new||(civUI.__new={name:"",serial:"",model:""});
@@ -2031,21 +2037,22 @@ function renderCivils(){
         if(!n||!sn){toast("Écris le nom du civil et le numéro de série.");return}
         const owner=Object.values(civils).find(c=>(c.weapons||[]).some(w=>String(w.serial).toLowerCase()===sn.toLowerCase()));
         if(owner&&civKey(owner.name)!==civKey(n)){toast("Ce numéro de série est déjà enregistré au nom de "+owner.name+".");return}
-        const pk=civKey(n),hasPpa=ppas.some(p=>!p.agentId&&civKey(p.name)===pk&&p.result==="ok");
+        const pk=civKey(n),hasPpa=ppas.some(p=>civKey(ppaName(p))===pk&&p.result==="ok");
         try{if(await addCivilWeapon(n,sn,nu.model.trim())){civUI.__new={name:"",serial:"",model:""};if(!hasPpa)toast("Arme enregistrée. Attention : aucun PPA réussi n'est enregistré pour "+n+".");renderCivils()}}catch(e){fail(e)}};
       root.append(el("form",{class:"panel newagent civ-form",onsubmit:go},el("h3",{},"Enregistrer une arme"),dl,fn,fs,fm,el("button",{class:"primary",type:"submit"},"Enregistrer")));
     }
-    root.append(el("div",{class:"toolbar"},qi));
+    root.append(el("div",{class:"toolbar"},qi,el("div",{class:"filters",role:"group","aria-label":"Afficher",style:"margin:0"},
+      [["all","Tous",rows.length],["civil","Civils",nCiv],["agent","LSPD",nAg]].map(([t,l,n])=>el("button",{class:"chip",type:"button","aria-pressed":String(civType===t),onclick:()=>{civType=t;renderCivils()}},l+" · "+n)))));
     if(!rows.length){root.append(el("div",{class:"state"},"Aucun civil pour l'instant. Les civils apparaissent ici quand ils réussissent le PPA"+(can?", ou quand on enregistre une arme à leur nom avec le formulaire ci-dessus.":".")));return}
-    if(!shown.length){root.append(el("div",{class:"state"},"Aucun civil ou numéro de série ne correspond à cette recherche."));return}
+    if(!shown.length){root.append(el("div",{class:"state"},q?"Aucune personne ou numéro de série ne correspond à cette recherche.":"Personne dans cette catégorie pour l'instant."));return}
     const grid=el("div",{class:"grid"});
     shown.forEach(r=>{
       const ws=((civils[r.k]||{}).weapons)||[],u=civUI[r.k]||(civUI[r.k]={serial:"",model:"",confirm:null});
       const card=el("article",{class:"agent civ-card"},
         el("div",{class:"agent-top"},el("div",{class:"mono-ini","aria-hidden":"true"},initials(r.last.name)),
-          el("div",{class:"agent-id"},el("div",{class:"rank"},"Civil"+(r.last.job?" · "+r.last.job:"")),el("h3",{},r.last.name),
+          el("div",{class:"agent-id"},el("div",{class:"rank"},r.agentId?"Agent LSPD"+(agents.some(a=>a.id===r.agentId)?" · "+gradeLabel((agents.find(a=>a.id===r.agentId)||{}).grade):""):"Civil"+(r.last.job?" · "+r.last.job:"")),el("h3",{},r.last.name),
             r.ppaOk?el("div",{class:"sup-line"},"Permis délivré le "+fmtDate(r.last.date)+" ("+fmtScore(r.last)+")"+(r.last.examiner?" par ":""),r.last.examiner?el("b",{},r.last.examiner):null)
-              :el("div",{class:"sup-line",style:"color:var(--bad)"},r.noPpa?"Aucun PPA enregistré pour ce civil":"Dernier PPA refusé le "+fmtDate(r.last.date)),
+              :el("div",{class:"sup-line",style:"color:var(--bad)"},r.noPpa?"Aucun PPA enregistré pour "+(r.agentId?"cet agent":"ce civil"):"Dernier PPA refusé le "+fmtDate(r.last.date)),
             r.count>1?el("div",{class:"sup-line"},plural(r.count,"passage")+" au PPA"):null),
           el("div",{class:"pills"},el("span",{class:"fchip "+(r.ppaOk?"valide":"echec")},r.ppaOk?"PPA ✓":"Sans PPA valide"))),
         el("div",{class:"checks-head",style:"padding:4px 14px 0;margin:0"},"Armes ("+ws.length+")"));
@@ -2064,9 +2071,9 @@ function renderCivils(){
         card.append(el("div",{class:"add civ-add"},el("div",{class:"add-row"},sn,md,el("button",{type:"button",class:"primary",onclick:add},"Ajouter"))));
       }
       if(canDelPpa()){
-        const key="c:"+normName(r.last.name),armKey="all:"+key+":civ";
+        const key=r.agentId?"a:"+r.agentId:"c:"+normName(r.last.name),armKey="all:"+key+":civ";
         card.append(el("div",{class:"agent-foot"},el("span"),el("button",{type:"button",class:"x"+(ppaArmed===armKey?" confirm":""),onclick:()=>delPpaPerson(key,r.last.name,true)},
-          ppaArmed===armKey?"Confirmer : supprimer ce civil, ses PPA et ses armes":"Supprimer ce civil")));
+          ppaArmed===armKey?(r.agentId?"Confirmer : supprimer ses PPA et ses armes":"Confirmer : supprimer ce civil, ses PPA et ses armes"):(r.agentId?"Supprimer ses PPA et ses armes":"Supprimer ce civil"))));
       }
       grid.append(card);
     });
@@ -2516,7 +2523,7 @@ document.addEventListener("pointerdown",e=>{
  const upd=()=>{q=false;const h=document.documentElement.scrollHeight-innerHeight;bar.style.width=(h>0?Math.min(100,scrollY/h*100):0)+"%"};
  addEventListener("scroll",()=>{if(!q){q=true;requestAnimationFrame(upd)}},{passive:true});addEventListener("resize",upd)}
 /* ---------- démarrage ---------- */
-function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};loaded.acc=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[]};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[]};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
