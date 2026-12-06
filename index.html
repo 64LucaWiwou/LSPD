@@ -739,7 +739,9 @@ button.small{padding:5px 12px;font-size:.8rem}
 .org-box{overflow-x:auto;padding:6px 4px 18px;margin-bottom:14px;border:1px solid var(--stroke);border-radius:var(--r-lg);background:rgba(255,255,255,.02)}
 .org{display:block;width:max-content;min-width:100%;margin:0 auto}
 .org li{flex:none}
-.org-box{cursor:grab}
+.org-box{cursor:grab;max-height:calc(100vh - 150px);overflow:auto;overscroll-behavior:contain}
+.org-box .org-card{cursor:inherit}
+.org-box:not(.editing) button.org-card{cursor:pointer}
 .org-box.panning{cursor:grabbing;user-select:none}
 .org-zoom{display:flex;gap:4px;align-items:center}
 .org-zoom button{padding:6px 10px;min-width:36px}
@@ -2871,7 +2873,7 @@ function orgModel(){
 }
 function renderOrg(){
   const root=$("#v-organigramme");
-  const keepX=[...root.querySelectorAll(".org-box")].map(b=>b.scrollLeft);
+  const keepX=[...root.querySelectorAll(".org-box")].map(b=>b.scrollLeft),keepY=[...root.querySelectorAll(".org-box")].map(b=>b.scrollTop);
   const {supOfA,kids,below}=orgModel();
   const ord=(x,y)=>gIdx(y.grade)-gIdx(x.grade)||String(x.name).localeCompare(String(y.name),"fr",{sensitivity:"base"});
   const q=normName(orgQ),hit=a=>q&&(normName(a.name).includes(q)||normName(a.matricule||"").includes(q));
@@ -2882,7 +2884,7 @@ function renderOrg(){
   // en cherchant, on déplie les branches qui contiennent un résultat
   if(q)agents.filter(hit).forEach(a=>{let s=supOfA(a),n=0;while(s&&n++<50){orgFold.delete(s);s=supOfA(agents.find(x=>x.id===s)||{})}});
   const card=(a,withSup)=>{
-    const n=(kids.get(a.id)||[]).length,click=edit?()=>{if(Date.now()-orgDrag.end<350)return;orgSel=orgSel===a.id?null:a.id;renderOrg()}:canOpen?()=>openAgent(a.id,null):null;
+    const n=(kids.get(a.id)||[]).length,click=edit?()=>{if(Date.now()-orgDrag.end<350)return;orgSel=orgSel===a.id?null:a.id;renderOrg()}:canOpen?()=>{if(Date.now()-orgPanEnd<300)return;openAgent(a.id,null)}:null;
     const c=el(click?"button":"div",{type:click?"button":null,"data-id":a.id,class:"org-card"+(hit(a)?" hit":"")+(edit?" movable":"")+(orgSel===a.id?" sel":""),style:"--gc:"+orgCol(a.grade),onclick:click,
         title:edit?"Glisse pour déplacer, ou clique pour choisir son superviseur":canOpen?"Ouvrir la fiche de "+a.name:a.name},
       el("span",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
@@ -2903,7 +2905,7 @@ function renderOrg(){
   keepFocus(()=>{
     root.replaceChildren();
     root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Encadrement"),el("h2",{},"Organigramme"),
-      el("p",{class:"lede"},"Se lit de haut en bas : chaque agent supervise ceux qui sont reliés en dessous de lui."+(edit?"":canOpen?" Clique sur un agent pour ouvrir sa fiche.":""))),
+      el("p",{class:"lede"},"Se lit de haut en bas : chaque agent supervise ceux qui sont reliés en dessous de lui. Clique-glisse pour te déplacer dans l'arbre, Ctrl + molette pour zoomer."+(edit?"":canOpen?" Un simple clic sur un agent ouvre sa fiche.":""))),
       el("div",{class:"stats"},el("div",{class:"stat"},el("b",{},String(nSup)),el("span",{},"Superviseurs")),el("div",{class:"stat good"},el("b",{},String(nSuped)),el("span",{},"Agents supervisés")),el("div",{class:"stat warn"},el("b",{},String(alone.length)),el("span",{},"Sans place")))));
     // barre d'outils
     const qi=el("input",{type:"search",id:"org-q",placeholder:"Trouver un agent ou un matricule…","aria-label":"Trouver un agent dans l'organigramme",value:orgQ});
@@ -2954,7 +2956,7 @@ function renderOrg(){
   });
   // chaque arbre : position gardée, sinon centré ; glisser le fond pour se déplacer
   root.querySelectorAll(".org-box").forEach((b,i)=>{orgPan(b);const o=b.querySelector(".org");if(o)o.style.zoom=orgZoom;
-    b.scrollLeft=keepX[i]!=null?keepX[i]:Math.max(0,(b.scrollWidth-b.clientWidth)/2)});
+    b.scrollLeft=keepX[i]!=null?keepX[i]:Math.max(0,(b.scrollWidth-b.clientWidth)/2);if(keepY[i]!=null)b.scrollTop=keepY[i]});
   // à la première ouverture, un arbre trop large est réduit pour tenir à l'écran (sans descendre sous 60 %)
   if(orgAutoFit&&orgLayout==="tree"&&root.querySelector(".org-box")){orgAutoFit=false;orgFit(.6)}
   // la recherche amène le premier résultat à l'écran
@@ -2974,14 +2976,21 @@ function orgFit(min){
   orgZoom=Math.max(typeof min==="number"?min:.3,Math.min(1,Math.floor(need*20)/20));orgApplyZoom();
 }
 // faire glisser le fond de l'arbre pour se déplacer (souris)
+let orgPanEnd=0;
 function orgPan(b){
+  // cliquer-glisser pour se déplacer dans l'arbre, comme une carte (partout en consultation, sur le fond en modification)
   b.addEventListener("pointerdown",ev=>{
-    if(ev.pointerType!=="mouse"||ev.button!==0||ev.target.closest(".org-card,button,select,input"))return;
-    const x0=ev.clientX,y0=ev.clientY,sl=b.scrollLeft,st=scrollY;let moved=false;
-    const mv=e=>{const dx=e.clientX-x0,dy=e.clientY-y0;if(!moved&&Math.hypot(dx,dy)<4)return;moved=true;b.classList.add("panning");b.scrollLeft=sl-dx;scrollTo(scrollX,st-dy)};
-    const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);b.classList.remove("panning")};
+    if(ev.pointerType!=="mouse"||ev.button!==0)return;
+    if(ev.target.closest(".org-fold,select,input")||(orgEdit&&ev.target.closest(".org-card")))return;
+    const x0=ev.clientX,y0=ev.clientY,sl=b.scrollLeft,st=b.scrollTop;let moved=false;
+    const mv=e=>{const dx=e.clientX-x0,dy=e.clientY-y0;if(!moved&&Math.hypot(dx,dy)<5)return;
+      if(!moved){moved=true;b.classList.add("panning")}e.preventDefault();b.scrollLeft=sl-dx;b.scrollTop=st-dy};
+    const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);b.classList.remove("panning");if(moved)orgPanEnd=Date.now()};
     addEventListener("pointermove",mv);addEventListener("pointerup",up);
   });
+  // Ctrl + molette : zoom
+  b.addEventListener("wheel",ev=>{if(!ev.ctrlKey)return;ev.preventDefault();
+    orgZoom=Math.min(1.4,Math.max(.3,Math.round((orgZoom+(ev.deltaY<0?.1:-.1))*10)/10));orgApplyZoom()},{passive:false});
 }
 function orgPlacePanel(a,below){
   if(!a)return null;
