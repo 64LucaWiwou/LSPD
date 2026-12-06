@@ -556,6 +556,11 @@ select option:disabled{color:#93a0b9!important}
 .civ-lspd{border-left:3px solid #4a7bd8}
 img.badge{width:auto;height:56px;object-fit:contain}
 .tabs .tab{flex:none}
+/* barre d'onglets : tout tient sur une ligne ; si l'écran est trop étroit, elle passe sur deux lignes */
+.tabs .wrap{flex-wrap:wrap;justify-content:flex-start;row-gap:4px;overflow:visible;border-radius:28px}
+.tabs .tab{padding:9px 13px;font-size:.93rem}
+@media (max-width:1250px){.tabs .tab{padding:8px 11px;font-size:.88rem}}
+@media (max-width:700px){.tabs .wrap{flex-wrap:nowrap;overflow-x:auto;border-radius:999px}}
 @media (max-width:600px){img.badge{height:44px}.hero h1{font-size:1.3rem}}
 
 /* DEFCON */
