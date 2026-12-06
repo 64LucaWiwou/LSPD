@@ -1555,6 +1555,9 @@ $("#pw-form").addEventListener("submit",async ev=>{
 GRADES.forEach(g=>$("#na-grade").append(el("option",{value:g.id},g.label)));
 GRADES.forEach(g=>$("#na-grade2").append(el("option",{value:g.id},g.label)));
 function chev(n){const s=el("span",{class:"chev","aria-hidden":"true"});for(let i=0;i<Math.max(n,0);i++)s.append(el("i"));return s}
+// tri alphabétique par nom de famille (dernier mot du nom), puis par prénom
+const lastName=n=>{const w=String(n||"").trim().split(/\s+/);return w.length>1?w[w.length-1]:w[0]||""};
+const byLastName=(a,b)=>lastName(a.name).localeCompare(lastName(b.name),"fr",{sensitivity:"base"})||String(a.name).localeCompare(String(b.name),"fr",{sensitivity:"base"});
 function renderRegistre(){
   const canWrite=perm("edit");
   $("#reg-ro").hidden=canWrite;$("#newagent").hidden=!canWrite;
@@ -1567,7 +1570,7 @@ function renderRegistre(){
     if(!agents.length){board.append(el("div",{class:"state"},canWrite?"Aucun agent dans le registre. Ajoute le premier avec le formulaire ci-dessous.":"Aucun agent dans le registre pour l'instant."));return}
     const q=query.trim().toLowerCase();
     for(const g of [...GRADES].reverse()){
-      const list=agents.filter(a=>a.grade===g.id&&(!q||String(a.name).toLowerCase().includes(q)||String(a.matricule||"").toLowerCase().includes(q))).sort((a,b)=>(a.order??99)-(b.order??99)||String(a.name).localeCompare(b.name));
+      const list=agents.filter(a=>a.grade===g.id&&(!q||String(a.name).toLowerCase().includes(q)||String(a.matricule||"").toLowerCase().includes(q))).sort(byLastName);
       if(!list.length&&q)continue;
       const sec=el("section",{class:"grade"+(list.length>=4?" g-full":list.length>=2?" g-wide":"")+(list.length?"":" g-empty")},
         el("div",{class:"grade-head"},el("h2",{},chev(g.chev),g.label),el("span",{class:"count"},plural(list.length,"agent"))),
