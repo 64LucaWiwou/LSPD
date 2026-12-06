@@ -836,7 +836,7 @@ const TABS=[
   {id:"fiche",label:"Ma fiche",can:()=>true},
   {id:"registre",label:"Registre",can:()=>perm("viewAll")||perm("edit")},
   {id:"formations",label:"Formations",can:()=>perm("viewAll")||perm("edit")},
-  {id:"ppa",label:"Test PPA",can:()=>perm("ppa")},
+  {id:"ppa",label:"Test PPA",can:()=>!!me},
   {id:"rookie",label:"Entretien Rookie",can:()=>perm("rookie")},
   {id:"civils",label:"Civils",can:()=>!!me},
   {id:"admin",label:"Administration",can:()=>perm("admin"),cls:"admin"},
@@ -1528,7 +1528,13 @@ function updateExam(k){
 function prefillExaminer(k){
   const f=$("#"+k+"-f-examiner");if(f&&!f.value&&me)f.value=me.name||"";
   if(k==="rookie")fillRookieSup();
-  if(k==="ppa")renderPpaExtras();
+  if(k==="ppa"){applyPpaAccess();renderPpaExtras()}
+}
+// sans le rôle Test PPA : historique et cours en lecture seule, pas de questionnaire
+function applyPpaAccess(){
+  const can=perm("ppa"),c=document.querySelector('#ppa-tabs .chip[data-t="exam"]'),n=$("#ppa-ro");
+  if(c)c.hidden=!can;if(n)n.hidden=can;
+  if(!can&&ppaTab==="exam")setPpaTab("hist");
 }
 
 /* créer la fiche agent directement depuis l'entretien Rookie */
@@ -1704,7 +1710,7 @@ function renderPpaHist(){
           el("div",{class:"pills"},el("span",{class:"fchip "+(last.result==="ok"?"valide":"echec")},last.result==="ok"?"Permis délivré":"Permis refusé"))),
         el("ul",{class:"entries",style:"padding-bottom:12px"},l.map(ppaLine)),
         (isAg||canDelPpa())?el("div",{class:"agent-foot"},
-          isAg?el("button",{type:"button",onclick:()=>openAgent(last.agentId,null)},"Voir la fiche de l'agent"):el("span"),
+          isAg&&(perm("viewAll")||perm("edit"))?el("button",{type:"button",onclick:()=>openAgent(last.agentId,null)},"Voir la fiche de l'agent"):el("span"),
           canDelPpa()?el("button",{type:"button",class:"x"+(ppaArmed==="all:"+ppaKeyOf(last)?" confirm":""),onclick:()=>delPpaPerson(ppaKeyOf(last),nm,false)},
             ppaArmed==="all:"+ppaKeyOf(last)?"Confirmer : supprimer "+plural(l.length,"PPA"):"Supprimer tous ses PPA"):null):null));
     });
@@ -1861,7 +1867,8 @@ buildExam("ppa");buildExam("rookie");
   const q=el("input",{type:"search",id:"ppa-hq",placeholder:"Rechercher une personne…","aria-label":"Rechercher une personne"});
   q.addEventListener("input",()=>{ppaHistQ=q.value;renderPpaHist()});
   const hist=el("div",{id:"ppa-hist",hidden:true},el("div",{class:"toolbar"},q,el("span",{class:"sup-line",id:"ppa-hist-count"})),el("div",{class:"grid",id:"ppa-hist-list"}));
-  root.append(tabs,exam,cours,hist);
+  const ro=el("div",{class:"notice",id:"ppa-ro",hidden:true},"Tu peux consulter l'historique des PPA et le cours. Seuls les agents avec le rôle « Test PPA », les administrateurs et le propriétaire peuvent faire passer le test, enregistrer un résultat ou une arme.");
+  root.append(tabs,ro,exam,cours,hist);
   // champ Civil / agent
   const nameIn=$("#ppa-f-name"),field=nameIn.closest(".field");
   const type=el("select",{id:"ppa-type","aria-label":"Civil ou agent"},el("option",{value:"civil"},"Civil"),el("option",{value:"agent"},"Agent (forces de l'ordre)"));
