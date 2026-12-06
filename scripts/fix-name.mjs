@@ -58,5 +58,5 @@ await db.collection("audit").add({ action: "Correction de nom dans la base", tar
 const hook = process.env.DISCORD_LOGS_WEBHOOK_URL || process.env.DISCORD_WEBHOOK_URL;
 if (hook && /^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//.test(hook)) {
   await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: "Intranet LSPD", allowed_mentions: { parse: [] }, content: "✏️ Correction terminée : " + summary + "." }) }).catch(() => {});
+    body: JSON.stringify({ username: "LSPD — Centre de commandement", allowed_mentions: { parse: [] }, content: "✏️ Correction terminée : " + summary + "." }) }).catch(() => {});
 }

@@ -57,7 +57,7 @@ function icone(action) {
 const st = await stateRef.get();
 if (!st.exists) {
   await stateRef.set({ lastAt: admin.firestore.Timestamp.now(), lastIds: [] });
-  await discord({ username: "Logs Intranet LSPD", content: "✅ Les logs de l'intranet arrivent maintenant dans ce salon (toutes les 5 minutes environ).", allowed_mentions: { parse: [] } });
+  await discord({ username: "Logs LSPD", content: "✅ Les logs de l'intranet arrivent maintenant dans ce salon (toutes les 5 minutes environ).", allowed_mentions: { parse: [] } });
   console.log("Première exécution : point de départ enregistré.");
   process.exit(0);
 }
@@ -86,7 +86,7 @@ for (const c of chunks) {
   const lines = c.filter(e => e.line).map(e => e.line);
   if (lines.length) {
     const ok = await discord({
-      username: "Logs Intranet LSPD",
+      username: "Logs LSPD",
       allowed_mentions: { parse: [] },
       embeds: [{ title: "📋 Journal de l'intranet", description: lines.join("\n"), color: 0xe0b44a,
         footer: { text: lines.length + (lines.length > 1 ? " événements" : " événement") } }],

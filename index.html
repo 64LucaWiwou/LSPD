@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Intranet LSPD</title>
+<title>LSPD — Centre de commandement</title>
+<link rel="icon" type="image/png" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <meta name="theme-color" content="#0f1d3b">
@@ -554,6 +555,9 @@ html{scroll-behavior:smooth}
 .ppa-flags .x{font-size:.78rem}
 .ppa-link{font-size:.78rem;padding:3px 8px;max-width:100%}
 .civ-lspd{border-left:3px solid #4a7bd8}
+img.badge{width:auto;height:56px;object-fit:contain}
+.tabs .tab{flex:none}
+@media (max-width:600px){img.badge{height:44px}.hero h1{font-size:1.3rem}}
 /* ═══ effets visuels ═══ */
 .chip[aria-pressed="true"]:hover:not(:disabled){background:linear-gradient(135deg,var(--gold),var(--gold-2));color:#1a1405;border-color:transparent}
 .adm-tabs{margin:0 0 22px}
@@ -597,13 +601,9 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
 
 <header class="hero">
   <div class="wrap">
-    <svg class="badge" viewBox="0 0 64 64" aria-hidden="true">
-      <path d="M32 3 L38 9 L47 6 L49 15 L58 18 L55 27 L61 33 L55 39 L58 48 L49 50 L47 59 L38 56 L32 62 L26 56 L17 59 L15 50 L6 48 L9 39 L3 33 L9 27 L6 18 L15 15 L17 6 L26 9 Z" fill="#c9a04a" stroke="#f3dc9a" stroke-width="1.5"/>
-      <circle cx="32" cy="32" r="14" fill="#13284f" stroke="#f3dc9a" stroke-width="1.5"/>
-      <text x="32" y="36" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="9" fill="#f3dc9a">LSPD</text>
-    </svg>
+    <img class="badge" src="logo.png" alt="Los Santos Police Department">
     <div class="hero-txt">
-      <h1>Intranet LSPD</h1>
+      <h1>LSPD — Centre de commandement</h1>
       <p>Los Santos Police Department · Registre, examens et administration</p>
     </div>
     <div class="who" id="who" hidden>
@@ -2536,7 +2536,7 @@ function syncNotifListener(){
     // alerte du navigateur pour les nouvelles notifications reçues pendant la session
     notifs.forEach(n=>{
       if(!notifSeen.has(n.id)){notifSeen.add(n.id);
-        if(!notifFirst&&!n.read){toast(n.text);try{if("Notification" in window&&Notification.permission==="granted"&&document.hidden)new Notification("Intranet LSPD",{body:n.text})}catch(e){}}}
+        if(!notifFirst&&!n.read){toast(n.text);try{if("Notification" in window&&Notification.permission==="granted"&&document.hidden)new Notification("LSPD — Centre de commandement",{body:n.text})}catch(e){}}}
     });
     notifFirst=false;renderNotifs();
   },e=>console.error(e));

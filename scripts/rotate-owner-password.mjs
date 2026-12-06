@@ -58,7 +58,7 @@ const heure = now.toLocaleString("fr-BE", { timeZone: "Europe/Brussels", dateSty
 
 // 1) Envoi d'abord : si Discord ne répond pas, on ne change rien.
 const sent = await discord({
-  username: "Intranet LSPD",
+  username: "LSPD — Centre de commandement",
   embeds: [{
     title: "🔐 Nouveau mot de passe propriétaire",
     description: "Valable à partir de maintenant (" + heure + ") jusqu'au prochain changement, dans environ 1 heure.",
@@ -77,7 +77,7 @@ if (!sent) fail("impossible d'envoyer le message sur Discord : le mot de passe n
 try {
   await admin.auth().updateUser(OWNER_UID, { password: pw });
 } catch (e) {
-  await discord({ username: "Intranet LSPD", content: "⚠️ Le changement automatique a échoué (" + (e.code || "erreur") + "). **Ignore le message ci-dessus : ton mot de passe précédent reste valable.**" });
+  await discord({ username: "LSPD — Centre de commandement", content: "⚠️ Le changement automatique a échoué (" + (e.code || "erreur") + "). **Ignore le message ci-dessus : ton mot de passe précédent reste valable.**" });
   fail("mise à jour du mot de passe refusée par Firebase (" + (e.code || e.message) + ").");
 }
 
