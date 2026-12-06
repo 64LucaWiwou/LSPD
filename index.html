@@ -3314,7 +3314,9 @@ function renderContact(){
     const lastBy={};[...msgsIn.map(m=>[m.from,m]),...msgsOut.map(m=>[m.to,m])].forEach(([id,m])=>{if(!lastBy[id]||(m.createdAt||0)>(lastBy[id].createdAt||0))lastBy[id]=m});
     const convs=Object.keys(lastBy).map(id=>agents.find(a=>a.id===id)).filter(Boolean).sort((x,y)=>(lastBy[y.id].createdAt||0)-(lastBy[x.id].createdAt||0));
     const sups=agents.filter(a=>a.id!==mine.id&&gIdx(a.grade)>=SUP_MIN).sort((x,y)=>gIdx(y.grade)-gIdx(x.grade)||byLastName(x,y));
-    const myAgents=agents.filter(a=>a.supervisor===mine.id&&a.id!==mine.id).sort(byLastName);
+    // tri par grade (du plus haut au Rookie), puis par nom de famille
+    const byGrade=(x,y)=>gIdx(y.grade)-gIdx(x.grade)||byLastName(x,y);
+    const myAgents=agents.filter(a=>a.supervisor===mine.id&&a.id!==mine.id).sort(byGrade);
     if(!ctSel)ctSel=(convs[0]||mySup||sups[0]||{}).id||null;
     const row=(a,tag)=>{const n=msgsIn.filter(m=>m.from===a.id&&!m.read).length,l=lastBy[a.id];
       return el("button",{type:"button",class:"ct-row"+(a.id===ctSel?" on":"")+(n?" unread":""),onclick:()=>{ctSel=a.id;ctScrollBottom=true;renderContact();setTimeout(()=>{const t=$("#ct-text");if(t)t.focus()},0)}},
@@ -3330,7 +3332,7 @@ function renderContact(){
       ...sec("Conversations",convs.filter(a=>!mySup||a.id!==mySup.id)),
       ...sec("Superviseurs (Sergent et plus)",sups.filter(a=>!lastBy[a.id]&&(!mySup||a.id!==mySup.id))),
       ...sec("Mes agents",myAgents.filter(a=>!lastBy[a.id])),
-      ...sec("Tous les agents",agents.filter(a=>a.id!==mine.id&&!lastBy[a.id]&&(!mySup||a.id!==mySup.id)&&gIdx(a.grade)<SUP_MIN&&a.supervisor!==mine.id).sort(byLastName)),
+      ...sec("Tous les agents",agents.filter(a=>a.id!==mine.id&&!lastBy[a.id]&&(!mySup||a.id!==mySup.id)&&gIdx(a.grade)<SUP_MIN&&a.supervisor!==mine.id).sort(byGrade)),
       agents.length<2?el("p",{class:"sup-line"},"Aucun autre agent pour l'instant."):null));
     // conversation ouverte
     const a=agents.find(x=>x.id===ctSel);
