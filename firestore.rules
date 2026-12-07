@@ -278,6 +278,11 @@ service cloud.firestore {
       return !exists(/databases/$(database)/documents/config/fchat) ||
         !(f in get(/databases/$(database)/documents/config/fchat).data.items);
     }
+    // gestion partagée (activée par un administrateur) : chaque inscrit gère les bulletins et modère le salon
+    function collab(f) {
+      return inFormation(f) && exists(/databases/$(database)/documents/config/fcollab) &&
+        f in get(/databases/$(database)/documents/config/fcollab).data.items;
+    }
     match /fchat/{f}/msgs/{id} {
       allow read: if can('admin') || inFormation(f);
       allow create: if (can('admin') || inFormation(f)) && fchatOn(f) && myAgent() != null &&
@@ -290,19 +295,19 @@ service cloud.firestore {
         request.resource.data.reactions.size() <= 200 &&
         request.resource.data.reactions.diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([myAgent()]) &&
         (request.resource.data.reactions.get(myAgent(), null) == null || str(request.resource.data.reactions.get(myAgent(), ''), 16));
-      allow delete: if can('admin') || (active() && resource.data.from == myAgent());
+      allow delete: if can('admin') || (active() && resource.data.from == myAgent()) || collab(f);
     }
 
     // ---------- bulletins de formation : écrits par les administrateurs, lus par les inscrits ----------
     match /bulletins/{f}/items/{id} {
       allow read: if can('admin') || inFormation(f);
-      allow create, update: if can('admin') &&
+      allow create, update: if (can('admin') || collab(f)) &&
         request.resource.data.keys().hasOnly(['title', 'body', 'imgs', 'by', 'createdAt', 'updatedAt', 'updatedBy']) &&
         (request.resource.data.get('imgs', null) == null || (request.resource.data.imgs is list && request.resource.data.imgs.size() <= 8)) &&
         str(request.resource.data.title, 80) && request.resource.data.title.size() > 0 &&
         str(request.resource.data.get('body', ''), 4000) && str(request.resource.data.get('by', ''), 60) &&
         str(request.resource.data.get('updatedBy', ''), 60);
-      allow delete: if can('admin');
+      allow delete: if can('admin') || collab(f);
     }
 
     // ---------- appareils inscrits aux notifications (envoyées par GitHub Actions) ----------
@@ -374,7 +379,7 @@ service cloud.firestore {
     // configuration modifiable par les admins : formations ajoutées et questions ajoutées aux examens
     match /config/{id} {
       allow read: if active() || isOwner();
-      allow create, update: if can('admin') && id in ['formations', 'exam-ppa', 'exam-rookie', 'defcon', 'formation-req', 'equipment', 'fchat', 'bulletins'] &&
+      allow create, update: if can('admin') && id in ['formations', 'exam-ppa', 'exam-rookie', 'defcon', 'formation-req', 'equipment', 'fchat', 'bulletins', 'fcollab'] &&
         request.resource.data.keys().hasOnly(['items', 'current', 'until']) &&
         request.resource.data.items is list && request.resource.data.items.size() <= 60 &&
         (request.resource.data.get('current', null) == null || request.resource.data.current in [1, 2, 3, 4, 5]) &&
