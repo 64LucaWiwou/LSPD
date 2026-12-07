@@ -875,6 +875,10 @@ button.small{padding:5px 12px;font-size:.8rem}
 .bul-title small{color:var(--muted);font-size:.74rem}
 .bul-body{padding:0 12px 10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.9rem;line-height:1.5}
 .bul-act{padding:0 12px 10px}
+.bul-imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;padding:0 12px 10px}
+.bul-imgs .msg-img{max-width:100%;margin:0}.bul-imgs .msg-img img{width:100%;height:100px;min-width:0;min-height:0;object-fit:cover}
+.bul-nimg{display:block;padding:0 12px 8px;margin-top:-6px;font-size:.74rem;color:var(--muted)}
+.bul-edit .img-pend-row{padding:0}.bul-kept .msg-img{margin:0;border:0;border-radius:0}.bul-kept .msg-img img{height:90px;width:auto;max-width:160px;min-width:0;min-height:0}
 .bul-edit{display:flex;flex-direction:column;gap:8px;padding:10px}
 .bul-edit textarea{min-height:120px;resize:vertical}
 .danger.armed,.fc-del.armed{color:#ff7a7a}
@@ -3705,12 +3709,12 @@ function openLightbox(id){
 // image en attente d'envoi, par zone de saisie (contact : id de l'agent ; salon : "fc-"+formation)
 const pendImg={};let imgBusy=null;
 // plusieurs images à la fois (10 maximum par envoi) : chacune part dans son propre message, le texte avec la première
-const IMG_MAX=10;
+const IMG_MAX=10,IMG_LIMIT={};
 async function pickImg(key,files,rerender){
   files=[...(files||[])].filter(Boolean);if(!files.length)return;
-  const cur=pendImg[key]||[],room=IMG_MAX-cur.length;
-  if(room<=0){toast(IMG_MAX+" images maximum par envoi.");return}
-  if(files.length>room)toast("Seules les "+room+" premières images sont gardées ("+IMG_MAX+" maximum par envoi).");
+  const max=IMG_LIMIT[key]??IMG_MAX,cur=pendImg[key]||[],room=max-cur.length;
+  if(room<=0){toast("Plus de place pour d'autres images.");return}
+  if(files.length>room)toast("Seules les "+room+" premières images sont gardées.");
   imgBusy=key;rerender();
   for(const f of files.slice(0,room)){try{(pendImg[key]=pendImg[key]||[]).push(await compressImage(f))}catch(e){toast(e.message)}}
   imgBusy=null;rerender();
@@ -3721,7 +3725,7 @@ function imgTools(key,rerender){
   const btn=el("button",{type:"button",class:"ct-emo-btn",title:"Joindre des images (plusieurs possibles)","aria-label":"Joindre des images",disabled:imgBusy===key,onclick:()=>inp.click()},imgBusy===key?"…":"📷");
   const prev=list.length?el("div",{class:"img-pend-row"},list.map((src,i)=>el("div",{class:"img-pend"},el("img",{src,alt:"Image "+(i+1)+" à envoyer"}),
     el("button",{type:"button",class:"x","aria-label":"Retirer l'image "+(i+1),onclick:()=>{list.splice(i,1);if(!list.length)delete pendImg[key];rerender()}},"✕"))),
-    el("span",{class:"sup-line"},plural(list.length,"image")+" · "+IMG_MAX+" max")):null;
+    key.startsWith("bul-")?null:el("span",{class:"sup-line"},plural(list.length,"image")+" · "+IMG_MAX+" max")):null;
   return {inp,btn,prev};
 }
 function pasteImg(key,rerender){return ev=>{const fs=[...(ev.clipboardData?.items||[])].filter(x=>x.type.startsWith("image/")).map(x=>x.getAsFile());if(fs.length){ev.preventDefault();pickImg(key,fs,rerender)}}}
@@ -3739,7 +3743,7 @@ const fcSeen=f=>{try{return Number(localStorage.getItem(fcSeenKey(f)))||0}catch(
 function fcMarkSeen(f){const l=(fcMsgs[f]||[]).at(-1);if(!l)return;if(fcSeen(f)<l.createdAt){try{localStorage.setItem(fcSeenKey(f),String(l.createdAt))}catch(e){}}}
 const fcUnread=f=>fcSubs[f]?(fcMsgs[f]||[]).filter(m=>m.from!==(me&&me.agentId)&&(m.createdAt||0)>fcSeen(f)).length:0;
 const fcUnreadAll=()=>Object.keys(fcSubs).reduce((n,f)=>n+fcUnread(f),0);
-const bulItems={},bulSubs={};let bulEdit=null,bulOpen=null,bulDelArm=null,bulSaving=false;
+const bulItems={},bulSubs={};let bulEdit=null,bulOpen=null,bulDelArm=null,bulSaving=false;const BUL_IMG_MAX=8;
 function syncFchat(){
   if(!loaded.ag||!loaded.cfg)return;
   const want=new Set(FORMATIONS.filter(f=>fcEnabled(f.id)&&fcMember(f.id)).map(f=>f.id));
@@ -3921,10 +3925,15 @@ async function bulSave(f){
   if(!title){toast("Donne un titre au bulletin.");return}
   if((bulItems[f]||[]).some(b=>b.id!==bulEdit.id&&normName(b.title)===normName(title))){toast("Un bulletin porte déjà ce titre.");return}
   bulSaving=true;renderFormations();
-  const by=agentName(me.agentId)||me.name||me.id;
+  const by=agentName(me.agentId)||me.name||me.id,key="bul-"+f;
   try{
-    if(bulEdit.id){await db.doc("bulletins/"+f+"/items/"+bulEdit.id).update({title,body,updatedAt:Date.now(),updatedBy:by});toast("Bulletin enregistré");audit("Bulletin modifié",fLabel(f)+" : "+title)}
-    else{const r=await db.collection("bulletins/"+f+"/items").add({title,body,createdAt:Date.now(),by});bulOpen=r.id;toast("Bulletin publié");audit("Bulletin publié",fLabel(f)+" : "+title);
+    // nouvelles images : envoyées une par une, puis ajoutées à celles déjà gardées
+    const imgs=[...(bulEdit.imgs||[])];
+    for(const data of [...(pendImg[key]||[])]){if(imgs.length>=BUL_IMG_MAX)break;imgs.push(await uploadImage(data));pendImg[key].shift()}
+    delete pendImg[key];
+    if(bulEdit.id){await db.doc("bulletins/"+f+"/items/"+bulEdit.id).update({title,body,imgs,updatedAt:Date.now(),updatedBy:by});
+      (bulEdit.removed||[]).forEach(id=>db.doc("images/"+id).delete().catch(()=>{}));toast("Bulletin enregistré");audit("Bulletin modifié",fLabel(f)+" : "+title)}
+    else{const r=await db.collection("bulletins/"+f+"/items").add({title,body,imgs,createdAt:Date.now(),by});bulOpen=r.id;toast("Bulletin publié");audit("Bulletin publié",fLabel(f)+" : "+title);
       agents.filter(a=>(a.formations||{})[f]).forEach(a=>notify(a.id,"Nouveau bulletin dans la formation "+fLabel(f)+" : "+title,"formations"))}
     bulEdit=null;
   }catch(e){fail(e)}
@@ -3933,7 +3942,7 @@ async function bulSave(f){
 async function bulDelete(f,b){
   if(bulDelArm!==b.id){bulDelArm=b.id;renderFormations();return}
   bulDelArm=null;
-  try{await db.doc("bulletins/"+f+"/items/"+b.id).delete();toast("Bulletin supprimé");audit("Bulletin supprimé",fLabel(f)+" : "+b.title)}catch(e){fail(e)}
+  try{await db.doc("bulletins/"+f+"/items/"+b.id).delete();(b.imgs||[]).forEach(id=>db.doc("images/"+id).delete().catch(()=>{}));toast("Bulletin supprimé");audit("Bulletin supprimé",fLabel(f)+" : "+b.title)}catch(e){fail(e)}
 }
 function bulletinPanel(fd){
   const f=fd.id,admin=canFormation();
@@ -3941,13 +3950,21 @@ function bulletinPanel(fd){
   const list=bulItems[f]||[];
   const head=el("div",{class:"ct-head"},el("span",{class:"mono-ini","aria-hidden":"true"},"📌"),
     el("div",{},el("b",{},"Bulletins",el("span",{class:"count"},String(list.length))),el("span",{class:"sup-line"},fcEnabled(f)?"Cite-les dans le salon avec #":"Informations de la formation")),
-    admin&&!(bulEdit&&bulEdit.f===f&&!bulEdit.id)?el("button",{type:"button",class:"small primary",style:"margin-left:auto",onclick:()=>{bulEdit={f,id:null,title:"",body:""};renderFormations();setTimeout(()=>{const t=$("#bul-title");if(t)t.focus()},0)}},"+ Nouveau"):null);
+    admin&&!(bulEdit&&bulEdit.f===f&&!bulEdit.id)?el("button",{type:"button",class:"small primary",style:"margin-left:auto",onclick:()=>{delete pendImg["bul-"+f];bulEdit={f,id:null,title:"",body:"",imgs:[]};renderFormations();setTimeout(()=>{const t=$("#bul-title");if(t)t.focus()},0)}},"+ Nouveau"):null);
   const editor=id=>{
     const ti=el("input",{id:"bul-title",maxlength:"80",placeholder:"Titre (ex. Procédure radio)","aria-label":"Titre du bulletin"});ti.value=bulEdit.title;ti.addEventListener("input",()=>{bulEdit.title=ti.value});
     const bo=el("textarea",{id:"bul-body",maxlength:"4000",placeholder:"Contenu du bulletin…","aria-label":"Contenu du bulletin",rows:"6"});bo.value=bulEdit.body;bo.addEventListener("input",()=>{bulEdit.body=bo.value});
-    return el("div",{class:"bul-edit"},ti,bo,el("div",{class:"acc-row"},
+    const key="bul-"+f,rer=()=>renderFormations(),tools=imgTools(key,rer);
+    bo.addEventListener("paste",pasteImg(key,rer));
+    const kept=bulEdit.imgs||[],room=BUL_IMG_MAX-kept.length-(pendImg[key]||[]).length;IMG_LIMIT[key]=BUL_IMG_MAX-kept.length;
+    const keptRow=kept.length?el("div",{class:"img-pend-row bul-kept"},kept.map((id,i)=>el("div",{class:"img-pend"},imgEl(id),
+      el("button",{type:"button",class:"x","aria-label":"Retirer cette image",onclick:()=>{bulEdit.removed=[...(bulEdit.removed||[]),id];bulEdit.imgs=kept.filter((_,j)=>j!==i);rer()}},"✕")))):null;
+    return el("div",{class:"bul-edit"},ti,bo,keptRow,tools.prev,
+      el("div",{class:"acc-row"},tools.inp,el("button",{type:"button",class:"small",disabled:room<=0||imgBusy===key,onclick:()=>tools.inp.click()},imgBusy===key?"Préparation…":"📷 Ajouter des images"),
+        el("span",{class:"sup-line"},(kept.length+(pendImg[key]||[]).length)+" / "+BUL_IMG_MAX+" images")),
+      el("div",{class:"acc-row"},
       el("button",{type:"button",class:"primary small",disabled:bulSaving,onclick:()=>bulSave(f)},bulSaving?"Enregistrement…":id?"Enregistrer":"Publier le bulletin"),
-      el("button",{type:"button",class:"small",onclick:()=>{bulEdit=null;renderFormations()}},"Annuler")));
+      el("button",{type:"button",class:"small",onclick:()=>{delete pendImg["bul-"+f];bulEdit=null;renderFormations()}},"Annuler")));
   };
   const items=list.map(b=>{
     const open=bulOpen===b.id,editing=bulEdit&&bulEdit.f===f&&bulEdit.id===b.id;
@@ -3955,9 +3972,11 @@ function bulletinPanel(fd){
       editing?editor(b.id):[
         el("button",{type:"button",class:"bul-title","aria-expanded":String(open),onclick:()=>{bulOpen=open?null:b.id;renderFormations()}},
           el("b",{},b.title),el("small",{},fmtDateTime(b.updatedAt||b.createdAt).split(" ")[0]+(b.by?" · "+b.by:""))),
-        open?el("div",{class:"bul-body"},b.body||"(Pas de contenu)"):null,
+        open?el("div",{class:"bul-body"},b.body||((b.imgs||[]).length?"":"(Pas de contenu)")):null,
+        open&&(b.imgs||[]).length?el("div",{class:"bul-imgs"},b.imgs.map(id=>imgEl(id))):null,
+        !open&&(b.imgs||[]).length?el("span",{class:"bul-nimg"},"🖼 "+b.imgs.length):null,
         open&&admin?el("div",{class:"acc-row bul-act"},
-          el("button",{type:"button",class:"small",onclick:()=>{bulEdit={f,id:b.id,title:b.title||"",body:b.body||""};renderFormations()}},"Modifier"),
+          el("button",{type:"button",class:"small",onclick:()=>{delete pendImg["bul-"+f];bulEdit={f,id:b.id,title:b.title||"",body:b.body||"",imgs:[...(b.imgs||[])]};renderFormations()}},"Modifier"),
           el("button",{type:"button",class:"small danger"+(bulDelArm===b.id?" armed":""),onclick:()=>bulDelete(f,b)},bulDelArm===b.id?"Confirmer la suppression":"Supprimer")):null]);
   });
   return el("section",{class:"panel bul-panel"},head,
