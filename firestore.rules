@@ -265,11 +265,15 @@ service cloud.firestore {
     // ---------- suggestions et bugs : tout le monde écrit et vote, les admins répondent ----------
     match /feedback/{id} {
       allow read: if active() || isOwner();
-      allow create: if (active() || isOwner()) &&
+      allow create: if ((active() || isOwner()) &&
         request.resource.data.keys().hasOnly(['type', 'text', 'by', 'byName', 'createdAt', 'status', 'votes']) &&
         request.resource.data.type in ['suggestion', 'bug'] && str(request.resource.data.text, 1500) && request.resource.data.text.size() > 0 &&
         request.resource.data.by == myLogin() && str(request.resource.data.byName, 60) && request.resource.data.createdAt is number &&
-        request.resource.data.status == 'new' && request.resource.data.votes is map && request.resource.data.votes.size() == 0;
+        request.resource.data.status == 'new' && request.resource.data.votes is map && request.resource.data.votes.size() == 0) ||
+        // le propriétaire remet une suggestion depuis une sauvegarde
+        (isOwner() && request.resource.data.keys().hasOnly(['type', 'text', 'by', 'byName', 'createdAt', 'status', 'votes', 'reply', 'handledBy']) &&
+          request.resource.data.type in ['suggestion', 'bug'] && str(request.resource.data.text, 1500) &&
+          request.resource.data.status in ['new', 'seen', 'progress', 'done', 'refused'] && request.resource.data.votes is map);
       allow update: if (can('admin') && changed().hasOnly(['status', 'reply', 'handledBy']) &&
           request.resource.data.status in ['new', 'seen', 'progress', 'done', 'refused'] &&
           (request.resource.data.get('reply', null) == null || str(request.resource.data.reply, 500)) &&

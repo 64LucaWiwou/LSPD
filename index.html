@@ -636,6 +636,17 @@ img.badge{width:auto;height:56px;object-fit:contain}
 .req-pend,.req-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 button.small{padding:5px 12px;font-size:.8rem}
 .dt .agent-foot{justify-content:flex-start;gap:10px 26px;flex-wrap:wrap}
+.freq-panel{margin-bottom:16px}
+.freq-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.freq-list .req-row{flex-wrap:nowrap}
+.freq-list .req-row small{display:block;color:var(--muted);font-size:.78rem}
+.freq-list .req-row.is-closed{opacity:.75}
+.freq-sw{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:999px;font-size:.8rem;font-weight:600;border:1px solid var(--stroke);background:rgba(255,255,255,.05);color:var(--fg)}
+.freq-sw .knob{width:30px;height:18px;border-radius:999px;background:rgba(255,255,255,.15);position:relative;transition:background .2s}
+.freq-sw .knob::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .2s}
+.freq-sw[aria-checked="true"] .knob{background:#3fb37f}
+.freq-sw[aria-checked="true"] .knob::after{transform:translateX(12px)}
+@media (prefers-reduced-motion:reduce){.freq-sw .knob,.freq-sw .knob::after{transition:none}}
 .req-panel{margin-bottom:16px;border-color:rgba(224,180,74,.45)}
 .req-panel h3{display:flex;gap:8px;align-items:center}
 .tab-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:99px;background:var(--gold);color:#1a1405;font-size:.7rem;font-weight:700;vertical-align:1px}
@@ -2248,9 +2259,12 @@ async function delFormation(id){
 let requests=[];
 const FREQ_CLOSED="none";
 // grade minimum pour demander une formation (Administration › Questions et formations) ; par défaut : tout le monde
-const fMin=f=>{const x=(cfg["formation-req"]||[]).find(r=>r&&r.f===f);return x&&x.min?x.min:"rookie"};
-const fMinLabel=f=>{const m=fMin(f);return m===FREQ_CLOSED?"Demandes fermées":"À partir de "+gradeLabel(m)};
-const canRequestF=(a,f)=>{const m=fMin(f);return m!==FREQ_CLOSED&&gIdx(a.grade)>=Math.max(gIdx(m),0)};
+const fReqItem=f=>(cfg["formation-req"]||[]).find(r=>r&&r.f===f)||null;
+// fermée : interrupteur « closed » (garde le grade minimum pour la réouverture) ou ancien réglage « Personne »
+const fClosed=f=>{const x=fReqItem(f);return!!x&&(x.closed===true||x.min===FREQ_CLOSED)};
+const fMin=f=>{const x=fReqItem(f);return x&&x.min&&x.min!==FREQ_CLOSED&&gIdx(x.min)>=0?x.min:"rookie"};
+const fMinLabel=f=>fClosed(f)?"Demandes fermées":"À partir de "+gradeLabel(fMin(f));
+const canRequestF=(a,f)=>!fClosed(f)&&gIdx(a.grade)>=Math.max(gIdx(fMin(f)),0);
 const pendingReq=(aid,f)=>requests.find(r=>r.agentId===aid&&r.formation===f&&r.status==="pending");
 function formationRequestPanel(a){
   const fs=a.formations||{};
@@ -2301,11 +2315,31 @@ function requestsPanel(){
       return el("div",{class:"req-row"},el("span",{class:"req-name"},el("b",{},a.name+" · "+fLabel(r.formation)),el("small",{},gradeLabel(a.grade)+" · demandé "+relTime(r.createdAt))),
         el("span",{class:"req-act"},el("button",{type:"button",class:"primary small",onclick:()=>handleRequest(r,true)},"Accepter et inscrire"),el("button",{type:"button",class:"x",onclick:()=>handleRequest(r,false)},"Refuser")))})));
 }
+async function saveFReq(f,min,closed){
+  const rest=(cfg["formation-req"]||[]).filter(x=>x&&x.f!==f&&FORMATIONS.some(y=>y.id===x.f));
+  const it=closed?{f,min,closed:true}:{f,min};
+  await db.doc("config/formation-req").set({items:min==="rookie"&&!closed?rest:[...rest,it]});
+}
 async function setFMin(f,min){
   if(!canFormation())return;
-  const rest=(cfg["formation-req"]||[]).filter(x=>x&&x.f!==f&&FORMATIONS.some(y=>y.id===x.f));
-  try{await db.doc("config/formation-req").set({items:min==="rookie"?rest:[...rest,{f,min}]});
-    toast("Formation "+fLabel(f)+" : "+(min===FREQ_CLOSED?"demandes fermées":"demandes à partir de "+gradeLabel(min)));audit("Grade minimum des demandes modifié",fLabel(f)+" : "+(min===FREQ_CLOSED?"fermées":gradeLabel(min)))}catch(e){fail(e)}
+  try{
+    if(min===FREQ_CLOSED){await saveFReq(f,fMin(f),true);toast("Formation "+fLabel(f)+" : demandes fermées");audit("Demandes de formation fermées",fLabel(f));return}
+    await saveFReq(f,min,false);
+    toast("Formation "+fLabel(f)+" : demandes à partir de "+gradeLabel(min));audit("Grade minimum des demandes modifié",fLabel(f)+" : "+gradeLabel(min));
+  }catch(e){fail(e)}
+}
+async function toggleFReq(f){
+  if(!canFormation())return;
+  const close=!fClosed(f);
+  try{await saveFReq(f,fMin(f),close);
+    toast("Formation "+fLabel(f)+" : demandes "+(close?"fermées":"ouvertes"));audit(close?"Demandes de formation fermées":"Demandes de formation ouvertes",fLabel(f))}catch(e){fail(e)}
+}
+function fReqPanel(){
+  return el("section",{class:"panel freq-panel"},el("h3",{},"Ouverture des demandes"),
+    el("p",{class:"sup-line",style:"margin:-4px 0 10px"},"Ferme les demandes d'une formation pour retirer le bouton « Demander » des fiches. Les demandes déjà envoyées restent à traiter."),
+    el("div",{class:"freq-list"},FORMATIONS.map(f=>{const c=fClosed(f.id);
+      return el("div",{class:"req-row"+(c?" is-closed":"")},el("span",{class:"req-name"},el("b",{},f.label),el("small",{},c?"Bouton « Demander » retiré":"Dès "+gradeLabel(fMin(f.id)))),
+        el("button",{type:"button",class:"freq-sw",role:"switch","aria-checked":String(!c),"aria-label":"Demandes de la formation "+f.label,onclick:()=>toggleFReq(f.id)},el("span",{class:"knob"}),el("span",{},c?"Fermées":"Ouvertes")))})));
 }
 
 /* ---------- onglet Formations ---------- */
@@ -2324,7 +2358,7 @@ function renderFormations(){
         el("div",{class:"stat bad"},el("b",{},String(inF.filter(a=>a.formations[fd.id].status==="echec").length)),el("span",{},"Échouées")))));
     root.append(el("div",{class:"filters",role:"group","aria-label":"Choisir la formation",style:"margin:0 0 16px"},
       FORMATIONS.map(x=>el("button",{class:"chip",type:"button","aria-pressed":String(x.id===fd.id),onclick:()=>{fView=x.id;renderFormations()}},x.label+" · "+agents.filter(a=>(a.formations||{})[x.id]).length))));
-    if(can){const rp=requestsPanel();if(rp)root.append(rp)}
+    if(can){const rp=requestsPanel();if(rp)root.append(rp);root.append(fReqPanel())}
     if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter les formations. Seuls les administrateurs et le propriétaire peuvent inscrire, cocher les modules et valider."));
     root.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation."},false));
     if(can)root.append(el("p",{class:"sup-line",style:"margin:-6px 0 16px"},"Pour créer une formation ou modifier ses modules : Administration › Questions et formations."));
@@ -4016,6 +4050,12 @@ function validateBackup(j){
     if(bad>=0)return"Élément n°"+(bad+1)+" de « "+k+" » invalide.";
     if(new Set(j[k].map(x=>x.id)).size!==j[k].length)return"Doublons dans « "+k+" ».";
   }
+  for(const k of["contracts","feedback"]){
+    if(j[k]==null)continue;
+    if(!Array.isArray(j[k])||j[k].length>5000)return"La partie « "+k+" » est abîmée.";
+    const bad=j[k].findIndex(x=>!okId(x)||(k==="contracts"?!isStr(x.title):!isStr(x.text)));
+    if(bad>=0)return"Élément n°"+(bad+1)+" de « "+k+" » invalide.";
+  }
   for(const k of["criteria","civils","config"])if(!j[k]||typeof j[k]!=="object"||Array.isArray(j[k]))return"La partie « "+k+" » manque ou est abîmée.";
   for(const[k,v]of Object.entries(j.criteria))if(!okKey(k)||!v||!Array.isArray(v.items))return"Critère « "+k+" » invalide.";
   for(const[k,v]of Object.entries(j.civils))if(!okKey(k)||!v||!isStr(v.name)||!Array.isArray(v.weapons))return"Fiche civile « "+k+" » invalide.";
@@ -4042,7 +4082,10 @@ function renderImport(){
     if(imp.err){box.append(el("div",{class:"notice bad"},"Fichier refusé : "+imp.err+" Rien n'a été modifié."));return}
     const j=imp.data,n=x=>Array.isArray(x)?x.length:Object.keys(x||{}).length;
     const rows=[["Agents",n(j.agents),agents.length],["Remarques",n(j.entries),entries.length],["Blâmes",n(j.blames),blames.length],["PPA",n(j.ppa),ppas.length],
-      ["Civils (fiches d'armes)",n(j.civils),Object.keys(civils).length],["Critères et modules",n(j.criteria),Object.keys(criteria).length],["Demandes de formation",n(j.requests),requests.length]];
+      ["Civils (fiches d'armes)",n(j.civils),Object.keys(civils).length],["Critères et modules",n(j.criteria),Object.keys(criteria).length],["Demandes de formation",n(j.requests),requests.length],
+      ["Formations créées",n(j.config.formations),cfg.formations.length],["Questions ajoutées (Test PPA)",n(j.config["exam-ppa"]),cfg["exam-ppa"].length],
+      ["Questions ajoutées (Entretien Rookie)",n(j.config["exam-rookie"]),cfg["exam-rookie"].length],["Équipement (lignes)",n(j.config.equipment),cfg.equipment.length],
+      ["Contrats",j.contracts?n(j.contracts):"—",contracts.length],["Suggestions / bugs",j.feedback?n(j.feedback):"—",feedback.length]];
     const when=j.exportedAt?new Date(j.exportedAt):null;
     const word=el("input",{id:"imp-word",placeholder:"IMPORTER",autocomplete:"off","aria-label":"Écris IMPORTER pour confirmer",style:"width:160px;font-family:var(--f-mono)"});
     word.value=impWord;word.addEventListener("input",()=>{impWord=word.value;go.disabled=impBusy||impWord.trim().toUpperCase()!=="IMPORTER"});
@@ -4053,7 +4096,7 @@ function renderImport(){
       el("table",{class:"imp-table"},el("thead",{},el("tr",{},el("th",{},""),el("th",{},"Dans la sauvegarde"),el("th",{},"Sur le site maintenant"))),
         el("tbody",{},rows.map(([l,a,b])=>el("tr",{},el("td",{},l),el("td",{},String(a)),el("td",{class:a!==b?"diff":""},String(b)))))),
       el("label",{class:"check",for:"imp-rep"},rep,el("span",{},"Remettre le site exactement comme dans la sauvegarde : ce qui a été ajouté depuis (agents, remarques, PPA…) sera supprimé. Décoche pour seulement rajouter et remettre ce qui est dans le fichier.")),
-      el("div",{class:"notice bad"},"Attention : l'import remplace les fiches, remarques, blâmes, formations, PPA, civils, questions et le DEFCON par ceux du fichier. Ce n'est pas annulable. Télécharge d'abord une sauvegarde de l'état actuel pour pouvoir revenir en arrière."),
+      el("div",{class:"notice bad"},"Attention : l'import remplace les fiches, remarques, blâmes, formations, PPA, civils, questions, l'équipement, les contrats et le DEFCON par ceux du fichier. Ce n'est pas annulable. Télécharge d'abord une sauvegarde de l'état actuel pour pouvoir revenir en arrière."),
       el("div",{class:"acc-row"},el("button",{type:"button",onclick:downloadBackup},"Télécharger d'abord l'état actuel"),el("span",{class:"grow"}),
         el("label",{class:"lbl",for:"imp-word"},"Écris IMPORTER pour confirmer"),word,go,
         el("button",{type:"button",class:"x",disabled:impBusy,onclick:()=>{imp=null;impWord="";$("#imp-fname").textContent="";renderImport()}},"Annuler")),
@@ -4072,6 +4115,9 @@ async function runImport(){
   j.agents.forEach(x=>ops.push(["agents/"+x.id,strip(x)]));
   [["entries",j.entries],["blames",j.blames],["ppa",j.ppa],["requests",j.requests||[]]].forEach(([c,l])=>l.forEach(x=>ops.push([c+"/"+x.id,strip(x)])));
   Object.entries(j.civils).forEach(([k,v])=>ops.push(["civils/"+k,v]));
+  if(Array.isArray(j.contracts))j.contracts.forEach(x=>ops.push(["contracts/"+x.id,strip(x)]));
+  // suggestions : on remet seulement celles qui ont disparu (les votes et réponses en cours ne sont pas écrasés)
+  if(Array.isArray(j.feedback)){const have=new Set(feedback.map(x=>x.id));j.feedback.filter(x=>!have.has(x.id)).forEach(x=>ops.push(["feedback/"+x.id,strip(x)]))}
   const dels=[];
   if(impReplace){
     const keep=(l)=>new Set(l.map(x=>x.id));
@@ -4083,6 +4129,8 @@ async function runImport(){
     requests.filter(x=>!kr.has(x.id)).forEach(x=>dels.push("requests/"+x.id));
     Object.keys(criteria).filter(k=>!(k in j.criteria)).forEach(k=>dels.push("criteria/"+k));
     Object.keys(civils).filter(k=>!(k in j.civils)).forEach(k=>dels.push("civils/"+k));
+    if(Array.isArray(j.contracts)){const kc=keep(j.contracts);contracts.filter(x=>!kc.has(x.id)).forEach(x=>dels.push("contracts/"+x.id))}
+    if(Array.isArray(j.feedback)){const kf=keep(j.feedback);feedback.filter(x=>!kf.has(x.id)).forEach(x=>dels.push("feedback/"+x.id))}
   }
   impBusy=true;let done=0,failed=0,total=0;
   const tick=()=>{impProg="Import en cours : "+done+" / "+total+(failed?" · "+failed+" refusé(s)":"");const pe=$("#imp-prog");if(pe)pe.textContent=impProg;else renderImport()};
@@ -4090,7 +4138,7 @@ async function runImport(){
   // on ne réécrit pas ce qui est déjà identique sur le site
   const stable=v=>JSON.stringify(v,(k,x)=>x&&typeof x==="object"&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,k2)=>(o[k2]=x[k2],o),{}):x);
   const cur={};
-  [["agents",agents],["entries",entries],["blames",blames],["ppa",ppas],["requests",requests]].forEach(([c,l])=>l.forEach(x=>{const{id,...d}=x;cur[c+"/"+id]=stable(d)}));
+  [["agents",agents],["entries",entries],["blames",blames],["ppa",ppas],["requests",requests],["contracts",contracts]].forEach(([c,l])=>l.forEach(x=>{const{id,...d}=x;cur[c+"/"+id]=stable(d)}));
   Object.entries(criteria).forEach(([k,v])=>cur["criteria/"+k]=stable(v));Object.entries(civils).forEach(([k,v])=>cur["civils/"+k]=stable(v));
   const todo=ops.filter(([p,d])=>cur[p]!==stable(d));
   const jobs=[...todo.map(([p,d])=>()=>db.doc(p).set(d)),...dels.map(p=>()=>db.doc(p).delete())];
@@ -4112,7 +4160,7 @@ async function downloadBackup(){
   const stamp=now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate())+"_"+pad(now.getHours())+"h"+pad(now.getMinutes());
   const clean=o=>JSON.parse(JSON.stringify(o,(k,v)=>v&&typeof v.toMillis==="function"?new Date(v.toMillis()).toISOString():v));
   const data={site:"LSPD — Centre de commandement",version:1,exportedAt:now.toISOString(),exportedBy:me.name||me.id,
-    agents,entries,blames,criteria,ppa:ppas,civils,requests,config:{...cfg,defconState},
+    agents,entries,blames,criteria,ppa:ppas,civils,requests,config:{...cfg,defconState},contracts,feedback,
     accounts:accounts.map(a=>({id:a.id,name:a.name,agentId:a.agentId||null,perms:a.perms||{},disabled:!!a.disabled,coowner:!!a.coowner,owner:!!a.owner,mustChange:!!a.mustChange,createdAt:a.createdAt||null})),
     audit:isOwner?audits:undefined};
   const blob=new Blob([JSON.stringify(clean(data),null,2)],{type:"application/json"});
@@ -4192,7 +4240,7 @@ function renderFAdmin(){
       FORMATIONS.map(x=>el("button",{class:"chip",type:"button","aria-pressed":String(x.id===admF),onclick:()=>{admF=x.id;renderFAdmin()}},x.label+" · "+plural(critOf(fKey(x.id)).length,"module")))));
     const mn=el("select",{id:"f-min","aria-label":"Grade minimum pour demander la formation "+fd.label,onchange:ev=>setFMin(fd.id,ev.target.value)},
       GRADES.map(g=>el("option",{value:g.id},g.id==="rookie"?"Tous les grades (dès Rookie)":"À partir de "+g.label)),el("option",{value:FREQ_CLOSED},"Personne (demandes fermées)"));
-    mn.value=fMin(fd.id);
+    mn.value=fClosed(fd.id)?FREQ_CLOSED:fMin(fd.id);
     box.append(el("div",{class:"panel f-min"},el("h3",{},"Qui peut demander la formation "+fd.label+" ?"),
       el("div",{class:"acc-row"},mn,el("span",{class:"sup-line"},"Les agents de ce grade et au-dessus voient un bouton « Demander » sur leur fiche.")),
       el("p",{class:"sup-line",style:"margin-top:8px"},FORMATIONS.map(x=>x.label+" : "+fMinLabel(x.id).replace("À partir de ","dès ")).join(" · "))));

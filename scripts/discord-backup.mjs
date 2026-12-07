@@ -28,9 +28,9 @@ const db = admin.firestore();
 const list = async c => (await db.collection(c).get()).docs.map(d => ({ id: d.id, ...d.data() }));
 const map = async c => { const o = {}; (await db.collection(c).get()).docs.forEach(d => { o[d.id] = d.data(); }); return o; };
 
-const [agents, entries, blames, criteria, ppa, civils, requests, contracts, accountsRaw, configSnap] = await Promise.all([
+const [agents, entries, blames, criteria, ppa, civils, requests, contracts, feedback, accountsRaw, configSnap] = await Promise.all([
   list("agents"), list("entries"), list("blames"), map("criteria"), list("ppa"), map("civils"),
-  list("requests"), list("contracts"), list("accounts"), db.collection("config").get(),
+  list("requests"), list("contracts"), list("feedback"), list("accounts"), db.collection("config").get(),
 ]);
 
 const config = { formations: [], "exam-ppa": [], "exam-rookie": [], defcon: [], "formation-req": [], equipment: [], defconState: { current: null, until: null } };
@@ -45,7 +45,7 @@ const accounts = accountsRaw.map(a => ({ id: a.id, name: a.name, agentId: a.agen
 
 const now = new Date();
 const data = { site: "LSPD — Centre de commandement", version: 1, exportedAt: now.toISOString(), exportedBy: "Sauvegarde automatique",
-  agents, entries, blames, criteria, ppa, civils, requests, config, accounts, contracts };
+  agents, entries, blames, criteria, ppa, civils, requests, config, accounts, contracts, feedback };
 
 // dates Firestore -> texte ISO, comme la sauvegarde du site
 const json = JSON.stringify(data, (k, v) => v && typeof v.toMillis === "function" ? new Date(v.toMillis()).toISOString() : v, 2);
@@ -62,7 +62,9 @@ if (body.length > 9.5 * 1024 * 1024) fail("la sauvegarde fait " + (body.length /
 const kb = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " Ko" : (n / 1048576).toFixed(1) + " Mo";
 const content = "💾 **Sauvegarde automatique** du " + bx.toLocaleDateString("fr-BE") + " à " + p(bx.getHours()) + "h" + p(bx.getMinutes()) + "\n" +
   agents.length + " agents · " + entries.length + " remarques · " + blames.length + " blâmes · " + ppa.length + " PPA · " +
-  Object.keys(civils).length + " fiches civiles · " + contracts.length + " contrats (" + kb(body.length) + ")\n" +
+  Object.keys(civils).length + " fiches civiles · " + contracts.length + " contrats · " + feedback.length + " suggestions\n" +
+  config.formations.length + " formations créées · " + (config["exam-ppa"].length + config["exam-rookie"].length) + " questions ajoutées · " +
+  config.equipment.length + " lignes d'équipement · " + Object.keys(criteria).length + " listes de modules (" + kb(body.length) + ")\n" +
   (zipped ? "Fichier compressé : décompresse-le (7-Zip, WinRAR…) avant de l'importer.\n" : "") +
   "Pour restaurer : Administration › Sauvegarde › Importer une sauvegarde.";
 
