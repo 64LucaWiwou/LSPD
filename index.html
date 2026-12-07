@@ -3,6 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>
+/* Version d'affichage choisie sur la page de connexion (gardée sur cet appareil) :
+   « mobile » sur un ordinateur -> la page mobile.html affiche le site dans un cadre de téléphone ;
+   « pc » sur un téléphone -> le site s'affiche comme sur un ordinateur (on zoome avec les doigts). */
+(function(){try{
+  var framed=new URLSearchParams(location.search).get("frame")==="1"||window.self!==window.top;
+  var pref=localStorage.getItem("lspd-layout")||"auto";
+  if(framed){document.documentElement.className+=" in-frame";return}
+  if(pref==="mobile"&&window.innerWidth>760){location.replace("mobile.html"+location.hash);return}
+  if(pref==="pc"&&Math.min(screen.width||9999,window.innerWidth)<=760){var m=document.querySelector('meta[name=viewport]');if(m){var sc=Math.max(.2,Math.min(1,(screen.width||window.innerWidth)/1280));m.setAttribute("content","width=1280,initial-scale="+sc.toFixed(3)+",minimum-scale="+sc.toFixed(3))}}
+}catch(e){}})();
+</script>
 <title>LSPD — Centre de commandement</title>
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -861,6 +873,10 @@ button.small{padding:5px 12px;font-size:.8rem}
 .ctr-switch input:checked+.sw::after{transform:translateX(16px)}
 .ctr-switch input:focus-visible+.sw{outline:2px solid var(--gold);outline-offset:2px}
 .ctr-by{font-size:.72rem;color:var(--muted)}
+/* choix de la version d'affichage */
+.layout-pick{display:flex;flex-direction:column;gap:6px}
+.layout-opts{display:flex;flex-wrap:wrap;gap:6px}
+.layout-opts .chip{font-size:.82rem}
 /* équipement */
 .eq-now{display:flex;gap:14px;align-items:center;padding:12px 16px;border-radius:16px;border:1px solid var(--dc);background:color-mix(in srgb,var(--dc) 12%,transparent);color:var(--fg);text-decoration:none;margin-bottom:18px}
 .eq-now .dn-lvl{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--dc);color:#0b0d12;font-weight:800;font-size:1.3rem;flex:none}
@@ -1089,6 +1105,14 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
     <div class="field"><label for="l-pw">Mot de passe</label><input id="l-pw" type="password" autocomplete="current-password" required maxlength="64"></div>
     <button class="primary" type="submit" id="l-btn" disabled>Chargement…</button>
     <p class="form-err" id="l-err" role="alert"></p>
+    <div class="layout-pick">
+      <span class="lbl">Affichage</span>
+      <div class="layout-opts" role="group" aria-label="Version d'affichage">
+        <button type="button" class="chip" data-layout="mobile" aria-pressed="false">📱 Version téléphone</button>
+        <button type="button" class="chip" data-layout="pc" aria-pressed="false">💻 Version ordinateur</button>
+        <button type="button" class="chip" data-layout="auto" aria-pressed="false">Automatique</button>
+      </div>
+    </div>
     <p style="border-top:1px dashed var(--line);padding-top:12px;font-size:.85rem"><b style="color:var(--fg)">Propriétaire :</b> entre l'identifiant de ton compte créé dans Firebase (la partie avant <code>@skyline.local</code>) ou son adresse e-mail complète, avec son mot de passe.</p>
   </form>
 </main>
@@ -1275,7 +1299,9 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
 
 <script>
 /* Sécurité : le site refuse d'être affiché à l'intérieur d'un autre site (piège à clics) */
-if(window.top!==window.self){document.documentElement.style.display="none";try{window.top.location=window.self.location.href}catch(e){}}
+// anti-clickjacking : seul notre propre cadre « version téléphone » (mobile.html, même site) peut afficher le site
+const okFrame=(()=>{try{return window.parent===window.top&&window.top.location.origin===location.origin&&/\/mobile\.html$/.test(window.top.location.pathname)}catch(e){return false}})();
+if(window.top!==window.self&&!okFrame){document.documentElement.style.display="none";try{window.top.location=window.self.location.href}catch(e){}}
 /* Filet de sécurité : si le script principal ne démarre pas, on affiche pourquoi au lieu de rester sur « Chargement… » */
 (function(){
   var shown=false;
@@ -1634,6 +1660,11 @@ function renderProfil(){
     c.append(a?el("a",{href:"#fiche",class:"btn-link"},"Voir ma fiche complète"):el("p",{class:"sup-line"},"Ton compte n'est relié à aucune fiche agent."));
   });
   $("#pw-panel").hidden=false;
+  if(!$("#layout-panel")){
+    $("#pw-panel").after(el("section",{class:"panel",id:"layout-panel"},el("h3",{},"Affichage"),
+      el("p",{class:"sup-line",style:"margin:-4px 0 10px"},"Choisis la version du site sur cet appareil. « Automatique » s'adapte à la taille de l'écran."),
+      el("div",{class:"layout-opts"},[["mobile","📱 Version téléphone"],["pc","💻 Version ordinateur"],["auto","Automatique"]].map(([k,l])=>el("button",{type:"button",class:"chip","data-layout":k,"aria-pressed":String(layoutPref()===k)},l)))));
+  }
   if(!$("#snd-opt")){
     const cb=el("input",{type:"checkbox",id:"snd-opt"});cb.checked=sndOn();
     cb.addEventListener("change",()=>{try{localStorage.setItem("lspd-notif-sound",cb.checked?"on":"off")}catch(e){}if(cb.checked)notifSound(true)});
@@ -1656,6 +1687,17 @@ function seniority(d){
   const y=Math.floor(m/12),mm=m%12;
   return (y?plural(y,"an"):"")+(y&&mm?" et ":"")+(mm?mm+" mois":"");
 }
+// choix de la version d'affichage (page de connexion et Mon profil)
+const layoutPref=()=>{try{return localStorage.getItem("lspd-layout")||"auto"}catch(e){return"auto"}};
+function setLayout(v){
+  try{localStorage.setItem("lspd-layout",v)}catch(e){}
+  const framed=document.documentElement.classList.contains("in-frame");
+  if(framed){if(v!=="mobile"){try{window.top.location.href=new URL("./",location.href).href}catch(e){location.href="./"}}else syncLayoutBtns();return}
+  location.reload();
+}
+function syncLayoutBtns(){const p=layoutPref();document.querySelectorAll("[data-layout]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.layout===p)))}
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-layout]");if(b){ev.preventDefault();setLayout(b.dataset.layout)}});
+syncLayoutBtns();
 // règles du mot de passe : au moins 6 caractères, une majuscule, une minuscule, un chiffre, un caractère spécial
 const PW_RULES=[["Au moins 6 caractères",p=>p.length>=6],["Une majuscule",p=>/[A-ZÀ-ÖØ-Þ]/.test(p)],["Une minuscule",p=>/[a-zß-öø-ÿ]/.test(p)],["Un chiffre",p=>/[0-9]/.test(p)],["Un caractère spécial (! ? @ # $ % & * …)",p=>/[^A-Za-z0-9À-ÖØ-öø-ÿ\s]/.test(p)]];
 const pwFails=p=>PW_RULES.filter(([,t])=>!t(p)).map(([l])=>l);

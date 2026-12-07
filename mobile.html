@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LSPD — Centre de commandement · version téléphone</title>
+<link rel="icon" type="image/png" href="logo.png">
+<meta name="theme-color" content="#0f1d3b">
+<style>
+  html,body{margin:0;height:100%;background:radial-gradient(circle at 50% 0%,#1b2f57,#070a12 70%);color:#e9edf5;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px;box-sizing:border-box}
+  .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}
+  .bar b{letter-spacing:.04em}
+  .bar button{font:inherit;font-weight:600;color:#1a1405;background:linear-gradient(135deg,#f3dc9a,#e0b44a);border:0;border-radius:999px;padding:8px 16px;cursor:pointer}
+  .bar button.ghost{background:transparent;color:#e9edf5;border:1px solid rgba(255,255,255,.25)}
+  .phone{flex:1;width:min(430px,100%);min-height:0;border-radius:38px;padding:10px;background:#05070c;box-shadow:0 0 0 2px #2a3550,0 40px 90px -30px rgba(0,0,0,.9);display:flex}
+  iframe{flex:1;border:0;border-radius:30px;width:100%;height:100%;background:#000}
+</style>
+<script>
+  // sur un petit écran, cette page n'a pas d'intérêt : retour au site normal
+  if(window.innerWidth<=520)location.replace("./"+location.hash);
+</script>
+</head>
+<body>
+  <div class="bar">
+    <b>📱 Version téléphone</b>
+    <button type="button" id="to-pc">💻 Passer à la version ordinateur</button>
+    <button type="button" class="ghost" id="reload">Recharger</button>
+  </div>
+  <div class="phone"><iframe id="app" title="LSPD — Centre de commandement" src="./index.html?frame=1"></iframe></div>
+<script>
+  var f=document.getElementById("app");
+  if(location.hash)f.src="./index.html?frame=1"+location.hash;
+  document.getElementById("to-pc").onclick=function(){try{localStorage.setItem("lspd-layout","pc")}catch(e){}location.href="./"};
+  document.getElementById("reload").onclick=function(){f.contentWindow.location.reload()};
+</script>
+</body>
+</html>
