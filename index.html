@@ -3749,6 +3749,7 @@ const fcUnreadAll=()=>Object.keys(fcSubs).reduce((n,f)=>n+fcUnread(f),0);
 const bulItems={},bulSubs={};let bulEdit=null,bulOpen=null,bulDelArm=null,bulSaving=false;const BUL_IMG_MAX=8;
 function syncFchat(){
   if(!loaded.ag||!loaded.cfg)return;
+  gndAutoCollab();
   const want=new Set(FORMATIONS.filter(f=>fcEnabled(f.id)&&fcMember(f.id)).map(f=>f.id));
   Object.keys(fcSubs).filter(f=>!want.has(f)).forEach(f=>{try{fcSubs[f]()}catch(e){}delete fcSubs[f];delete fcMsgs[f]});
   want.forEach(f=>{if(fcSubs[f])return;fcMsgs[f]=[];
@@ -3764,6 +3765,22 @@ function syncFchat(){
   wantB.forEach(f=>{if(bulSubs[f])return;bulItems[f]=[];
     bulSubs[f]=db.collection("bulletins/"+f+"/items").onSnapshot(s=>{
       bulItems[f]=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));renderShell()},e=>{console.error(e);bulSubs[f]=()=>{};setTimeout(()=>{if(bulSubs[f])delete bulSubs[f]},120000)})});
+}
+// Formation « Gang and Narcotics Division » : bulletins partagés entre tous ses inscrits, sans rien cocher.
+// Activé une seule fois, depuis le navigateur d'un administrateur (on peut toujours le désactiver ensuite dans l'administration).
+let gndAutoBusy=false,gndAutoTry=0;
+async function gndAutoCollab(){
+  if(gndAutoBusy||!canFormation()||!loaded.cfg||lsGet("lspd-gnd-auto")==="done"||Date.now()-gndAutoTry<300000)return;
+  const g=FORMATIONS.find(f=>/gang.*narcotic|\bgnd\b/.test(normName(f.label)));
+  if(!g)return;
+  if(fcCollab(g.id)&&bulEnabled(g.id)){lsSet("lspd-gnd-auto","done");return}
+  gndAutoBusy=true;gndAutoTry=Date.now();
+  try{
+    if(!fcCollab(g.id))await db.doc("config/fcollab").set({items:[...(cfg.fcollab||[]).filter(x=>FORMATIONS.some(y=>y.id===x)),g.id]});
+    if(!bulEnabled(g.id))await db.doc("config/bulletins").set({items:[...(cfg.bulletins||[]).filter(x=>FORMATIONS.some(y=>y.id===x)),g.id]});
+    lsSet("lspd-gnd-auto","done");audit("Gestion partagée activée",g.label+" (automatique)");
+  }catch(e){console.error(e)}
+  gndAutoBusy=false;
 }
 function fcStop(){
   [fcSubs,bulSubs].forEach(S=>{Object.values(S).forEach(u=>{try{u()}catch(e){}});Object.keys(S).forEach(f=>delete S[f])});
