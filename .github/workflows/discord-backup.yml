@@ -1,0 +1,31 @@
+name: Sauvegarde quotidienne sur Discord
+
+on:
+  schedule:
+    # une fois par jour vers 4h45 (heure de Bruxelles en hiver ; GitHub peut prendre un peu de retard)
+    - cron: "47 3 * * *"
+  workflow_dispatch: {}   # bouton « Run workflow » pour faire une sauvegarde tout de suite
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sauvegarde-discord
+  cancel-in-progress: false
+
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Installer firebase-admin
+        run: npm install --no-save --no-audit --no-fund firebase-admin@12
+      - name: Envoyer la sauvegarde dans le salon Discord
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DISCORD_BACKUP_WEBHOOK_URL: ${{ secrets.DISCORD_BACKUP_WEBHOOK_URL }}
+        run: node scripts/discord-backup.mjs
