@@ -823,8 +823,10 @@ button.small{padding:5px 12px;font-size:.8rem}
 .msg-img img:not([src]){width:200px;height:140px;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.09),rgba(255,255,255,.04))}
 .msg-img.gone{cursor:default}.msg-img.gone img{display:none}.msg-img.gone::after{content:"Image supprimée";display:block;padding:10px 14px;font-size:.8rem;color:var(--muted)}
 .ct-bubble-ph{display:none}
+.img-pend-row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:10px 12px 0}
+.img-pend-row .img-pend{margin:0}
 .img-pend{position:relative;display:inline-block;margin:10px 12px 0;border-radius:12px;overflow:hidden;border:1px solid var(--stroke)}
-.img-pend img{display:block;max-height:110px;max-width:200px}
+.img-pend img{display:block;height:90px;max-width:160px;object-fit:cover}
 .img-pend .x{position:absolute;top:4px;right:4px;min-height:0;padding:2px 7px;border-radius:99px;background:rgba(0,0,0,.7)}
 .fc-compose-wrap{border-top:1px solid var(--stroke)}.fc-compose-wrap .ct-compose{border-top:0}
 .lightbox{position:fixed;inset:0;z-index:200;background:rgba(3,5,10,.92);display:grid;place-items:center;padding:24px;cursor:zoom-out}
@@ -3543,19 +3545,27 @@ function openLightbox(id){
 }
 // image en attente d'envoi, par zone de saisie (contact : id de l'agent ; salon : "fc-"+formation)
 const pendImg={};let imgBusy=null;
-async function pickImg(key,file,rerender){
-  if(!file)return;imgBusy=key;rerender();
-  try{pendImg[key]=await compressImage(file)}catch(e){toast(e.message)}
+// plusieurs images à la fois (10 maximum par envoi) : chacune part dans son propre message, le texte avec la première
+const IMG_MAX=10;
+async function pickImg(key,files,rerender){
+  files=[...(files||[])].filter(Boolean);if(!files.length)return;
+  const cur=pendImg[key]||[],room=IMG_MAX-cur.length;
+  if(room<=0){toast(IMG_MAX+" images maximum par envoi.");return}
+  if(files.length>room)toast("Seules les "+room+" premières images sont gardées ("+IMG_MAX+" maximum par envoi).");
+  imgBusy=key;rerender();
+  for(const f of files.slice(0,room)){try{(pendImg[key]=pendImg[key]||[]).push(await compressImage(f))}catch(e){toast(e.message)}}
   imgBusy=null;rerender();
 }
 function imgTools(key,rerender){
-  const inp=el("input",{type:"file",accept:"image/*",hidden:true,onchange:ev=>pickImg(key,ev.target.files[0],rerender)});
-  const btn=el("button",{type:"button",class:"ct-emo-btn",title:"Joindre une image","aria-label":"Joindre une image",disabled:imgBusy===key,onclick:()=>inp.click()},imgBusy===key?"…":"📷");
-  const prev=pendImg[key]?el("div",{class:"img-pend"},el("img",{src:pendImg[key],alt:"Image à envoyer"}),
-    el("button",{type:"button",class:"x","aria-label":"Retirer l'image",onclick:()=>{delete pendImg[key];rerender()}},"✕")):null;
+  const inp=el("input",{type:"file",accept:"image/*",multiple:true,hidden:true,onchange:ev=>pickImg(key,ev.target.files,rerender)});
+  const list=pendImg[key]||[];
+  const btn=el("button",{type:"button",class:"ct-emo-btn",title:"Joindre des images (plusieurs possibles)","aria-label":"Joindre des images",disabled:imgBusy===key,onclick:()=>inp.click()},imgBusy===key?"…":"📷");
+  const prev=list.length?el("div",{class:"img-pend-row"},list.map((src,i)=>el("div",{class:"img-pend"},el("img",{src,alt:"Image "+(i+1)+" à envoyer"}),
+    el("button",{type:"button",class:"x","aria-label":"Retirer l'image "+(i+1),onclick:()=>{list.splice(i,1);if(!list.length)delete pendImg[key];rerender()}},"✕"))),
+    el("span",{class:"sup-line"},plural(list.length,"image")+" · "+IMG_MAX+" max")):null;
   return {inp,btn,prev};
 }
-function pasteImg(key,rerender){return ev=>{const it=[...(ev.clipboardData?.items||[])].find(x=>x.type.startsWith("image/"));if(it){ev.preventDefault();pickImg(key,it.getAsFile(),rerender)}}}
+function pasteImg(key,rerender){return ev=>{const fs=[...(ev.clipboardData?.items||[])].filter(x=>x.type.startsWith("image/")).map(x=>x.getAsFile());if(fs.length){ev.preventDefault();pickImg(key,fs,rerender)}}}
 
 /* ---------- Salons de formation : un fil de discussion par formation, réservé aux inscrits ---------- */
 const fcMsgs={},fcSubs={};const fcDraft={};let fcSending=false,fcDelArm=null;
@@ -3588,13 +3598,17 @@ async function setFcEnabled(f,on){
 }
 async function fcSend(f){
   if(fcSending||!me||!me.agentId||!fcEnabled(f)||!fcMember(f))return;
-  const key="fc-"+f,text=String(fcDraft[f]||"").trim().slice(0,1000),img=pendImg[key];
-  if(!text&&!img)return;
+  const key="fc-"+f,text=String(fcDraft[f]||"").trim().slice(0,1000),imgs=[...(pendImg[key]||[])];
+  if(!text&&!imgs.length)return;
   fcSending=true;renderFormations();
   try{
-    const d={from:me.agentId,fromName:(agentName(me.agentId)||me.name||me.id).slice(0,60),text,createdAt:Date.now()};
-    if(img)d.img=await uploadImage(img);
-    await db.collection("fchat/"+f+"/msgs").add(d);
+    const base={from:me.agentId,fromName:(agentName(me.agentId)||me.name||me.id).slice(0,60)};
+    if(!imgs.length)await db.collection("fchat/"+f+"/msgs").add({...base,text,createdAt:Date.now()});
+    for(let i=0;i<imgs.length;i++){
+      const id=await uploadImage(imgs[i]);
+      await db.collection("fchat/"+f+"/msgs").add({...base,text:i===0?text:"",img:id,createdAt:Date.now()});
+      pendImg[key].shift();
+    }
     fcDraft[f]="";delete pendImg[key];
   }catch(e){fail(e)}
   fcSending=false;renderFormations();
@@ -3685,13 +3699,18 @@ function canWriteTo(a){
 let ctSending=false;
 async function sendMsg(){
   const a=agents.find(x=>x.id===ctSel);if(!a||!canWriteTo(a)||ctSending)return;
-  const text=String(ctDraft[a.id]||"").trim().slice(0,1000),img=pendImg[a.id];if(!text&&!img)return;
-  ctDraft[a.id]="";ctScrollBottom=true;ctSending=true;if(img)renderContact();
+  const text=String(ctDraft[a.id]||"").trim().slice(0,1000),imgs=[...(pendImg[a.id]||[])];if(!text&&!imgs.length)return;
+  ctDraft[a.id]="";ctScrollBottom=true;ctSending=true;if(imgs.length)renderContact();
   try{
-    const d={from:me.agentId,fromName:me.name||me.id,to:a.id,text,createdAt:Date.now(),read:false};
-    if(img)d.img=await uploadImage(img);
-    await db.collection("messages").add(d);delete pendImg[a.id];
-    notify(a.id,"Nouveau message de "+(agentName(me.agentId)||me.name||me.id)+" : "+(text?text.slice(0,80)+(text.length>80?"…":""):"📷 Image"),"messages");
+    const base={from:me.agentId,fromName:me.name||me.id,to:a.id,read:false};
+    if(!imgs.length)await db.collection("messages").add({...base,text,createdAt:Date.now()});
+    for(let i=0;i<imgs.length;i++){
+      const id=await uploadImage(imgs[i]);
+      await db.collection("messages").add({...base,text:i===0?text:"",img:id,createdAt:Date.now()});
+      pendImg[a.id].shift();
+    }
+    delete pendImg[a.id];
+    notify(a.id,"Nouveau message de "+(agentName(me.agentId)||me.name||me.id)+" : "+(text?text.slice(0,80)+(text.length>80?"…":""):"")+(imgs.length?(text?" ":"")+"📷 "+plural(imgs.length,"image"):""),"messages");
   }catch(e){ctDraft[a.id]=text;fail(e)}
   ctSending=false;renderContact();
 }
