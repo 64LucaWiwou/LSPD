@@ -534,6 +534,10 @@ select option:disabled{color:#93a0b9!important}
 @keyframes fadeOut{to{opacity:0}}
 @keyframes popOut{to{opacity:0;transform:translateY(14px) scale(.97)}}
 .notif-panel:not([hidden]){animation:dropIn .28s var(--spring) both;transform-origin:top right}
+@media (max-width:760px){
+  .notif-panel{position:fixed;left:10px;right:10px;width:auto;max-width:none;z-index:200;transform-origin:top center}
+  .notif-panel .notif-head{flex-wrap:wrap;gap:6px}
+}
 @keyframes dropIn{from{opacity:0;transform:translateY(-8px) scale(.96)}}
 .answer:not([hidden]){animation:rise .3s var(--ease) both}
 .rate[aria-pressed="true"]{animation:pop .35s var(--spring)}
@@ -587,6 +591,16 @@ img.badge{width:auto;height:56px;object-fit:contain}
 .defcon-edit{--dc:#6fd394;border-top:3px solid var(--dc)!important;display:flex;flex-direction:column;gap:10px}
 .defcon-edit h3{color:var(--dc);margin:0}
 @media (max-width:600px){.defcon-chip{padding:5px 10px;font-size:.72rem}}
+/* en-tête sur téléphone : titre lisible, bloc du compte sur sa propre ligne */
+@media (max-width:600px){
+  .hero .wrap{gap:10px 12px}
+  .hero-txt{flex:1 1 180px}
+  .hero p{display:none}
+  .hero h1{font-size:1.15rem;line-height:1.15}
+  .who{flex:1 1 100%;justify-content:space-between;padding:5px 5px 5px 10px}
+  .who .who-me{flex:1;min-width:0}
+  .who .who-me b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
 
 /* Ma fiche : fiche + colonne de droite ; Mon profil */
 .fiche-layout{grid-template-columns:minmax(0,2.4fr) minmax(260px,1fr)}
@@ -4516,8 +4530,15 @@ function openNotif(n){
 function toggleNotifPanel(open){
   const p=$("#notif-panel");open=open==null?p.hidden:open;
   p.hidden=!open;$("#notif-btn").setAttribute("aria-expanded",String(open));
-  if(open)renderNotifs();
+  if(open){renderNotifs();placeNotifPanel()}
 }
+// sur petit écran, le panneau est posé sur toute la largeur de l'écran, juste sous la cloche
+function placeNotifPanel(){
+  const p=$("#notif-panel");if(p.hidden)return;
+  if(innerWidth<=760){const b=$("#notif-btn").getBoundingClientRect();p.style.top=Math.round(b.bottom+8)+"px";p.style.maxHeight=Math.max(220,innerHeight-b.bottom-24)+"px"}
+  else{p.style.top="";p.style.maxHeight=""}
+}
+addEventListener("resize",placeNotifPanel);addEventListener("scroll",()=>{if(innerWidth<=760)placeNotifPanel()},{passive:true});
 $("#notif-btn").addEventListener("click",ev=>{ev.stopPropagation();toggleNotifPanel()});
 $("#notif-readall").addEventListener("click",()=>markRead(notifs.filter(n=>!n.read).map(n=>n.id)));
 let notifClearArmed=false;
