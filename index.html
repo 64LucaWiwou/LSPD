@@ -4412,10 +4412,11 @@ function renderFAdmin(){
     box.append(el("div",{class:"panel f-min"},el("h3",{},"Qui peut demander la formation "+fd.label+" ?"),
       el("div",{class:"acc-row"},mn,el("span",{class:"sup-line"},"Les agents de ce grade et au-dessus voient un bouton « Demander » sur leur fiche.")),
       el("p",{class:"sup-line",style:"margin-top:8px"},FORMATIONS.map(x=>x.label+" : "+fMinLabel(x.id).replace("À partir de ","dès ")).join(" · "))));
-    box.append(el("div",{class:"panel f-min"},el("h3",{},"Salon de discussion"),
-      el("label",{class:"check",for:"fc-on"},el("input",{type:"checkbox",id:"fc-on",checked:fcEnabled(fd.id),onchange:ev=>setFcEnabled(fd.id,ev.target.checked)}),
-        el("span",{},"Salon réservé aux agents inscrits à la formation "+fd.label+" (et aux administrateurs)")),
-      el("p",{class:"sup-line",style:"margin-top:8px"},"Décoche pour fermer le salon : plus personne ne peut y écrire et il disparaît de l'onglet Formations. Les anciens messages sont gardés.")));
+    box.append(el("div",{class:"panel f-min fc-admin"},el("h3",{},"Salons de discussion des formations"),
+      el("p",{class:"sup-line",style:"margin:-4px 0 10px"},"Chaque salon est visible dans l'onglet Formations par les agents inscrits à la formation (et par les administrateurs). Désactivé : le salon disparaît et plus personne ne peut y écrire ; les anciens messages sont gardés."),
+      el("div",{class:"freq-list"},FORMATIONS.map(x=>{const on=fcEnabled(x.id);
+        return el("div",{class:"req-row"+(on?"":" is-closed")},el("span",{class:"req-name"},el("b",{},x.label),el("small",{},plural(agents.filter(a=>(a.formations||{})[x.id]).length,"inscrit"))),
+          el("button",{type:"button",class:"freq-sw",role:"switch","aria-checked":String(on),"aria-label":"Salon de la formation "+x.label,onclick:()=>setFcEnabled(x.id,!on)},el("span",{class:"knob"}),el("span",{},on?"Activé":"Désactivé")))}))));
     box.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation.",ph:"Ajouter un module…"},true));
     if(isCustomF(fd.id))box.append(el("div",{class:"acc-row"},el("span",{class:"sup-line"},"Formation créée par l'administration · "+plural(agents.filter(a=>(a.formations||{})[fd.id]).length,"inscrit")),el("span",{class:"grow"}),
       el("button",{type:"button",class:"x"+(fDelArmed===fd.id?" confirm":""),onclick:()=>delFormation(fd.id)},fDelArmed===fd.id?"Confirmer : supprimer « "+fd.label+" » et ses inscriptions":"Supprimer la formation "+fd.label)));
