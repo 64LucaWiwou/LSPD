@@ -3782,7 +3782,7 @@ async function gndAutoCollab(){
     if(!hasC)await db.doc("config/fcollab").set({items:[...(cfg.fcollab||[]).filter(x=>FORMATIONS.some(y=>y.id===x)),g.id]});
     if(!hasB)await db.doc("config/bulletins").set({items:[...(cfg.bulletins||[]).filter(x=>FORMATIONS.some(y=>y.id===x)),g.id]});
     lsSet("lspd-gnd-auto","done");audit("Gestion partagée activée",g.label+" (automatique)");
-  }catch(e){console.error(e)}
+  }catch(e){console.error(e);toast("Activation automatique de la gestion partagée GND refusée par Firebase : publie les dernières règles Firebase (avec « fcollab »), puis recharge la page.")}
   gndAutoBusy=false;
 }
 function fcStop(){
@@ -3969,7 +3969,8 @@ async function bulSave(f){
   }catch(e){
     console.error(e);
     const code=String(e&&(e.code||e.message)||e);
-    toast(/permission/i.test(code)?"Firebase a refusé l'enregistrement : les règles Firebase ne sont pas à jour, ou la gestion partagée n'est pas encore activée (un administrateur doit ouvrir le site une fois). Ton texte et tes photos sont gardés : réessaie ensuite."
+    toast(/permission/i.test(code)&&isGnd(f)&&!(cfg.fcollab||[]).includes(f)&&!canFormation()?"Firebase a refusé : la gestion partagée de GND n'est pas encore enregistrée. Un administrateur doit publier les dernières règles Firebase puis ouvrir le site (ou Administration › Questions et formations › GND › « Inscrits : tout gérer »). Ton texte et tes photos sont gardés."
+      :/permission/i.test(code)?"Firebase a refusé l'enregistrement : les règles Firebase ne sont pas à jour, ou la gestion partagée n'est pas encore activée (un administrateur doit ouvrir le site une fois). Ton texte et tes photos sont gardés : réessaie ensuite."
       :/quota|resource-exhausted/i.test(code)?"Quota Firebase épuisé pour aujourd'hui : réessaie demain matin. Ton texte et tes photos sont gardés.":"Enregistrement impossible ("+code+"). Ton texte et tes photos sont gardés : réessaie.");
   }
   bulSaving=false;renderFormations();
@@ -4832,8 +4833,8 @@ function renderFAdmin(){
       el("div",{class:"fc-adm-list"},FORMATIONS.map(x=>{const on=fcEnabled(x.id),bon=bulEnabled(x.id);
         return el("div",{class:"req-row fc-adm-row"},el("span",{class:"req-name"},el("b",{},x.label),el("small",{},plural(agents.filter(a=>(a.formations||{})[x.id]).length,"inscrit"))),
           el("span",{class:"fc-adm-sw"},el("small",{},"Salon"),sw(on,"Salon de la formation "+x.label,()=>setFcEnabled(x.id,!on))),
-          el("span",{class:"fc-adm-sw"},el("small",{},"Bulletins"),sw(bon,"Bulletins de la formation "+x.label,()=>setBulEnabled(x.id,!bon),isGnd(x.id))),
-          el("span",{class:"fc-adm-sw",title:"Tous les inscrits peuvent écrire, modifier et supprimer les bulletins, et supprimer les messages du salon"},el("small",{},"Inscrits : tout gérer"),sw(fcCollab(x.id),"Gestion partagée de la formation "+x.label,()=>setFcCollab(x.id,!fcCollab(x.id)),isGnd(x.id))))}))));
+          el("span",{class:"fc-adm-sw"},el("small",{},"Bulletins"),sw((cfg.bulletins||[]).includes(x.id),"Bulletins de la formation "+x.label,()=>setBulEnabled(x.id,!(cfg.bulletins||[]).includes(x.id)))),
+          el("span",{class:"fc-adm-sw",title:"Tous les inscrits peuvent écrire, modifier et supprimer les bulletins, et supprimer les messages du salon"},el("small",{},"Inscrits : tout gérer"),sw((cfg.fcollab||[]).includes(x.id),"Gestion partagée de la formation "+x.label,()=>setFcCollab(x.id,!(cfg.fcollab||[]).includes(x.id)))))}))));
     box.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation.",ph:"Ajouter un module…"},true));
     if(isCustomF(fd.id))box.append(el("div",{class:"acc-row"},el("span",{class:"sup-line"},"Formation créée par l'administration · "+plural(agents.filter(a=>(a.formations||{})[fd.id]).length,"inscrit")),el("span",{class:"grow"}),
       el("button",{type:"button",class:"x"+(fDelArmed===fd.id?" confirm":""),onclick:()=>delFormation(fd.id)},fDelArmed===fd.id?"Confirmer : supprimer « "+fd.label+" » et ses inscriptions":"Supprimer la formation "+fd.label)));
