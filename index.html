@@ -1490,7 +1490,7 @@ const TABS=[
   {id:"fiche",label:"Ma fiche",can:()=>true},
   {id:"registre",label:"Registre",can:()=>perm("viewAll")||perm("edit")},
   {id:"organigramme",label:"Organigramme",can:()=>!!me},
-  {id:"formations",label:"Formations",can:()=>perm("viewAll")||perm("edit")},
+  {id:"formations",label:"Formations",can:()=>perm("viewAll")||perm("edit")||fcMine().length>0},
   {id:"ppa",label:"Test PPA",can:()=>!!me},
   {id:"rookie",label:"Entretien Rookie",can:()=>perm("rookie")},
   {id:"civils",label:"Civils",can:()=>!!me},
@@ -2366,8 +2366,25 @@ function fReqPanel(){
 }
 
 /* ---------- onglet Formations ---------- */
+// agent sans accès aux formations : il ne voit que le salon des formations où il est inscrit
+function renderFcOnly(root){
+  const mine=fcMine();
+  if(!mine.some(f=>f.id===fView))fView=(mine[0]||{}).id||fView;
+  const fd=mine.find(f=>f.id===fView);
+  keepFocus(()=>{
+    root.replaceChildren();
+    root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Formations"),el("h2",{},"Salons de formation"),
+      el("p",{class:"lede"},"Discute avec les agents inscrits à ta formation et avec les formateurs. Tu peux envoyer du texte et des images."))));
+    if(!fd){root.append(el("div",{class:"notice"},"Tu n'es inscrit à aucune formation qui a un salon ouvert."));return}
+    if(mine.length>1)root.append(el("div",{class:"filters",role:"group","aria-label":"Choisir le salon",style:"margin:0 0 16px"},
+      mine.map(x=>el("button",{class:"chip",type:"button","aria-pressed":String(x.id===fd.id),onclick:()=>{fView=x.id;renderFormations()}},x.label,fcUnread(x.id)?el("span",{class:"fc-dot",title:plural(fcUnread(x.id),"message")+" non lu"},String(fcUnread(x.id))):null))));
+    const fc=fchatPanel(fd);if(fc)root.append(fc);
+  });
+}
 function renderFormations(){
   const root=$("#v-formations");const can=canFormation();
+  if(!root)return;
+  if(!perm("viewAll")&&!perm("edit")){renderFcOnly(root);return}
   const fd=FORMATIONS.find(x=>x.id===fView)||FORMATIONS[0];fView=fd.id;
   const inF=agents.filter(a=>(a.formations||{})[fd.id]);
   keepFocus(()=>{
@@ -3543,6 +3560,8 @@ function pasteImg(key,rerender){return ev=>{const it=[...(ev.clipboardData?.item
 /* ---------- Salons de formation : un fil de discussion par formation, réservé aux inscrits ---------- */
 const fcMsgs={},fcSubs={};const fcDraft={};let fcSending=false,fcDelArm=null;
 const fcEnabled=f=>!(cfg.fchat||[]).includes(f);
+// salons ouverts auxquels l'utilisateur a accès
+const fcMine=()=>FORMATIONS.filter(f=>fcEnabled(f.id)&&fcMember(f.id));
 const fcMember=f=>{if(!me)return false;if(canFormation())return true;const a=me.agentId&&agents.find(x=>x.id===me.agentId);return!!(a&&(a.formations||{})[f])};
 const fcSeenKey=f=>"lspd-fc-seen-"+(me?me.id:"")+"-"+f;
 const fcSeen=f=>{try{return Number(localStorage.getItem(fcSeenKey(f)))||0}catch(e){return 0}};
