@@ -17,6 +17,12 @@
 </script>
 <title>LSPD — Centre de commandement</title>
 <link rel="icon" type="image/png" href="logo.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LSPD">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <meta name="theme-color" content="#0f1d3b">
@@ -832,6 +838,51 @@ button.small{padding:5px 12px;font-size:.8rem}
 .lightbox{position:fixed;inset:0;z-index:200;background:rgba(3,5,10,.92);display:grid;place-items:center;padding:24px;cursor:zoom-out}
 .lightbox img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 30px 80px -20px #000}
 .lb-close{position:fixed;top:14px;right:14px;border-radius:99px;padding:6px 12px}
+/* bandeau « installer l'application » */
+.install-banner{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:150;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:16px;background:#141a28;border:1px solid var(--stroke);box-shadow:0 18px 50px -12px rgba(0,0,0,.9)}
+.install-banner img{width:40px;height:40px;border-radius:10px;flex:none}
+.ib-txt{display:flex;flex-direction:column;flex:1;min-width:160px;font-size:.86rem;line-height:1.35}
+.ib-txt span{color:var(--muted);font-size:.8rem}
+.ib-act{display:flex;gap:6px;align-items:center;margin-left:auto}
+/* salons de formation : réactions, mentions, bulletins */
+.fc-area{margin-bottom:16px}.fc-area>.panel{margin-bottom:0}
+.fc-area.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,360px);gap:16px;align-items:stretch}
+@media (max-width:980px){.fc-area.two{grid-template-columns:1fr}}
+.mention{font-weight:700;color:#8fc7ff;background:rgba(80,150,255,.14);border-radius:6px;padding:0 3px}
+.mention.me{color:#1a1405;background:var(--gold)}
+.ct-msg.me .mention{color:#1a1405;background:rgba(255,255,255,.35)}
+.ct-msg.pinged .ct-bubble{box-shadow:0 0 0 2px rgba(224,180,74,.7)}
+.bul-ref{display:inline;font:inherit;font-weight:700;padding:0 5px;min-height:0;border-radius:6px;background:rgba(63,179,127,.18);color:#8ef0bd;border:1px solid rgba(63,179,127,.45);cursor:pointer;line-height:1.35}
+.ct-msg.me .bul-ref{color:#0b2a1a;background:rgba(255,255,255,.45);border-color:transparent}
+.fc-ac{position:absolute;bottom:calc(100% + 6px);left:12px;right:12px;z-index:7;max-width:420px;display:flex;flex-direction:column;padding:6px;border-radius:14px;background:#1a1f2b;border:1px solid var(--stroke);box-shadow:0 16px 40px -12px rgba(0,0,0,.85)}
+.fc-ac[hidden]{display:none}
+.fc-ac-it{display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;background:none;border:0;padding:7px 10px;border-radius:9px;min-height:0;color:var(--fg);font-weight:400}
+.fc-ac-it small{color:var(--muted);font-size:.74rem}
+.fc-ac-it.on,.fc-ac-it:hover{background:rgba(224,180,74,.16)}
+.bul-panel{display:flex;flex-direction:column;padding:0;overflow:hidden;min-height:0}
+.bul-panel .ct-head .count{margin-left:6px}
+.bul-panel .ct-head>button{flex:none;white-space:nowrap}
+.bul-panel .ct-head>div{min-width:0}
+.fc-area.two .bul-panel{max-height:calc(min(420px,55vh) + 150px)}
+.bul-list{display:flex;flex-direction:column;gap:8px;padding:12px;overflow-y:auto;min-height:0}
+.bul-item{border:1px solid var(--stroke);border-radius:12px;background:rgba(255,255,255,.03);flex:none}
+.bul-item.open{border-color:rgba(63,179,127,.5)}
+.bul-item.flash{animation:bulFlash 1.4s ease}
+@keyframes bulFlash{0%,40%{box-shadow:0 0 0 3px rgba(63,179,127,.8)}100%{box-shadow:none}}
+@media (prefers-reduced-motion:reduce){.bul-item.flash{animation:none;box-shadow:0 0 0 2px rgba(63,179,127,.8)}}
+.bul-title{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;background:none;border:0;padding:9px 12px;min-height:0;color:var(--fg);font-weight:400}
+.bul-title b::before{content:"📌 "}
+.bul-title small{color:var(--muted);font-size:.74rem}
+.bul-body{padding:0 12px 10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.9rem;line-height:1.5}
+.bul-act{padding:0 12px 10px}
+.bul-edit{display:flex;flex-direction:column;gap:8px;padding:10px}
+.bul-edit textarea{min-height:120px;resize:vertical}
+.danger.armed,.fc-del.armed{color:#ff7a7a}
+.fc-adm-list{display:flex;flex-direction:column;gap:8px}
+.fc-adm-row{flex-wrap:wrap}
+.fc-adm-row .req-name{flex:1;min-width:140px}
+.fc-adm-sw{display:inline-flex;align-items:center;gap:8px}
+.fc-adm-sw small{color:var(--muted);font-size:.78rem}
 /* salons de formation */
 .fc-panel{height:auto;margin-bottom:16px}
 .fc-panel .fc-thread{height:min(420px,55vh);flex:none}
@@ -1388,19 +1439,35 @@ const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth
 const fmtDate=s=>{if(!s)return"";const[y,m,d]=s.split("-");return d&&m&&y?`${d}/${m}/${y}`:s};
 const initials=n=>String(n||"?").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join("");
 function toast(msg){const t=$("#toast");t.textContent=msg;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)}
-function keepFocus(fn){const a=document.activeElement;const id=a&&a.id;const pos=a&&a.selectionStart;fn();if(!id)return;const n=document.getElementById(id);if(n&&n!==document.activeElement){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}
+/* Quand une autre personne modifie quelque chose, la page se redessine : on garde ce que l'utilisateur est en train d'écrire.
+   Un champ « touché » par l'utilisateur garde sa valeur, sauf juste après un clic ou Entrée (envoi, enregistrement…). */
+let lastActAt=0;
+document.addEventListener("pointerdown",()=>{lastActAt=Date.now()},true);
+document.addEventListener("keydown",ev=>{if(ev.key==="Enter")lastActAt=Date.now()},true);
+["input","change"].forEach(t=>document.addEventListener(t,ev=>{const n=ev.target;if(ev.isTrusted&&n&&n.id&&/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName))n.dataset.dirty="1"},true));
+const TEXTLIKE=/^(text|search|email|number|tel|url|password|date|time|datetime-local|month|week)$/;
+function keepFocus(fn){
+  const a=document.activeElement;const id=a&&a.id;const pos=a&&a.selectionStart,end=a&&a.selectionEnd;
+  const keep=Date.now()-lastActAt>2500?[...document.querySelectorAll("input[data-dirty],textarea[data-dirty],select[data-dirty]")]
+    .filter(n=>n.id&&(n.tagName!=="INPUT"||TEXTLIKE.test(n.type))).map(n=>[n.id,n.value,n]):[];
+  fn();
+  keep.forEach(([k,v,old])=>{const n=document.getElementById(k);if(!n||n===old||n.dataset.dirty)return;
+    if(n.value!==v){n.value=v;if(n.tagName==="SELECT"&&n.value!==v)return}n.dataset.dirty="1"});
+  if(!id)return;const n=document.getElementById(id);
+  if(n&&n!==document.activeElement){n.focus();try{if(pos!=null)n.setSelectionRange(pos,end!=null?end:pos)}catch(e){}}
+}
 const normId=s=>String(s||"").trim().toLowerCase();
 const validId=s=>/^[a-z0-9._-]{2,32}$/.test(s);
 const emailOf=id=>id+"@"+EMAIL_DOMAIN;
 
 /* ---------- Firebase ---------- */
 const configured=!String(firebaseConfig.apiKey).startsWith("COLLE")&&!OWNER_UID.startsWith("COLLE");
-let fs=null,auth=null,auth2=null;
+let fs=null,auth=null,auth2=null,fbApp=null;
 let initError="";
 window.__lspdStarted=true;
 if(configured){
   try{
-    const app=initializeApp(firebaseConfig);
+    const app=initializeApp(firebaseConfig);fbApp=app;
     fs=getFirestore(app);auth=getAuth(app);
     // seconde instance : sert à créer les comptes des autres sans déconnecter l'admin
     const app2=initializeApp(firebaseConfig,"creation-comptes");
@@ -1527,7 +1594,9 @@ function animateView(v){
   clearTimeout(animateView.t);animateView.t=setTimeout(()=>v.querySelectorAll(".rise").forEach(n=>n.classList.remove("rise")),1600);
 }
 
-function renderShellNow(){
+// tout redessin déclenché par une modification garde la saisie en cours (voir keepFocus)
+function renderShellNow(){keepFocus(renderShellCore);renderInstallBanner()}
+function renderShellCore(){
   isMainOwner=!!authUser&&authUser.uid===OWNER_UID;
   isOwner=isMainOwner||(!!authUser&&accounts.some(a=>a.uid===authUser.uid&&a.coowner===true&&!a.disabled));
   me=currentAccount();
@@ -1608,13 +1677,13 @@ $("#login-form").addEventListener("submit",async ev=>{
       "Identifiant ou mot de passe incorrect. Si tu l'as oublié, demande à un administrateur de le réinitialiser.";
   }finally{$("#l-btn").disabled=false}
 });
-$("#logout").addEventListener("click",()=>{signOut(auth);history.replaceState(null,"",location.pathname+location.search)});
+$("#logout").addEventListener("click",async()=>{await pushForget();signOut(auth);history.replaceState(null,"",location.pathname+location.search)});
 
 /* ---------- formations & blâmes : données ---------- */
 const BASE_FORMATIONS=[{id:"marie",label:"Marie"},{id:"henri",label:"Henri"},{id:"bravo",label:"Bravo"}];
 // formations créées par les admins (Firestore config/formations), ajoutées aux trois de base
 let FORMATIONS=[...BASE_FORMATIONS];
-let cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[]};
+let cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[],bulletins:[]};
 const isCustomF=id=>cfg.formations.some(f=>f.id===id);
 const FSTATUS=[{id:"encours",label:"En formation"},{id:"valide",label:"Validée"},{id:"echec",label:"Échouée"}];
 const fLabel=id=>(FORMATIONS.find(f=>f.id===id)||{label:id}).label;
@@ -1701,6 +1770,8 @@ function renderProfil(){
       el("p",{class:"sup-line",style:"margin:-4px 0 10px"},"Choisis la version du site sur cet appareil. « Automatique » s'adapte à la taille de l'écran."),
       el("div",{class:"layout-opts"},[["mobile","📱 Version téléphone"],["pc","💻 Version ordinateur"],["auto","Automatique"]].map(([k,l])=>el("button",{type:"button",class:"chip","data-layout":k,"aria-pressed":String(layoutPref()===k)},l)))));
   }
+  if(!$("#push-panel"))$("#pw-panel").after(el("section",{class:"panel",id:"push-panel"}));
+  renderPushPanel();
   if(!$("#snd-opt")){
     const cb=el("input",{type:"checkbox",id:"snd-opt"});cb.checked=sndOn();
     cb.addEventListener("change",()=>{try{localStorage.setItem("lspd-notif-sound",cb.checked?"on":"off")}catch(e){}if(cb.checked)notifSound(true)});
@@ -2377,10 +2448,10 @@ function renderFcOnly(root){
     root.replaceChildren();
     root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Formations"),el("h2",{},"Salons de formation"),
       el("p",{class:"lede"},"Discute avec les agents inscrits à ta formation et avec les formateurs. Tu peux envoyer du texte et des images."))));
-    if(!fd){root.append(el("div",{class:"notice"},"Tu n'es inscrit à aucune formation qui a un salon ouvert."));return}
+    if(!fd){root.append(el("div",{class:"notice"},"Tu n'es inscrit à aucune formation qui a un salon ou des bulletins."));return}
     if(mine.length>1)root.append(el("div",{class:"filters",role:"group","aria-label":"Choisir le salon",style:"margin:0 0 16px"},
       mine.map(x=>el("button",{class:"chip",type:"button","aria-pressed":String(x.id===fd.id),onclick:()=>{fView=x.id;renderFormations()}},x.label,fcUnread(x.id)?el("span",{class:"fc-dot",title:plural(fcUnread(x.id),"message")+" non lu"},String(fcUnread(x.id))):null))));
-    const fc=fchatPanel(fd);if(fc)root.append(fc);
+    const fc=fcArea(fd);if(fc)root.append(fc);
   });
 }
 function renderFormations(){
@@ -2400,7 +2471,7 @@ function renderFormations(){
         el("div",{class:"stat bad"},el("b",{},String(inF.filter(a=>a.formations[fd.id].status==="echec").length)),el("span",{},"Échouées")))));
     root.append(el("div",{class:"filters",role:"group","aria-label":"Choisir la formation",style:"margin:0 0 16px"},
       FORMATIONS.map(x=>el("button",{class:"chip",type:"button","aria-pressed":String(x.id===fd.id),onclick:()=>{fView=x.id;renderFormations()}},x.label+" · "+agents.filter(a=>(a.formations||{})[x.id]).length,fcUnread(x.id)?el("span",{class:"fc-dot",title:plural(fcUnread(x.id),"message")+" non lu"},String(fcUnread(x.id))):null))));
-    {const fc=fchatPanel(fd);if(fc)root.append(fc)}
+    {const fc=fcArea(fd);if(fc)root.append(fc)}
     if(can){const rp=requestsPanel();if(rp)root.append(rp);root.append(fReqPanel())}
     if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter les formations. Seuls les administrateurs et le propriétaire peuvent inscrire, cocher les modules et valider."));
     root.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation."},false));
@@ -3502,6 +3573,88 @@ function renderEquip(){
   });
 }
 
+
+/* ---------- Application sur le téléphone : raccourci sur l'écran d'accueil et vraies notifications (secondaire) ---------- */
+const isFramed=document.documentElement.classList.contains("in-frame");
+const isStandalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const isPhone=()=>matchMedia("(pointer:coarse)").matches&&Math.min(screen.width||innerWidth,innerWidth)<=900;
+const pushSupported=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+let swReg=null,installEvt=null,pushBusy=false;
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+if("serviceWorker" in navigator&&!isFramed&&location.protocol==="https:")
+  navigator.serviceWorker.register("sw.js").then(r=>{swReg=r}).catch(e=>console.warn("service worker",e));
+addEventListener("beforeinstallprompt",ev=>{ev.preventDefault();installEvt=ev;renderInstallBanner()});
+addEventListener("appinstalled",()=>{installEvt=null;lsSet("lspd-install","done");renderInstallBanner();toast("Application installée sur l'écran d'accueil")});
+async function installApp(){
+  if(!installEvt)return;installEvt.prompt();
+  try{const c=await installEvt.userChoice;if(c&&c.outcome==="accepted")lsSet("lspd-install","done")}catch(e){}
+  installEvt=null;renderInstallBanner();
+}
+// bandeau discret, une fois connecté, seulement sur téléphone
+function renderInstallBanner(){
+  let b=$("#install-banner");
+  const snooze=Number(lsGet("lspd-install-later"))||0,state=lsGet("lspd-install");
+  const offerInstall=!!me&&!isFramed&&isPhone()&&!isStandalone()&&state!=="never"&&state!=="done"&&Date.now()>snooze;
+  const offerPush=!!me&&!isFramed&&isStandalone()&&pushSupported()&&Notification.permission==="default"&&lsGet("lspd-push-ask")!=="never"&&Date.now()>snooze;
+  if(!offerInstall&&!offerPush){if(b)b.remove();return}
+  if(!b){b=el("div",{class:"install-banner",id:"install-banner",role:"region","aria-label":"Application LSPD"});document.body.append(b)}
+  const later=el("button",{type:"button",class:"small",onclick:()=>{lsSet("lspd-install-later",String(Date.now()+7*864e5));renderInstallBanner()}},"Plus tard");
+  if(offerPush){
+    b.replaceChildren(el("img",{src:"icons/icon-192.png",alt:""}),el("div",{class:"ib-txt"},el("b",{},"Recevoir les notifications ?"),el("span",{},"Messages, mentions et demandes arrivent sur ton téléphone, même appli fermée.")),
+      el("div",{class:"ib-act"},el("button",{type:"button",class:"primary small",onclick:pushEnable},"Activer"),
+        el("button",{type:"button",class:"small",onclick:()=>{lsSet("lspd-push-ask","never");renderInstallBanner()}},"Non merci")));
+    return;
+  }
+  const how=isIOS()?"Touche ⬆️ Partager puis « Sur l'écran d'accueil »."
+    :installEvt?"Ouvre le site comme une application, avec des notifications.":"Menu ⋮ du navigateur puis « Ajouter à l'écran d'accueil ».";
+  b.replaceChildren(el("img",{src:"icons/icon-192.png",alt:""}),el("div",{class:"ib-txt"},el("b",{},"Ajouter LSPD à l'écran d'accueil"),el("span",{},how)),
+    el("div",{class:"ib-act"},installEvt?el("button",{type:"button",class:"primary small",onclick:installApp},"Installer"):null,later,
+      el("button",{type:"button",class:"x",title:"Ne plus proposer","aria-label":"Ne plus proposer",onclick:()=>{lsSet("lspd-install","never");renderInstallBanner()}},"✕")));
+}
+async function fcmModule(){return import("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js")}
+async function pushEnable(){
+  if(pushBusy||!me)return;
+  if(!me.agentId){toast("Ton compte n'est relié à aucune fiche agent : impossible de recevoir les notifications.");return}
+  if(!pushSupported()){toast(isIOS()?"Sur iPhone, ajoute d'abord le site à l'écran d'accueil, puis active les notifications depuis l'icône LSPD.":"Ce navigateur ne gère pas les notifications.");return}
+  if(isIOS()&&!isStandalone()){toast("Sur iPhone, ajoute d'abord le site à l'écran d'accueil, puis active les notifications depuis l'icône LSPD.");return}
+  pushBusy=true;renderPushPanel();
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=="granted"){toast(perm==="denied"?"Notifications bloquées : autorise-les dans les réglages du navigateur pour ce site.":"Notifications non activées.");return}
+    const reg=swReg||await navigator.serviceWorker.register("sw.js");await navigator.serviceWorker.ready;
+    const m=await fcmModule();
+    if(!(await m.isSupported())){toast("Ce navigateur ne gère pas les notifications.");return}
+    const token=await m.getToken(m.getMessaging(fbApp),{serviceWorkerRegistration:reg});
+    if(!token)throw new Error("Aucun jeton de notification reçu.");
+    await db.doc("pushTokens/"+token).set({agentId:me.agentId,uid:authUser.uid,createdAt:Date.now(),device:(isIOS()?"iPhone/iPad":/android/i.test(navigator.userAgent)?"Android":"Ordinateur")+(isStandalone()?" (appli)":"")});
+    lsSet("lspd-push-token",token);toast("Notifications activées sur cet appareil");
+  }catch(e){console.error(e);toast("Impossible d'activer les notifications : "+(e&&e.message||e))}
+  finally{pushBusy=false;renderPushPanel();renderInstallBanner()}
+}
+// à la déconnexion ou sur demande : cet appareil ne reçoit plus rien
+async function pushForget(){
+  const token=lsGet("lspd-push-token");if(!token)return;
+  lsSet("lspd-push-token",null);
+  try{await Promise.race([db.doc("pushTokens/"+token).delete(),new Promise(r=>setTimeout(r,2500))])}catch(e){}
+  try{const m=await fcmModule();await m.deleteToken(m.getMessaging(fbApp))}catch(e){}
+}
+async function pushDisable(){pushBusy=true;renderPushPanel();await pushForget();pushBusy=false;toast("Notifications désactivées sur cet appareil");renderPushPanel()}
+function renderPushPanel(){
+  const p=$("#push-panel");if(!p)return;
+  const on=!!lsGet("lspd-push-token")&&pushSupported()&&Notification.permission==="granted";
+  const blocked=pushSupported()&&Notification.permission==="denied";
+  p.replaceChildren(el("h3",{},"Application et notifications sur cet appareil"),
+    el("p",{class:"sup-line",style:"margin:-4px 0 10px"},"Facultatif. Installe le site sur l'écran d'accueil de ton téléphone et reçois les notifications du site (messages, mentions, demandes…) même quand il est fermé. Elles peuvent arriver avec quelques minutes de retard."),
+    el("div",{class:"acc-row"},
+      isStandalone()?el("span",{class:"fchip valide"},"Appli installée"):installEvt?el("button",{type:"button",class:"small",onclick:installApp},"📲 Installer l'application"):
+        el("span",{class:"sup-line"},isIOS()?"Pour installer : ⬆️ Partager › « Sur l'écran d'accueil ».":"Pour installer : menu du navigateur › « Ajouter à l'écran d'accueil »."),
+      on?el("button",{type:"button",class:"small",disabled:pushBusy,onclick:pushDisable},"🔕 Désactiver les notifications")
+        :el("button",{type:"button",class:"primary small",disabled:pushBusy||blocked,onclick:pushEnable},pushBusy?"Activation…":"🔔 Activer les notifications")),
+    blocked?el("p",{class:"sup-line",style:"margin-top:8px"},"Les notifications sont bloquées pour ce site : autorise-les dans les réglages du navigateur, puis reviens ici."):null,
+    isIOS()&&!isStandalone()?el("p",{class:"sup-line",style:"margin-top:8px"},"Sur iPhone et iPad, les notifications ne fonctionnent qu'une fois le site ajouté à l'écran d'accueil (iOS 16.4 ou plus récent)."):null);
+}
+
 /* ---------- Images (messages et salons) : compressées dans le navigateur puis stockées dans Firestore ---------- */
 const imgCache={},imgLoading={};
 function compressImage(file){
@@ -3567,17 +3720,20 @@ function imgTools(key,rerender){
 }
 function pasteImg(key,rerender){return ev=>{const fs=[...(ev.clipboardData?.items||[])].filter(x=>x.type.startsWith("image/")).map(x=>x.getAsFile());if(fs.length){ev.preventDefault();pickImg(key,fs,rerender)}}}
 
-/* ---------- Salons de formation : un fil de discussion par formation, réservé aux inscrits ---------- */
-const fcMsgs={},fcSubs={};const fcDraft={};let fcSending=false,fcDelArm=null;
+/* ---------- Salons de formation : discussion, réactions, mentions @ et bulletins # ---------- */
+const fcMsgs={},fcSubs={};const fcDraft={};let fcSending=false,fcDelArm=null,fcReactOpen=null;
 const fcEnabled=f=>!(cfg.fchat||[]).includes(f);
-// salons ouverts auxquels l'utilisateur a accès
-const fcMine=()=>FORMATIONS.filter(f=>fcEnabled(f.id)&&fcMember(f.id));
+// bulletins : activés formation par formation dans l'administration
+const bulEnabled=f=>(cfg.bulletins||[]).includes(f);
 const fcMember=f=>{if(!me)return false;if(canFormation())return true;const a=me.agentId&&agents.find(x=>x.id===me.agentId);return!!(a&&(a.formations||{})[f])};
+// formations dont l'utilisateur voit le salon ou les bulletins
+const fcMine=()=>FORMATIONS.filter(f=>(fcEnabled(f.id)||bulEnabled(f.id))&&fcMember(f.id));
 const fcSeenKey=f=>"lspd-fc-seen-"+(me?me.id:"")+"-"+f;
 const fcSeen=f=>{try{return Number(localStorage.getItem(fcSeenKey(f)))||0}catch(e){return 0}};
 function fcMarkSeen(f){const l=(fcMsgs[f]||[]).at(-1);if(!l)return;if(fcSeen(f)<l.createdAt){try{localStorage.setItem(fcSeenKey(f),String(l.createdAt))}catch(e){}}}
 const fcUnread=f=>fcSubs[f]?(fcMsgs[f]||[]).filter(m=>m.from!==(me&&me.agentId)&&(m.createdAt||0)>fcSeen(f)).length:0;
 const fcUnreadAll=()=>Object.keys(fcSubs).reduce((n,f)=>n+fcUnread(f),0);
+const bulItems={},bulSubs={};let bulEdit=null,bulOpen=null,bulDelArm=null,bulSaving=false;
 function syncFchat(){
   if(!loaded.ag||!loaded.cfg)return;
   const want=new Set(FORMATIONS.filter(f=>fcEnabled(f.id)&&fcMember(f.id)).map(f=>f.id));
@@ -3589,18 +3745,61 @@ function syncFchat(){
       const last=fcMsgs[f].at(-1);
       if(before&&fcMsgs[f].length>before&&last&&last.from!==mine&&!(view==="formations"&&fView===f&&!document.hidden))notifSound();
       renderShell()},e=>{console.error(e);delete fcSubs[f]})});
+  // bulletins : les administrateurs suivent toutes les formations (pour la sauvegarde), les agents celles où c'est activé
+  const wantB=new Set(FORMATIONS.filter(f=>fcMember(f.id)&&(canFormation()||bulEnabled(f.id))).map(f=>f.id));
+  Object.keys(bulSubs).filter(f=>!wantB.has(f)).forEach(f=>{try{bulSubs[f]()}catch(e){}delete bulSubs[f];delete bulItems[f]});
+  wantB.forEach(f=>{if(bulSubs[f])return;bulItems[f]=[];
+    bulSubs[f]=db.collection("bulletins/"+f+"/items").onSnapshot(s=>{
+      bulItems[f]=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));renderShell()},e=>{console.error(e);delete bulSubs[f]})});
 }
-function fcStop(){Object.values(fcSubs).forEach(u=>{try{u()}catch(e){}});Object.keys(fcSubs).forEach(f=>delete fcSubs[f]);Object.keys(fcMsgs).forEach(f=>delete fcMsgs[f])}
+function fcStop(){
+  [fcSubs,bulSubs].forEach(S=>{Object.values(S).forEach(u=>{try{u()}catch(e){}});Object.keys(S).forEach(f=>delete S[f])});
+  Object.keys(fcMsgs).forEach(f=>delete fcMsgs[f]);Object.keys(bulItems).forEach(f=>delete bulItems[f]);bulEdit=null;bulOpen=null;
+}
 async function setFcEnabled(f,on){
   if(!canFormation())return;
   const items=(cfg.fchat||[]).filter(x=>x!==f&&FORMATIONS.some(y=>y.id===x));
-  try{await db.doc("config/fchat").set({items:on?items:[...items,f]});toast("Salon "+fLabel(f)+(on?" ouvert":" fermé"));audit(on?"Salon de formation ouvert":"Salon de formation fermé",fLabel(f))}catch(e){fail(e)}
+  try{await db.doc("config/fchat").set({items:on?items:[...items,f]});toast("Salon "+fLabel(f)+(on?" activé":" désactivé"));audit(on?"Salon de formation ouvert":"Salon de formation fermé",fLabel(f))}catch(e){fail(e)}
 }
+async function setBulEnabled(f,on){
+  if(!canFormation())return;
+  const items=(cfg.bulletins||[]).filter(x=>x!==f&&FORMATIONS.some(y=>y.id===x));
+  try{await db.doc("config/bulletins").set({items:on?[...items,f]:items});toast("Bulletins "+fLabel(f)+(on?" activés":" désactivés"));audit(on?"Bulletins de formation activés":"Bulletins de formation désactivés",fLabel(f))}catch(e){fail(e)}
+}
+// personnes que l'on peut mentionner dans un salon : les inscrits et les administrateurs reliés à une fiche
+function fcPeople(f){
+  const ids=new Set(agents.filter(a=>(a.formations||{})[f]).map(a=>a.id));
+  accounts.filter(c=>!c.disabled&&c.agentId&&(c.coowner||c.owner||c.uid===OWNER_UID||(c.perms||{}).admin)).forEach(c=>ids.add(c.agentId));
+  return agents.filter(a=>ids.has(a.id)&&a.name);
+}
+// texte d'un message : @Nom et #Bulletin deviennent des étiquettes
+function richText(text,f){
+  const people=fcPeople(f).map(a=>({k:"@",name:a.name,a})).concat((bulItems[f]||[]).filter(b=>b.title).map(b=>({k:"#",name:b.title,b})))
+    .sort((x,y)=>y.name.length-x.name.length);
+  const out=[];let buf="",i=0;const low=text.toLowerCase();
+  while(i<text.length){
+    const c=text[i];
+    if((c==="@"||c==="#")&&(i===0||/[\s(]/.test(text[i-1]))){
+      const hit=people.find(p=>p.k===c&&low.startsWith(p.name.toLowerCase(),i+1));
+      if(hit){
+        if(buf){out.push(buf);buf=""}
+        const shown=c+text.slice(i+1,i+1+hit.name.length);
+        if(hit.a)out.push(el("span",{class:"mention"+(me&&hit.a.id===me.agentId?" me":"")},shown));
+        else out.push(el("button",{type:"button",class:"bul-ref",title:"Ouvrir le bulletin",onclick:ev=>{ev.stopPropagation();openBulletin(f,hit.b.id)}},"📌 "+hit.b.title));
+        i+=1+hit.name.length;continue;
+      }
+    }
+    buf+=c;i++;
+  }
+  if(buf)out.push(buf);
+  return out;
+}
+const mentionsOf=(text,f)=>{const low=" "+text.toLowerCase();return fcPeople(f).filter(a=>low.includes(" @"+a.name.toLowerCase())||low.includes("(@"+a.name.toLowerCase()))};
 async function fcSend(f){
   if(fcSending||!me||!me.agentId||!fcEnabled(f)||!fcMember(f))return;
   const key="fc-"+f,text=String(fcDraft[f]||"").trim().slice(0,1000),imgs=[...(pendImg[key]||[])];
   if(!text&&!imgs.length)return;
-  fcSending=true;renderFormations();
+  fcSending=true;fcAcClose();renderFormations();
   try{
     const base={from:me.agentId,fromName:(agentName(me.agentId)||me.name||me.id).slice(0,60)};
     if(!imgs.length)await db.collection("fchat/"+f+"/msgs").add({...base,text,createdAt:Date.now()});
@@ -3610,6 +3809,7 @@ async function fcSend(f){
       pendImg[key].shift();
     }
     fcDraft[f]="";delete pendImg[key];
+    if(text)mentionsOf(text,f).forEach(a=>notify(a.id,(agentName(me.agentId)||me.name||me.id)+" t'a mentionné dans le salon "+fLabel(f)+" : "+text.slice(0,90)+(text.length>90?"…":""),"formations"));
   }catch(e){fail(e)}
   fcSending=false;renderFormations();
   setTimeout(()=>{const t=$("#fc-text");if(t)t.focus();const th=document.querySelector(".fc-thread");if(th)th.scrollTop=th.scrollHeight},0);
@@ -3618,6 +3818,49 @@ async function fcDelete(f,m){
   if(fcDelArm!==m.id){fcDelArm=m.id;renderFormations();return}
   fcDelArm=null;
   try{await db.doc("fchat/"+f+"/msgs/"+m.id).delete();if(m.img)db.doc("images/"+m.img).delete().catch(()=>{});toast("Message supprimé")}catch(e){fail(e)}
+}
+async function fcReact(f,m,e){
+  if(!me||!me.agentId)return;fcReactOpen=null;
+  const cur=(m.reactions||{})[me.agentId];
+  try{await db.doc("fchat/"+f+"/msgs/"+m.id).update({reactions:{[me.agentId]:cur===e?deleteField():e}})}catch(err){fail(err)}
+  renderFormations();
+}
+function fcReactChips(f,m){
+  const R=m.reactions||{},count={},who={};const myId=me&&me.agentId;
+  Object.entries(R).forEach(([id,e])=>{if(e){count[e]=(count[e]||0)+1;(who[e]=who[e]||[]).push(agentName(id)||"?")}});
+  const list=Object.keys(count);if(!list.length)return null;
+  return el("div",{class:"ct-reacts"},list.map(e=>el("button",{type:"button",class:"ct-rc"+(R[myId]===e?" mine":""),title:who[e].join(", "),onclick:()=>fcReact(f,m,e)},e+(count[e]>1?" "+count[e]:""))));
+}
+/* autocomplétion @ (personnes) et # (bulletins) dans la zone de saisie du salon */
+let fcAc=null;
+function fcAcClose(){fcAc=null;const p=$("#fc-ac");if(p){p.hidden=true;p.replaceChildren()}}
+function fcAcUpdate(ta,f){
+  const pos=ta.selectionStart,before=ta.value.slice(0,pos),m=before.match(/(^|[\s(])([@#])([^@#\n]{0,30})$/);
+  const p=$("#fc-ac");if(!p)return;
+  if(!m){fcAcClose();return}
+  const k=m[2],q=normName(m[3]);
+  let items=k==="@"?fcPeople(f).filter(a=>a.id!==(me&&me.agentId)).map(a=>({label:a.name,sub:gradeLabel(a.grade),ins:a.name}))
+    :(bulItems[f]||[]).filter(b=>bulEnabled(f)&&b.title).map(b=>({label:"📌 "+b.title,sub:fmtDateTime(b.updatedAt||b.createdAt).split(" ")[0],ins:b.title}));
+  items=items.filter(x=>!q||normName(x.ins).split(/\s+/).some(w=>w.startsWith(q))||normName(x.ins).startsWith(q)).slice(0,7);
+  if(!items.length&&m[3].includes(" ")){fcAcClose();return}
+  fcAc={f,k,start:pos-m[3].length-1,end:pos,items,sel:Math.min(fcAc&&fcAc.k===k?fcAc.sel:0,Math.max(0,items.length-1))};
+  p.hidden=false;
+  p.replaceChildren(...(items.length?items.map((x,i)=>el("button",{type:"button",class:"fc-ac-it"+(i===fcAc.sel?" on":""),onmousedown:ev=>ev.preventDefault(),onclick:()=>fcAcPick(i)},
+    el("b",{},x.label),el("small",{},x.sub))):[el("p",{class:"sup-line",style:"padding:8px 10px"},k==="@"?"Personne ne correspond.":bulEnabled(f)?"Aucun bulletin ne correspond.":"Les bulletins ne sont pas activés pour cette formation.")]));
+}
+function fcAcPick(i){
+  const ta=$("#fc-text");if(!fcAc||!ta)return;const it=fcAc.items[i];if(!it)return;
+  const ins=fcAc.k+it.ins+" ";
+  ta.value=ta.value.slice(0,fcAc.start)+ins+ta.value.slice(fcAc.end);
+  const pos=fcAc.start+ins.length;fcDraft[fcAc.f]=ta.value;ta.focus();ta.setSelectionRange(pos,pos);fcAcClose();
+}
+function fcAcKey(ev){
+  if(!fcAc||!fcAc.items.length)return false;
+  if(ev.key==="ArrowDown"||ev.key==="ArrowUp"){ev.preventDefault();fcAc.sel=(fcAc.sel+(ev.key==="ArrowDown"?1:-1)+fcAc.items.length)%fcAc.items.length;
+    document.querySelectorAll("#fc-ac .fc-ac-it").forEach((b,i)=>b.classList.toggle("on",i===fcAc.sel));return true}
+  if(ev.key==="Enter"||ev.key==="Tab"){ev.preventDefault();fcAcPick(fcAc.sel);return true}
+  if(ev.key==="Escape"){ev.preventDefault();fcAcClose();return true}
+  return false;
 }
 function fchatPanel(fd){
   const f=fd.id;
@@ -3629,11 +3872,15 @@ function fchatPanel(fd){
     const prev=list[i-1],newDay=!prev||new Date(prev.createdAt).toDateString()!==new Date(m.createdAt).toDateString();
     const d=new Date(m.createdAt),hm=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
     const me2=m.from===mine,grouped=prev&&!newDay&&prev.from===m.from&&(m.createdAt-prev.createdAt)<5*60000;
+    const pinged=!me2&&m.text&&mine&&mentionsOf(m.text,f).some(a=>a.id===mine);
     return[newDay?el("div",{class:"ct-day"},relDay(m.createdAt)):null,
-      el("div",{class:"ct-msg "+(me2?"me":"them")},
+      el("div",{class:"ct-msg "+(me2?"me":"them")+(pinged?" pinged":"")},
         !me2&&!grouped?el("span",{class:"fc-who"},agentName(m.from)||m.fromName||"Agent"):null,
         m.img?imgEl(m.img):null,
-        m.text?el("div",{class:"ct-bubble"},m.text):null,
+        el("div",{class:"ct-line"},m.text?el("div",{class:"ct-bubble"},richText(m.text,f)):el("span",{class:"ct-bubble-ph"}),
+          mine?el("button",{type:"button",class:"ct-react-btn",title:"Réagir","aria-label":"Réagir à ce message","aria-expanded":String(fcReactOpen===m.id),onclick:ev=>{ev.stopPropagation();fcReactOpen=fcReactOpen===m.id?null:m.id;renderFormations()}},"☺+"):null,
+          fcReactOpen===m.id?el("div",{class:"ct-react-pick",onclick:ev=>ev.stopPropagation()},REACTS.map(e=>el("button",{type:"button",class:(m.reactions||{})[mine]===e?"on":"",onclick:()=>fcReact(f,m,e)},e))):null),
+        fcReactChips(f,m),
         el("span",{class:"ct-meta"},hm,(me2||admin)?el("button",{type:"button",class:"fc-del"+(fcDelArm===m.id?" armed":""),onclick:()=>fcDelete(f,m)},fcDelArm===m.id?"Confirmer la suppression":"Supprimer"):null))]
   }):el("p",{class:"ct-empty"},"Aucun message dans ce salon. Lance la discussion !"));
   setTimeout(()=>{const t=document.querySelector(".fc-thread");if(t&&wasBottom)t.scrollTop=t.scrollHeight},0);
@@ -3641,17 +3888,83 @@ function fchatPanel(fd){
   let compose;
   if(mine){
     const rer=()=>renderFormations(),key="fc-"+f,tools=imgTools(key,rer);
-    const ta=el("textarea",{id:"fc-text",maxlength:"1000",placeholder:"Écris dans le salon "+fd.label+"… (Entrée pour envoyer)","aria-label":"Message dans le salon "+fd.label});
-    ta.value=fcDraft[f]||"";ta.addEventListener("input",()=>{fcDraft[f]=ta.value});
-    ta.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&!ev.shiftKey){ev.preventDefault();fcSend(f)}});
+    const ta=el("textarea",{id:"fc-text",maxlength:"1000",placeholder:"Écris dans le salon "+fd.label+"… @ pour mentionner"+(bulEnabled(f)?", # pour citer un bulletin":""),"aria-label":"Message dans le salon "+fd.label,"aria-autocomplete":"list"});
+    ta.value=fcDraft[f]||"";
+    ta.addEventListener("input",()=>{fcDraft[f]=ta.value;fcAcUpdate(ta,f)});
+    ta.addEventListener("click",()=>fcAcUpdate(ta,f));
+    ta.addEventListener("blur",()=>setTimeout(fcAcClose,150));
+    ta.addEventListener("keydown",ev=>{if(fcAcKey(ev))return;if(ev.key==="Enter"&&!ev.shiftKey){ev.preventDefault();fcSend(f)}});
     ta.addEventListener("paste",pasteImg(key,rer));
-    compose=el("div",{class:"fc-compose-wrap"},tools.prev,el("div",{class:"ct-compose"},tools.inp,tools.btn,ta,el("button",{type:"button",class:"primary",disabled:fcSending,onclick:()=>fcSend(f)},fcSending?"Envoi…":"Envoyer")));
+    compose=el("div",{class:"fc-compose-wrap"},tools.prev,el("div",{class:"ct-compose"},el("div",{class:"fc-ac",id:"fc-ac",hidden:true,role:"listbox"}),tools.inp,tools.btn,ta,el("button",{type:"button",class:"primary",disabled:fcSending,onclick:()=>fcSend(f)},fcSending?"Envoi…":"Envoyer")));
   }else compose=el("p",{class:"sup-line",style:"padding:10px 14px"},"Ton compte n'est relié à aucune fiche agent : tu peux lire le salon mais pas y écrire.");
   return el("section",{class:"panel ct-main fc-panel"},
     el("div",{class:"ct-head"},el("span",{class:"mono-ini","aria-hidden":"true"},"💬"),
       el("div",{},el("b",{},"Salon de la formation "+fd.label),el("span",{class:"sup-line"},plural(members,"agent inscrit")+(admin?" · tu y as accès en tant qu'administrateur":" · réservé aux inscrits et aux administrateurs")))),
     th,compose);
 }
+/* bulletins : informations à garder, rédigées par les formateurs, citées dans le salon avec # */
+function openBulletin(f,id){
+  bulOpen=id;if(fView!==f)fView=f;
+  if(view!=="formations")location.hash="#formations";
+  renderFormations();
+  setTimeout(()=>{const n=document.querySelector('.bul-item[data-id="'+id+'"]');if(n){n.scrollIntoView({behavior:"smooth",block:"nearest"});n.classList.remove("flash");void n.offsetWidth;n.classList.add("flash")}},30);
+}
+async function bulSave(f){
+  if(!canFormation()||!bulEdit||bulSaving)return;
+  const title=bulEdit.title.trim().replace(/\s+/g," ").slice(0,80),body=bulEdit.body.trim().slice(0,4000);
+  if(!title){toast("Donne un titre au bulletin.");return}
+  if((bulItems[f]||[]).some(b=>b.id!==bulEdit.id&&normName(b.title)===normName(title))){toast("Un bulletin porte déjà ce titre.");return}
+  bulSaving=true;renderFormations();
+  const by=agentName(me.agentId)||me.name||me.id;
+  try{
+    if(bulEdit.id){await db.doc("bulletins/"+f+"/items/"+bulEdit.id).update({title,body,updatedAt:Date.now(),updatedBy:by});toast("Bulletin enregistré");audit("Bulletin modifié",fLabel(f)+" : "+title)}
+    else{const r=await db.collection("bulletins/"+f+"/items").add({title,body,createdAt:Date.now(),by});bulOpen=r.id;toast("Bulletin publié");audit("Bulletin publié",fLabel(f)+" : "+title);
+      agents.filter(a=>(a.formations||{})[f]).forEach(a=>notify(a.id,"Nouveau bulletin dans la formation "+fLabel(f)+" : "+title,"formations"))}
+    bulEdit=null;
+  }catch(e){fail(e)}
+  bulSaving=false;renderFormations();
+}
+async function bulDelete(f,b){
+  if(bulDelArm!==b.id){bulDelArm=b.id;renderFormations();return}
+  bulDelArm=null;
+  try{await db.doc("bulletins/"+f+"/items/"+b.id).delete();toast("Bulletin supprimé");audit("Bulletin supprimé",fLabel(f)+" : "+b.title)}catch(e){fail(e)}
+}
+function bulletinPanel(fd){
+  const f=fd.id,admin=canFormation();
+  if(!bulEnabled(f)||!fcMember(f))return null;
+  const list=bulItems[f]||[];
+  const head=el("div",{class:"ct-head"},el("span",{class:"mono-ini","aria-hidden":"true"},"📌"),
+    el("div",{},el("b",{},"Bulletins",el("span",{class:"count"},String(list.length))),el("span",{class:"sup-line"},fcEnabled(f)?"Cite-les dans le salon avec #":"Informations de la formation")),
+    admin&&!(bulEdit&&bulEdit.f===f&&!bulEdit.id)?el("button",{type:"button",class:"small primary",style:"margin-left:auto",onclick:()=>{bulEdit={f,id:null,title:"",body:""};renderFormations();setTimeout(()=>{const t=$("#bul-title");if(t)t.focus()},0)}},"+ Nouveau"):null);
+  const editor=id=>{
+    const ti=el("input",{id:"bul-title",maxlength:"80",placeholder:"Titre (ex. Procédure radio)","aria-label":"Titre du bulletin"});ti.value=bulEdit.title;ti.addEventListener("input",()=>{bulEdit.title=ti.value});
+    const bo=el("textarea",{id:"bul-body",maxlength:"4000",placeholder:"Contenu du bulletin…","aria-label":"Contenu du bulletin",rows:"6"});bo.value=bulEdit.body;bo.addEventListener("input",()=>{bulEdit.body=bo.value});
+    return el("div",{class:"bul-edit"},ti,bo,el("div",{class:"acc-row"},
+      el("button",{type:"button",class:"primary small",disabled:bulSaving,onclick:()=>bulSave(f)},bulSaving?"Enregistrement…":id?"Enregistrer":"Publier le bulletin"),
+      el("button",{type:"button",class:"small",onclick:()=>{bulEdit=null;renderFormations()}},"Annuler")));
+  };
+  const items=list.map(b=>{
+    const open=bulOpen===b.id,editing=bulEdit&&bulEdit.f===f&&bulEdit.id===b.id;
+    return el("article",{class:"bul-item"+(open?" open":""),"data-id":b.id},
+      editing?editor(b.id):[
+        el("button",{type:"button",class:"bul-title","aria-expanded":String(open),onclick:()=>{bulOpen=open?null:b.id;renderFormations()}},
+          el("b",{},b.title),el("small",{},fmtDateTime(b.updatedAt||b.createdAt).split(" ")[0]+(b.by?" · "+b.by:""))),
+        open?el("div",{class:"bul-body"},b.body||"(Pas de contenu)"):null,
+        open&&admin?el("div",{class:"acc-row bul-act"},
+          el("button",{type:"button",class:"small",onclick:()=>{bulEdit={f,id:b.id,title:b.title||"",body:b.body||""};renderFormations()}},"Modifier"),
+          el("button",{type:"button",class:"small danger"+(bulDelArm===b.id?" armed":""),onclick:()=>bulDelete(f,b)},bulDelArm===b.id?"Confirmer la suppression":"Supprimer")):null]);
+  });
+  return el("section",{class:"panel bul-panel"},head,
+    el("div",{class:"bul-list"},bulEdit&&bulEdit.f===f&&!bulEdit.id?el("article",{class:"bul-item open"},editor(null)):null,
+      items.length?items:(bulEdit&&bulEdit.f===f?null:el("p",{class:"ct-empty",style:"padding:18px"},admin?"Aucun bulletin. Publie le premier avec « + Nouveau ».":"Aucun bulletin pour l'instant."))));
+}
+// salon + bulletins côte à côte
+function fcArea(fd){
+  const c=fchatPanel(fd),b=bulletinPanel(fd);
+  if(!c&&!b)return null;
+  return el("div",{class:"fc-area"+(c&&b?" two":"")},c,b);
+}
+document.addEventListener("click",()=>{if(fcReactOpen){fcReactOpen=null;if(view==="formations")renderFormations()}});
 
 /* ---------- Contact : messagerie avec son superviseur et les superviseurs (Sergent et plus) ---------- */
 let msgsIn=[],msgsOut=[],msgAgent=null,msgUnsubs=[],ctSel=null,ctQ="",ctDraft={},ctScrollBottom=true,ctReactOpen=null,ctEmojiOpen=false;
@@ -4265,7 +4578,7 @@ function validateBackup(j){
   for(const k of["criteria","civils","config"])if(!j[k]||typeof j[k]!=="object"||Array.isArray(j[k]))return"La partie « "+k+" » manque ou est abîmée.";
   for(const[k,v]of Object.entries(j.criteria))if(!okKey(k)||!v||!Array.isArray(v.items))return"Critère « "+k+" » invalide.";
   for(const[k,v]of Object.entries(j.civils))if(!okKey(k)||!v||!isStr(v.name)||!Array.isArray(v.weapons))return"Fiche civile « "+k+" » invalide.";
-  for(const k of["formations","exam-ppa","exam-rookie","defcon","formation-req","equipment","fchat"])if(j.config[k]!=null&&!Array.isArray(j.config[k]))return"Configuration « "+k+" » invalide.";
+  for(const k of["formations","exam-ppa","exam-rookie","defcon","formation-req","equipment","fchat","bulletins"])if(j.config[k]!=null&&!Array.isArray(j.config[k]))return"Configuration « "+k+" » invalide.";
   return null;
 }
 async function readBackupFile(f){
@@ -4291,7 +4604,7 @@ function renderImport(){
       ["Civils (fiches d'armes)",n(j.civils),Object.keys(civils).length],["Critères et modules",n(j.criteria),Object.keys(criteria).length],["Demandes de formation",n(j.requests),requests.length],
       ["Formations créées",n(j.config.formations),cfg.formations.length],["Questions ajoutées (Test PPA)",n(j.config["exam-ppa"]),cfg["exam-ppa"].length],
       ["Questions ajoutées (Entretien Rookie)",n(j.config["exam-rookie"]),cfg["exam-rookie"].length],["Équipement (lignes)",n(j.config.equipment),cfg.equipment.length],
-      ["Contrats",j.contracts?n(j.contracts):"—",contracts.length],["Suggestions / bugs",j.feedback?n(j.feedback):"—",feedback.length]];
+      ["Contrats",j.contracts?n(j.contracts):"—",contracts.length],["Bulletins de formation",j.bulletinItems?Object.values(j.bulletinItems).reduce((t,l)=>t+(Array.isArray(l)?l.length:0),0):"—",Object.values(bulItems).reduce((t,l)=>t+l.length,0)],["Suggestions / bugs",j.feedback?n(j.feedback):"—",feedback.length]];
     const when=j.exportedAt?new Date(j.exportedAt):null;
     const word=el("input",{id:"imp-word",placeholder:"IMPORTER",autocomplete:"off","aria-label":"Écris IMPORTER pour confirmer",style:"width:160px;font-family:var(--f-mono)"});
     word.value=impWord;word.addEventListener("input",()=>{impWord=word.value;go.disabled=impBusy||impWord.trim().toUpperCase()!=="IMPORTER"});
@@ -4314,7 +4627,7 @@ async function runImport(){
   const j=imp.data,strip=x=>{const{id,...d}=x;return d};
   const ops=[];
   const C=j.config||{};
-  ["formations","exam-ppa","exam-rookie","formation-req","equipment","fchat"].forEach(k=>ops.push(["config/"+k,{items:Array.isArray(C[k])?C[k]:[]}]));
+  ["formations","exam-ppa","exam-rookie","formation-req","equipment","fchat","bulletins"].forEach(k=>ops.push(["config/"+k,{items:Array.isArray(C[k])?C[k]:[]}]));
   const ds=C.defconState||{};
   ops.push(["config/defcon",{items:Array.isArray(C.defcon)?C.defcon:[],current:[1,2,3,4,5].includes(ds.current)?ds.current:null,until:typeof ds.until==="number"?ds.until:null}]);
   Object.entries(j.criteria).forEach(([k,v])=>ops.push(["criteria/"+k,v]));
@@ -4322,6 +4635,8 @@ async function runImport(){
   [["entries",j.entries],["blames",j.blames],["ppa",j.ppa],["requests",j.requests||[]]].forEach(([c,l])=>l.forEach(x=>ops.push([c+"/"+x.id,strip(x)])));
   Object.entries(j.civils).forEach(([k,v])=>ops.push(["civils/"+k,v]));
   if(Array.isArray(j.contracts))j.contracts.forEach(x=>ops.push(["contracts/"+x.id,strip(x)]));
+  // bulletins des formations
+  if(j.bulletinItems&&typeof j.bulletinItems==="object")Object.entries(j.bulletinItems).forEach(([f,l])=>{if(/^[A-Za-z0-9_-]{1,40}$/.test(f)&&Array.isArray(l))l.filter(x=>x&&typeof x.id==="string"&&/^[A-Za-z0-9_-]{1,60}$/.test(x.id)&&typeof x.title==="string").forEach(x=>ops.push(["bulletins/"+f+"/items/"+x.id,strip(x)]))});
   // suggestions : on remet seulement celles qui ont disparu (les votes et réponses en cours ne sont pas écrasés)
   if(Array.isArray(j.feedback)){const have=new Set(feedback.map(x=>x.id));j.feedback.filter(x=>!have.has(x.id)).forEach(x=>ops.push(["feedback/"+x.id,strip(x)]))}
   const dels=[];
@@ -4366,7 +4681,7 @@ async function downloadBackup(){
   const stamp=now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate())+"_"+pad(now.getHours())+"h"+pad(now.getMinutes());
   const clean=o=>JSON.parse(JSON.stringify(o,(k,v)=>v&&typeof v.toMillis==="function"?new Date(v.toMillis()).toISOString():v));
   const data={site:"LSPD — Centre de commandement",version:1,exportedAt:now.toISOString(),exportedBy:me.name||me.id,
-    agents,entries,blames,criteria,ppa:ppas,civils,requests,config:{...cfg,defconState},contracts,feedback,
+    agents,entries,blames,criteria,ppa:ppas,civils,requests,config:{...cfg,defconState},contracts,feedback,bulletinItems:Object.fromEntries(Object.entries(bulItems).filter(([k,v])=>v.length)),
     accounts:accounts.map(a=>({id:a.id,name:a.name,agentId:a.agentId||null,perms:a.perms||{},disabled:!!a.disabled,coowner:!!a.coowner,owner:!!a.owner,mustChange:!!a.mustChange,createdAt:a.createdAt||null})),
     audit:isOwner?audits:undefined};
   const blob=new Blob([JSON.stringify(clean(data),null,2)],{type:"application/json"});
@@ -4450,11 +4765,13 @@ function renderFAdmin(){
     box.append(el("div",{class:"panel f-min"},el("h3",{},"Qui peut demander la formation "+fd.label+" ?"),
       el("div",{class:"acc-row"},mn,el("span",{class:"sup-line"},"Les agents de ce grade et au-dessus voient un bouton « Demander » sur leur fiche.")),
       el("p",{class:"sup-line",style:"margin-top:8px"},FORMATIONS.map(x=>x.label+" : "+fMinLabel(x.id).replace("À partir de ","dès ")).join(" · "))));
-    box.append(el("div",{class:"panel f-min fc-admin"},el("h3",{},"Salons de discussion des formations"),
-      el("p",{class:"sup-line",style:"margin:-4px 0 10px"},"Chaque salon est visible dans l'onglet Formations par les agents inscrits à la formation (et par les administrateurs). Désactivé : le salon disparaît et plus personne ne peut y écrire ; les anciens messages sont gardés."),
-      el("div",{class:"freq-list"},FORMATIONS.map(x=>{const on=fcEnabled(x.id);
-        return el("div",{class:"req-row"+(on?"":" is-closed")},el("span",{class:"req-name"},el("b",{},x.label),el("small",{},plural(agents.filter(a=>(a.formations||{})[x.id]).length,"inscrit"))),
-          el("button",{type:"button",class:"freq-sw",role:"switch","aria-checked":String(on),"aria-label":"Salon de la formation "+x.label,onclick:()=>setFcEnabled(x.id,!on)},el("span",{class:"knob"}),el("span",{},on?"Activé":"Désactivé")))}))));
+    const sw=(on,label,fn)=>el("button",{type:"button",class:"freq-sw",role:"switch","aria-checked":String(on),"aria-label":label,onclick:fn},el("span",{class:"knob"}),el("span",{},on?"Activé":"Désactivé"));
+    box.append(el("div",{class:"panel f-min fc-admin"},el("h3",{},"Salons et bulletins des formations"),
+      el("p",{class:"sup-line",style:"margin:-4px 0 10px"},"Visibles dans l'onglet Formations par les agents inscrits (et par les administrateurs). Salon : discussion avec texte, images, réactions et mentions @. Bulletins : informations à garder, que les formateurs publient et que l'on cite dans le salon avec #. Désactiver cache l'élément sans effacer son contenu."),
+      el("div",{class:"fc-adm-list"},FORMATIONS.map(x=>{const on=fcEnabled(x.id),bon=bulEnabled(x.id);
+        return el("div",{class:"req-row fc-adm-row"},el("span",{class:"req-name"},el("b",{},x.label),el("small",{},plural(agents.filter(a=>(a.formations||{})[x.id]).length,"inscrit"))),
+          el("span",{class:"fc-adm-sw"},el("small",{},"Salon"),sw(on,"Salon de la formation "+x.label,()=>setFcEnabled(x.id,!on))),
+          el("span",{class:"fc-adm-sw"},el("small",{},"Bulletins"),sw(bon,"Bulletins de la formation "+x.label,()=>setBulEnabled(x.id,!bon))))}))));
     box.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation.",ph:"Ajouter un module…"},true));
     if(isCustomF(fd.id))box.append(el("div",{class:"acc-row"},el("span",{class:"sup-line"},"Formation créée par l'administration · "+plural(agents.filter(a=>(a.formations||{})[fd.id]).length,"inscrit")),el("span",{class:"grow"}),
       el("button",{type:"button",class:"x"+(fDelArmed===fd.id?" confirm":""),onclick:()=>delFormation(fd.id)},fDelArmed===fd.id?"Confirmer : supprimer « "+fd.label+" » et ses inscriptions":"Supprimer la formation "+fd.label)));
@@ -4867,7 +5184,7 @@ document.addEventListener("pointerdown",e=>{
  const upd=()=>{q=false;const h=document.documentElement.scrollHeight-innerHeight;bar.style.width=(h>0?Math.min(100,scrollY/h*100):0)+"%"};
  addEventListener("scroll",()=>{if(!q){q=true;requestAnimationFrame(upd)}},{passive:true});addEventListener("resize",upd)}
 /* ---------- démarrage ---------- */
-function stopListeners(){fcStop();if(ctrUnsub){try{ctrUnsub()}catch(e){}ctrUnsub=null}ctrMode=null;contracts=[];ctrEdit=null;msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];feedback=[];sess.ppa=[];sess.rookie=[];curSess.ppa=null;curSess.rookie=null;sessSub.ppa=sessSub.rookie=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;loaded.ag=loaded.ppa=loaded.cfg=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){fcStop();if(ctrUnsub){try{ctrUnsub()}catch(e){}ctrUnsub=null}ctrMode=null;contracts=[];ctrEdit=null;msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];feedback=[];sess.ppa=[];sess.rookie=[];curSess.ppa=null;curSess.rookie=null;sessSub.ppa=sessSub.rookie=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;loaded.ag=loaded.ppa=loaded.cfg=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[],bulletins:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
@@ -4895,7 +5212,7 @@ function startListeners(){
   unsubs.push(db.collection("ppa").onSnapshot(s=>{ppas=s.docs.map(d=>({id:d.id,...d.data()}));if(!s.metadata.fromCache)loaded.ppa=true;renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("blames").onSnapshot(s=>{blames=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>{}));
   unsubs.push(db.collection("config").onSnapshot(s=>{if(!s.metadata.fromCache)loaded.cfg=true;
-    cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[]};defconCur=null;defconState={current:null,until:null};
+    cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[],bulletins:[]};defconCur=null;defconState={current:null,until:null};
     s.docs.forEach(d=>{const x=d.data()||{};if(Array.isArray(x.items))cfg[d.id]=x.items;if(d.id==="defcon")defconState={current:[1,2,3,4,5].includes(x.current)?x.current:null,until:typeof x.until==="number"?x.until:null}});
     FORMATIONS=[...BASE_FORMATIONS,...cfg.formations.filter(f=>f&&f.id&&f.label)];
     refreshExams();renderShell();

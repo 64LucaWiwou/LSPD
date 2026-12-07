@@ -40,12 +40,20 @@ configSnap.docs.forEach(d => {
   if (d.id === "defcon") config.defconState = { current: [1, 2, 3, 4, 5].includes(x.current) ? x.current : null, until: typeof x.until === "number" ? x.until : null };
 });
 
+// bulletins des formations (formations de base + formations créées)
+const bulletinItems = {};
+for (const f of ["marie", "henri", "bravo", ...config.formations.map(x => x && x.id).filter(Boolean)]) {
+  const l = (await db.collection("bulletins/" + f + "/items").get()).docs.map(d => ({ id: d.id, ...d.data() }));
+  if (l.length) bulletinItems[f] = l;
+}
+const nBul = Object.values(bulletinItems).reduce((t, l) => t + l.length, 0);
+
 const accounts = accountsRaw.map(a => ({ id: a.id, name: a.name, agentId: a.agentId || null, perms: a.perms || {}, disabled: !!a.disabled,
   coowner: !!a.coowner, owner: !!a.owner, mustChange: !!a.mustChange, createdAt: a.createdAt || null }));
 
 const now = new Date();
 const data = { site: "LSPD — Centre de commandement", version: 1, exportedAt: now.toISOString(), exportedBy: "Sauvegarde automatique",
-  agents, entries, blames, criteria, ppa, civils, requests, config, accounts, contracts, feedback };
+  agents, entries, blames, criteria, ppa, civils, requests, config, accounts, contracts, feedback, bulletinItems };
 
 // dates Firestore -> texte ISO, comme la sauvegarde du site
 const json = JSON.stringify(data, (k, v) => v && typeof v.toMillis === "function" ? new Date(v.toMillis()).toISOString() : v, 2);
@@ -64,7 +72,7 @@ const content = "💾 **Sauvegarde automatique** du " + bx.toLocaleDateString("f
   agents.length + " agents · " + entries.length + " remarques · " + blames.length + " blâmes · " + ppa.length + " PPA · " +
   Object.keys(civils).length + " fiches civiles · " + contracts.length + " contrats · " + feedback.length + " suggestions\n" +
   config.formations.length + " formations créées · " + (config["exam-ppa"].length + config["exam-rookie"].length) + " questions ajoutées · " +
-  config.equipment.length + " lignes d'équipement · " + Object.keys(criteria).length + " listes de modules (" + kb(body.length) + ")\n" +
+  config.equipment.length + " lignes d'équipement · " + nBul + " bulletins · " + Object.keys(criteria).length + " listes de modules (" + kb(body.length) + ")\n" +
   (zipped ? "Fichier compressé : décompresse-le (7-Zip, WinRAR…) avant de l'importer.\n" : "") +
   "Pour restaurer : Administration › Sauvegarde › Importer une sauvegarde.";
 
