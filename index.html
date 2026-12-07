@@ -3955,16 +3955,23 @@ async function bulSave(f){
   bulSaving=true;renderFormations();
   const by=agentName(me.agentId)||me.name||me.id,key="bul-"+f;
   try{
-    // nouvelles images : envoyées une par une, puis ajoutées à celles déjà gardées
-    const imgs=[...(bulEdit.imgs||[])];
-    for(const data of [...(pendImg[key]||[])]){if(imgs.length>=BUL_IMG_MAX)break;imgs.push(await uploadImage(data));pendImg[key].shift()}
-    delete pendImg[key];
+    // nouvelles images : envoyées une par une et gardées dans le bulletin en cours d'écriture,
+    // pour qu'aucune ne soit perdue si l'enregistrement échoue (on peut simplement réessayer)
+    const ed=bulEdit;ed.imgs=ed.imgs||[];
+    while((pendImg[key]||[]).length&&ed.imgs.length<BUL_IMG_MAX){ed.imgs.push(await uploadImage(pendImg[key][0]));pendImg[key].shift()}
+    if(pendImg[key]&&!pendImg[key].length)delete pendImg[key];
+    const imgs=[...ed.imgs];
     if(bulEdit.id){await db.doc("bulletins/"+f+"/items/"+bulEdit.id).update({title,body,imgs,updatedAt:Date.now(),updatedBy:by});
       (bulEdit.removed||[]).forEach(id=>db.doc("images/"+id).delete().catch(()=>{}));toast("Bulletin enregistré");audit("Bulletin modifié",fLabel(f)+" : "+title)}
     else{const r=await db.collection("bulletins/"+f+"/items").add({title,body,imgs,createdAt:Date.now(),by});bulOpen=r.id;toast("Bulletin publié");audit("Bulletin publié",fLabel(f)+" : "+title);
       agents.filter(a=>(a.formations||{})[f]).forEach(a=>notify(a.id,"Nouveau bulletin dans la formation "+fLabel(f)+" : "+title,"formations"))}
-    bulEdit=null;
-  }catch(e){fail(e)}
+    bulEdit=null;delete pendImg[key];
+  }catch(e){
+    console.error(e);
+    const code=String(e&&(e.code||e.message)||e);
+    toast(/permission/i.test(code)?"Firebase a refusé l'enregistrement : les règles Firebase ne sont pas à jour, ou la gestion partagée n'est pas encore activée (un administrateur doit ouvrir le site une fois). Ton texte et tes photos sont gardés : réessaie ensuite."
+      :/quota|resource-exhausted/i.test(code)?"Quota Firebase épuisé pour aujourd'hui : réessaie demain matin. Ton texte et tes photos sont gardés.":"Enregistrement impossible ("+code+"). Ton texte et tes photos sont gardés : réessaie.");
+  }
   bulSaving=false;renderFormations();
 }
 async function bulDelete(f,b){
