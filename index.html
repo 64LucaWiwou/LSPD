@@ -1413,7 +1413,7 @@ if(window.top!==window.self&&!okFrame){document.documentElement.style.display="n
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,initializeAuth,inMemoryPersistence,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword,updatePassword,reauthenticateWithCredential,EmailAuthProvider} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,doc,setDoc,deleteDoc,collection,addDoc,onSnapshot,deleteField,getDoc,serverTimestamp,query as fsQuery,where as fsWhere} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,doc,setDoc,deleteDoc,collection,addDoc,onSnapshot,deleteField,getDoc,serverTimestamp,query as fsQuery,where as fsWhere,orderBy as fsOrderBy,limit as fsLimit} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* =====================================================================
    CONFIGURATION — à remplir (voir LISEZMOI.md)
@@ -1481,6 +1481,10 @@ const db={
     set:d=>setDoc(doc(fs,p),d),
     update:d=>setDoc(doc(fs,p),d,{merge:true}),
     delete:()=>deleteDoc(doc(fs,p)),
+  }),
+  // seulement les n derniers documents (économise les lectures du quota gratuit)
+  latest:(p,field,n)=>({
+    onSnapshot:(cb,err)=>onSnapshot(fsQuery(collection(fs,p),fsOrderBy(field,"desc"),fsLimit(n)),s=>cb({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:s.metadata}),err),
   }),
   where:(p,field,val)=>({
     onSnapshot:(cb,err)=>onSnapshot(fsQuery(collection(fs,p),fsWhere(field,"==",val)),s=>cb({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:s.metadata}),err),
@@ -3744,13 +3748,13 @@ function syncFchat(){
       fcMsgs[f]=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
       const last=fcMsgs[f].at(-1);
       if(before&&fcMsgs[f].length>before&&last&&last.from!==mine&&!(view==="formations"&&fView===f&&!document.hidden))notifSound();
-      renderShell()},e=>{console.error(e);delete fcSubs[f]})});
+      renderShell()},e=>{console.error(e);fcSubs[f]=()=>{};setTimeout(()=>{if(fcSubs[f])delete fcSubs[f]},120000)})});
   // bulletins : les administrateurs suivent toutes les formations (pour la sauvegarde), les agents celles où c'est activé
   const wantB=new Set(FORMATIONS.filter(f=>fcMember(f.id)&&(canFormation()||bulEnabled(f.id))).map(f=>f.id));
   Object.keys(bulSubs).filter(f=>!wantB.has(f)).forEach(f=>{try{bulSubs[f]()}catch(e){}delete bulSubs[f];delete bulItems[f]});
   wantB.forEach(f=>{if(bulSubs[f])return;bulItems[f]=[];
     bulSubs[f]=db.collection("bulletins/"+f+"/items").onSnapshot(s=>{
-      bulItems[f]=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));renderShell()},e=>{console.error(e);delete bulSubs[f]})});
+      bulItems[f]=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));renderShell()},e=>{console.error(e);bulSubs[f]=()=>{};setTimeout(()=>{if(bulSubs[f])delete bulSubs[f]},120000)})});
 }
 function fcStop(){
   [fcSubs,bulSubs].forEach(S=>{Object.values(S).forEach(u=>{try{u()}catch(e){}});Object.keys(S).forEach(f=>delete S[f])});
@@ -5047,7 +5051,8 @@ function syncAuditListener(){
   const want=!!me&&isOwner;
   if(want===auditOn)return;
   auditOn=want;if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}audits=[];
-  if(want)auditUnsub=db.collection("audit").onSnapshot(s=>{audits=s.docs.map(d=>({id:d.id,...d.data()}));if(view==="admin")renderAudit()},e=>console.error(e));
+  // le journal grandit sans fin : on ne charge que les 300 derniers événements
+  if(want)auditUnsub=db.latest("audit","at",300).onSnapshot(s=>{audits=s.docs.map(d=>({id:d.id,...d.data()}));if(view==="admin")renderAudit()},e=>console.error(e));
 }
 const tsMs=t=>!t?0:typeof t.toMillis==="function"?t.toMillis():t instanceof Date?t.getTime():+t||0;
 function fmtDateTime(ms){if(!ms)return"";const d=new Date(ms);return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}

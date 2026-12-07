@@ -3,7 +3,7 @@ name: Nettoyage des comptes Firebase
 on:
   schedule:
     # toutes les 10 minutes (GitHub peut parfois prendre quelques minutes de retard)
-    - cron: "*/10 * * * *"
+    - cron: "17 * * * *"
   workflow_dispatch: {}   # bouton « Run workflow » pour lancer à la main
 
 permissions:
