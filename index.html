@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <meta name="theme-color" content="#0f1d3b">
 <!-- Sécurité : le navigateur n'accepte que les sources utiles au site (scripts Firebase, polices Google) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -817,6 +817,28 @@ button.small{padding:5px 12px;font-size:.8rem}
 .ct-compose{display:flex;gap:10px;align-items:flex-end;padding:12px;border-top:1px solid var(--stroke)}
 .ct-compose textarea{flex:1;min-height:46px;max-height:140px;resize:vertical}
 @media (max-width:800px){.ct-layout{grid-template-columns:1fr;height:auto}.ct-side{max-height:260px}.ct-main{height:70vh}}
+/* images dans les messages */
+.msg-img{display:block;padding:0;border:1px solid var(--stroke);border-radius:14px;overflow:hidden;background:rgba(255,255,255,.04);max-width:min(320px,100%);margin:2px 0;cursor:zoom-in;min-height:0}
+.msg-img img{display:block;max-width:100%;max-height:300px;min-width:120px;min-height:80px;object-fit:cover}
+.msg-img img:not([src]){width:200px;height:140px;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.09),rgba(255,255,255,.04))}
+.msg-img.gone{cursor:default}.msg-img.gone img{display:none}.msg-img.gone::after{content:"Image supprimée";display:block;padding:10px 14px;font-size:.8rem;color:var(--muted)}
+.ct-bubble-ph{display:none}
+.img-pend{position:relative;display:inline-block;margin:10px 12px 0;border-radius:12px;overflow:hidden;border:1px solid var(--stroke)}
+.img-pend img{display:block;max-height:110px;max-width:200px}
+.img-pend .x{position:absolute;top:4px;right:4px;min-height:0;padding:2px 7px;border-radius:99px;background:rgba(0,0,0,.7)}
+.fc-compose-wrap{border-top:1px solid var(--stroke)}.fc-compose-wrap .ct-compose{border-top:0}
+.lightbox{position:fixed;inset:0;z-index:200;background:rgba(3,5,10,.92);display:grid;place-items:center;padding:24px;cursor:zoom-out}
+.lightbox img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 30px 80px -20px #000}
+.lb-close{position:fixed;top:14px;right:14px;border-radius:99px;padding:6px 12px}
+/* salons de formation */
+.fc-panel{height:auto;margin-bottom:16px}
+.fc-panel .fc-thread{height:min(420px,55vh);flex:none}
+.fc-who{font-size:.72rem;font-weight:700;color:var(--gold);margin:4px 0 2px 4px}
+.fc-del{background:none;border:0;padding:0 0 0 8px;min-height:0;font-size:.68rem;color:var(--muted);text-decoration:underline;opacity:0;transition:opacity .15s}
+.ct-msg:hover .fc-del,.fc-del:focus-visible,.fc-del.armed{opacity:1}.fc-del.armed{color:#ff7a7a}
+@media (hover:none){.fc-del{opacity:.7}}
+.fc-dot{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:99px;background:#3fb37f;color:#04140b;font-size:.7rem;font-weight:700}
+.fc-badge{background:#3fb37f;color:#04140b}
 /* suggestions et bugs */
 .fb-layout{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:18px;align-items:start}
 @media (max-width:900px){.fb-layout{grid-template-columns:1fr}}
@@ -1507,7 +1529,7 @@ function renderShellNow(){
   isMainOwner=!!authUser&&authUser.uid===OWNER_UID;
   isOwner=isMainOwner||(!!authUser&&accounts.some(a=>a.uid===authUser.uid&&a.coowner===true&&!a.disabled));
   me=currentAccount();
-  if(authUser&&me){ensureSessListeners();schedulePpaSync()}
+  if(authUser&&me){ensureSessListeners();schedulePpaSync();syncFchat()}
   if(authUser&&!isMainOwner&&loaded.acc&&!me){
     $("#l-err").textContent="Ce compte est désactivé ou n'existe plus. Contacte un administrateur.";
     signOut(auth);
@@ -1532,6 +1554,7 @@ function renderShellNow(){
   const nReq=canFormation()?requests.filter(x=>x.status==="pending").length:0;
   tabs.filter(t=>!t.hidden).forEach(t=>nav.append(el("a",{class:"tab"+(t.cls?" "+t.cls:""),href:"#"+t.id,"aria-current":t.id===view?"page":false},t.label,
     t.id==="formations"&&nReq?el("span",{class:"tab-badge",title:plural(nReq,"demande")+" de formation en attente"},String(nReq)):null,
+    t.id==="formations"&&fcUnreadAll()?el("span",{class:"tab-badge fc-badge",title:plural(fcUnreadAll(),"message")+" non lu dans les salons de formation"},"💬 "+fcUnreadAll()):null,
     t.id==="suggestions"&&fbAdmin()&&feedback.some(x=>(x.status||"new")==="new")?el("span",{class:"tab-badge",title:"Nouvelles suggestions ou bugs"},String(feedback.filter(x=>(x.status||"new")==="new").length)):null,
     t.id==="contact"&&msgUnread()?el("span",{class:"tab-badge",title:plural(msgUnread(),"message")+" non lu"},String(msgUnread())):null)));
   $("#who-me").setAttribute("aria-current",view==="profil"?"page":"false");$("#who-me").classList.toggle("warn",!!me.mustChange);
@@ -1589,7 +1612,7 @@ $("#logout").addEventListener("click",()=>{signOut(auth);history.replaceState(nu
 const BASE_FORMATIONS=[{id:"marie",label:"Marie"},{id:"henri",label:"Henri"},{id:"bravo",label:"Bravo"}];
 // formations créées par les admins (Firestore config/formations), ajoutées aux trois de base
 let FORMATIONS=[...BASE_FORMATIONS];
-let cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[]};
+let cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[]};
 const isCustomF=id=>cfg.formations.some(f=>f.id===id);
 const FSTATUS=[{id:"encours",label:"En formation"},{id:"valide",label:"Validée"},{id:"echec",label:"Échouée"}];
 const fLabel=id=>(FORMATIONS.find(f=>f.id===id)||{label:id}).label;
@@ -2357,7 +2380,8 @@ function renderFormations(){
         el("div",{class:"stat good"},el("b",{},String(inF.filter(a=>a.formations[fd.id].status==="valide").length)),el("span",{},"Validées")),
         el("div",{class:"stat bad"},el("b",{},String(inF.filter(a=>a.formations[fd.id].status==="echec").length)),el("span",{},"Échouées")))));
     root.append(el("div",{class:"filters",role:"group","aria-label":"Choisir la formation",style:"margin:0 0 16px"},
-      FORMATIONS.map(x=>el("button",{class:"chip",type:"button","aria-pressed":String(x.id===fd.id),onclick:()=>{fView=x.id;renderFormations()}},x.label+" · "+agents.filter(a=>(a.formations||{})[x.id]).length))));
+      FORMATIONS.map(x=>el("button",{class:"chip",type:"button","aria-pressed":String(x.id===fd.id),onclick:()=>{fView=x.id;renderFormations()}},x.label+" · "+agents.filter(a=>(a.formations||{})[x.id]).length,fcUnread(x.id)?el("span",{class:"fc-dot",title:plural(fcUnread(x.id),"message")+" non lu"},String(fcUnread(x.id))):null))));
+    {const fc=fchatPanel(fd);if(fc)root.append(fc)}
     if(can){const rp=requestsPanel();if(rp)root.append(rp);root.append(fReqPanel())}
     if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter les formations. Seuls les administrateurs et le propriétaire peuvent inscrire, cocher les modules et valider."));
     root.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation."},false));
@@ -3459,6 +3483,143 @@ function renderEquip(){
   });
 }
 
+/* ---------- Images (messages et salons) : compressées dans le navigateur puis stockées dans Firestore ---------- */
+const imgCache={},imgLoading={};
+function compressImage(file){
+  return new Promise((ok,ko)=>{
+    if(!file||!/^image\//.test(file.type)){ko(new Error("Ce fichier n'est pas une image."));return}
+    if(file.size>25*1048576){ko(new Error("Image trop lourde (25 Mo maximum)."));return}
+    const url=URL.createObjectURL(file),im=new Image();
+    im.onload=()=>{URL.revokeObjectURL(url);
+      let max=1600,q=.82,out="";
+      for(let i=0;i<8;i++){
+        const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement("canvas");
+        c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));
+        const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+        out=c.toDataURL("image/jpeg",q);if(out.length<=700000)break;
+        max=Math.round(max*.8);q=Math.max(.5,q-.06);
+      }
+      out.length<=700000&&out.startsWith("data:image/jpeg;base64,")?ok(out):ko(new Error("Impossible de réduire cette image."))};
+    im.onerror=()=>{URL.revokeObjectURL(url);ko(new Error("Image illisible."))};
+    im.src=url;
+  });
+}
+async function uploadImage(data){const ref=await db.collection("images").add({data,by:me.id,createdAt:Date.now()});imgCache[ref.id]=data;return ref.id}
+function loadImg(id){
+  if(imgCache[id]||imgLoading[id])return;imgLoading[id]=true;
+  db.doc("images/"+id).get().then(d=>{imgCache[id]=d&&d.data?d.data:"missing";
+    document.querySelectorAll('img[data-img="'+id+'"]').forEach(n=>{if(imgCache[id]!=="missing")n.src=imgCache[id];else n.closest(".msg-img")?.classList.add("gone")})})
+    .catch(()=>{imgCache[id]="missing"}).finally(()=>{imgLoading[id]=false});
+}
+function imgEl(id){
+  if(!/^[A-Za-z0-9_-]{1,40}$/.test(String(id||"")))return null;
+  loadImg(id);const src=imgCache[id]&&imgCache[id]!=="missing"?imgCache[id]:"";
+  return el("button",{type:"button",class:"msg-img"+(imgCache[id]==="missing"?" gone":""),title:"Agrandir l'image","aria-label":"Agrandir l'image",onclick:ev=>{ev.stopPropagation();openLightbox(id)}},
+    el("img",{"data-img":id,alt:"Image envoyée",src:src||undefined,loading:"lazy"}));
+}
+function openLightbox(id){
+  const src=imgCache[id];if(!src||src==="missing")return;
+  const box=el("div",{class:"lightbox",role:"dialog","aria-modal":"true","aria-label":"Image",tabindex:"-1",onclick:()=>box.remove()},
+    el("img",{src,alt:"Image envoyée"}),el("button",{type:"button",class:"lb-close","aria-label":"Fermer"},"✕"));
+  box.addEventListener("keydown",ev=>{if(ev.key==="Escape")box.remove()});
+  document.body.append(box);box.focus();
+}
+// image en attente d'envoi, par zone de saisie (contact : id de l'agent ; salon : "fc-"+formation)
+const pendImg={};let imgBusy=null;
+async function pickImg(key,file,rerender){
+  if(!file)return;imgBusy=key;rerender();
+  try{pendImg[key]=await compressImage(file)}catch(e){toast(e.message)}
+  imgBusy=null;rerender();
+}
+function imgTools(key,rerender){
+  const inp=el("input",{type:"file",accept:"image/*",hidden:true,onchange:ev=>pickImg(key,ev.target.files[0],rerender)});
+  const btn=el("button",{type:"button",class:"ct-emo-btn",title:"Joindre une image","aria-label":"Joindre une image",disabled:imgBusy===key,onclick:()=>inp.click()},imgBusy===key?"…":"📷");
+  const prev=pendImg[key]?el("div",{class:"img-pend"},el("img",{src:pendImg[key],alt:"Image à envoyer"}),
+    el("button",{type:"button",class:"x","aria-label":"Retirer l'image",onclick:()=>{delete pendImg[key];rerender()}},"✕")):null;
+  return {inp,btn,prev};
+}
+function pasteImg(key,rerender){return ev=>{const it=[...(ev.clipboardData?.items||[])].find(x=>x.type.startsWith("image/"));if(it){ev.preventDefault();pickImg(key,it.getAsFile(),rerender)}}}
+
+/* ---------- Salons de formation : un fil de discussion par formation, réservé aux inscrits ---------- */
+const fcMsgs={},fcSubs={};const fcDraft={};let fcSending=false,fcDelArm=null;
+const fcEnabled=f=>!(cfg.fchat||[]).includes(f);
+const fcMember=f=>{if(!me)return false;if(canFormation())return true;const a=me.agentId&&agents.find(x=>x.id===me.agentId);return!!(a&&(a.formations||{})[f])};
+const fcSeenKey=f=>"lspd-fc-seen-"+(me?me.id:"")+"-"+f;
+const fcSeen=f=>{try{return Number(localStorage.getItem(fcSeenKey(f)))||0}catch(e){return 0}};
+function fcMarkSeen(f){const l=(fcMsgs[f]||[]).at(-1);if(!l)return;if(fcSeen(f)<l.createdAt){try{localStorage.setItem(fcSeenKey(f),String(l.createdAt))}catch(e){}}}
+const fcUnread=f=>fcSubs[f]?(fcMsgs[f]||[]).filter(m=>m.from!==(me&&me.agentId)&&(m.createdAt||0)>fcSeen(f)).length:0;
+const fcUnreadAll=()=>Object.keys(fcSubs).reduce((n,f)=>n+fcUnread(f),0);
+function syncFchat(){
+  if(!loaded.ag||!loaded.cfg)return;
+  const want=new Set(FORMATIONS.filter(f=>fcEnabled(f.id)&&fcMember(f.id)).map(f=>f.id));
+  Object.keys(fcSubs).filter(f=>!want.has(f)).forEach(f=>{try{fcSubs[f]()}catch(e){}delete fcSubs[f];delete fcMsgs[f]});
+  want.forEach(f=>{if(fcSubs[f])return;fcMsgs[f]=[];
+    fcSubs[f]=db.collection("fchat/"+f+"/msgs").onSnapshot(s=>{
+      const before=(fcMsgs[f]||[]).length,mine=me&&me.agentId;
+      fcMsgs[f]=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+      const last=fcMsgs[f].at(-1);
+      if(before&&fcMsgs[f].length>before&&last&&last.from!==mine&&!(view==="formations"&&fView===f&&!document.hidden))notifSound();
+      renderShell()},e=>{console.error(e);delete fcSubs[f]})});
+}
+function fcStop(){Object.values(fcSubs).forEach(u=>{try{u()}catch(e){}});Object.keys(fcSubs).forEach(f=>delete fcSubs[f]);Object.keys(fcMsgs).forEach(f=>delete fcMsgs[f])}
+async function setFcEnabled(f,on){
+  if(!canFormation())return;
+  const items=(cfg.fchat||[]).filter(x=>x!==f&&FORMATIONS.some(y=>y.id===x));
+  try{await db.doc("config/fchat").set({items:on?items:[...items,f]});toast("Salon "+fLabel(f)+(on?" ouvert":" fermé"));audit(on?"Salon de formation ouvert":"Salon de formation fermé",fLabel(f))}catch(e){fail(e)}
+}
+async function fcSend(f){
+  if(fcSending||!me||!me.agentId||!fcEnabled(f)||!fcMember(f))return;
+  const key="fc-"+f,text=String(fcDraft[f]||"").trim().slice(0,1000),img=pendImg[key];
+  if(!text&&!img)return;
+  fcSending=true;renderFormations();
+  try{
+    const d={from:me.agentId,fromName:(agentName(me.agentId)||me.name||me.id).slice(0,60),text,createdAt:Date.now()};
+    if(img)d.img=await uploadImage(img);
+    await db.collection("fchat/"+f+"/msgs").add(d);
+    fcDraft[f]="";delete pendImg[key];
+  }catch(e){fail(e)}
+  fcSending=false;renderFormations();
+  setTimeout(()=>{const t=$("#fc-text");if(t)t.focus();const th=document.querySelector(".fc-thread");if(th)th.scrollTop=th.scrollHeight},0);
+}
+async function fcDelete(f,m){
+  if(fcDelArm!==m.id){fcDelArm=m.id;renderFormations();return}
+  fcDelArm=null;
+  try{await db.doc("fchat/"+f+"/msgs/"+m.id).delete();if(m.img)db.doc("images/"+m.img).delete().catch(()=>{});toast("Message supprimé")}catch(e){fail(e)}
+}
+function fchatPanel(fd){
+  const f=fd.id;
+  if(!fcEnabled(f)||!fcMember(f))return null;
+  const list=(fcMsgs[f]||[]).slice(-200),mine=me&&me.agentId,admin=canFormation();
+  const members=agents.filter(a=>(a.formations||{})[f]).length;
+  const old=document.querySelector(".fc-thread"),wasBottom=!old||old.dataset.f!==f||old.scrollHeight-old.scrollTop-old.clientHeight<40;
+  const th=el("div",{class:"ct-thread fc-thread","data-f":f},list.length?list.flatMap((m,i)=>{
+    const prev=list[i-1],newDay=!prev||new Date(prev.createdAt).toDateString()!==new Date(m.createdAt).toDateString();
+    const d=new Date(m.createdAt),hm=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+    const me2=m.from===mine,grouped=prev&&!newDay&&prev.from===m.from&&(m.createdAt-prev.createdAt)<5*60000;
+    return[newDay?el("div",{class:"ct-day"},relDay(m.createdAt)):null,
+      el("div",{class:"ct-msg "+(me2?"me":"them")},
+        !me2&&!grouped?el("span",{class:"fc-who"},agentName(m.from)||m.fromName||"Agent"):null,
+        m.img?imgEl(m.img):null,
+        m.text?el("div",{class:"ct-bubble"},m.text):null,
+        el("span",{class:"ct-meta"},hm,(me2||admin)?el("button",{type:"button",class:"fc-del"+(fcDelArm===m.id?" armed":""),onclick:()=>fcDelete(f,m)},fcDelArm===m.id?"Confirmer la suppression":"Supprimer"):null))]
+  }):el("p",{class:"ct-empty"},"Aucun message dans ce salon. Lance la discussion !"));
+  setTimeout(()=>{const t=document.querySelector(".fc-thread");if(t&&wasBottom)t.scrollTop=t.scrollHeight},0);
+  if(view==="formations"&&!document.hidden)setTimeout(()=>{if(view==="formations"&&fView===f){const n=fcUnread(f);fcMarkSeen(f);if(n)renderShell()}},0);
+  let compose;
+  if(mine){
+    const rer=()=>renderFormations(),key="fc-"+f,tools=imgTools(key,rer);
+    const ta=el("textarea",{id:"fc-text",maxlength:"1000",placeholder:"Écris dans le salon "+fd.label+"… (Entrée pour envoyer)","aria-label":"Message dans le salon "+fd.label});
+    ta.value=fcDraft[f]||"";ta.addEventListener("input",()=>{fcDraft[f]=ta.value});
+    ta.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&!ev.shiftKey){ev.preventDefault();fcSend(f)}});
+    ta.addEventListener("paste",pasteImg(key,rer));
+    compose=el("div",{class:"fc-compose-wrap"},tools.prev,el("div",{class:"ct-compose"},tools.inp,tools.btn,ta,el("button",{type:"button",class:"primary",disabled:fcSending,onclick:()=>fcSend(f)},fcSending?"Envoi…":"Envoyer")));
+  }else compose=el("p",{class:"sup-line",style:"padding:10px 14px"},"Ton compte n'est relié à aucune fiche agent : tu peux lire le salon mais pas y écrire.");
+  return el("section",{class:"panel ct-main fc-panel"},
+    el("div",{class:"ct-head"},el("span",{class:"mono-ini","aria-hidden":"true"},"💬"),
+      el("div",{},el("b",{},"Salon de la formation "+fd.label),el("span",{class:"sup-line"},plural(members,"agent inscrit")+(admin?" · tu y as accès en tant qu'administrateur":" · réservé aux inscrits et aux administrateurs")))),
+    th,compose);
+}
+
 /* ---------- Contact : messagerie avec son superviseur et les superviseurs (Sergent et plus) ---------- */
 let msgsIn=[],msgsOut=[],msgAgent=null,msgUnsubs=[],ctSel=null,ctQ="",ctDraft={},ctScrollBottom=true,ctReactOpen=null,ctEmojiOpen=false;
 // réactions rapides et émojis du clavier
@@ -3502,15 +3663,18 @@ const msgThread=id=>[...msgsIn.filter(m=>m.from===id),...msgsOut.filter(m=>m.to=
 function canWriteTo(a){
   return !!(me&&me.agentId&&a&&a.id!==me.agentId);
 }
+let ctSending=false;
 async function sendMsg(){
-  const a=agents.find(x=>x.id===ctSel);if(!a||!canWriteTo(a))return;
-  const text=String(ctDraft[a.id]||"").trim().slice(0,1000);if(!text)return;
-  ctDraft[a.id]="";ctScrollBottom=true;
+  const a=agents.find(x=>x.id===ctSel);if(!a||!canWriteTo(a)||ctSending)return;
+  const text=String(ctDraft[a.id]||"").trim().slice(0,1000),img=pendImg[a.id];if(!text&&!img)return;
+  ctDraft[a.id]="";ctScrollBottom=true;ctSending=true;if(img)renderContact();
   try{
-    await db.collection("messages").add({from:me.agentId,fromName:me.name||me.id,to:a.id,text,createdAt:Date.now(),read:false});
-    notify(a.id,"Nouveau message de "+(agentName(me.agentId)||me.name||me.id)+" : "+text.slice(0,80)+(text.length>80?"…":""),"messages");
+    const d={from:me.agentId,fromName:me.name||me.id,to:a.id,text,createdAt:Date.now(),read:false};
+    if(img)d.img=await uploadImage(img);
+    await db.collection("messages").add(d);delete pendImg[a.id];
+    notify(a.id,"Nouveau message de "+(agentName(me.agentId)||me.name||me.id)+" : "+(text?text.slice(0,80)+(text.length>80?"…":""):"📷 Image"),"messages");
   }catch(e){ctDraft[a.id]=text;fail(e)}
-  renderContact();
+  ctSending=false;renderContact();
 }
 function markThreadRead(id){
   if(document.hidden)return;
@@ -3539,7 +3703,7 @@ function renderContact(){
       return el("button",{type:"button",class:"ct-row"+(a.id===ctSel?" on":"")+(n?" unread":""),onclick:()=>{ctSel=a.id;ctScrollBottom=true;renderContact();setTimeout(()=>{const t=$("#ct-text");if(t)t.focus()},0)}},
         el("span",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
         el("span",{class:"ct-txt"},el("b",{},a.name,tag?el("span",{class:"ct-tag"},tag):null),
-          el("small",{},l?(l.from===mine.id?"Toi : ":"")+String(l.text).slice(0,60):gradeLabel(a.grade))),
+          el("small",{},l?(l.from===mine.id?"Toi : ":"")+(String(l.text||"").slice(0,60)||(l.img?"📷 Image":"")):gradeLabel(a.grade))),
         n?el("span",{class:"ct-n"},String(n)):null)};
     const sec=(title,list,tagOf)=>{const l=list.filter(match);return l.length?[el("h4",{class:"ct-h"},title),...l.map(a=>row(a,tagOf&&tagOf(a)))]:[]};
     const qi=el("input",{type:"search",id:"ct-q",placeholder:"Rechercher…","aria-label":"Rechercher un contact",value:ctQ});
@@ -3563,7 +3727,8 @@ function renderContact(){
         const d=new Date(m.createdAt),hm=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
         return[newDay?el("div",{class:"ct-day"},relDay(m.createdAt)):null,
           el("div",{class:"ct-msg "+(m.from===mine.id?"me":"them")},
-            el("div",{class:"ct-line"},el("div",{class:"ct-bubble"},m.text),
+            m.img?imgEl(m.img):null,
+            el("div",{class:"ct-line"},m.text?el("div",{class:"ct-bubble"},m.text):el("span",{class:"ct-bubble-ph"}),
               el("button",{type:"button",class:"ct-react-btn",title:"Réagir","aria-label":"Réagir à ce message","aria-expanded":String(ctReactOpen===m.id),onclick:ev=>{ev.stopPropagation();ctReactOpen=ctReactOpen===m.id?null:m.id;renderContact()}},"☺+"),
               ctReactOpen===m.id?el("div",{class:"ct-react-pick",onclick:ev=>ev.stopPropagation()},REACTS.map(e=>el("button",{type:"button",class:(m.reactions||{})[mine.id]===e?"on":"",onclick:()=>reactMsg(m,e)},e))):null),
             reactChips(m,mine.id),
@@ -3573,10 +3738,13 @@ function renderContact(){
         const ta=el("textarea",{id:"ct-text",maxlength:"1000",placeholder:"Écris ton message à "+a.name+"… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)","aria-label":"Message à "+a.name});
         ta.value=ctDraft[a.id]||"";ta.addEventListener("input",()=>{ctDraft[a.id]=ta.value});
         ta.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&!ev.shiftKey){ev.preventDefault();sendMsg()}});
+        ta.addEventListener("paste",pasteImg(a.id,renderContact));
+        const tools=imgTools(a.id,renderContact);
         const emoBtn=el("button",{type:"button",class:"ct-emo-btn",title:"Ajouter un émoji","aria-label":"Ajouter un émoji","aria-expanded":String(ctEmojiOpen),onclick:ev=>{ev.stopPropagation();ctEmojiOpen=!ctEmojiOpen;renderContact();setTimeout(()=>{const t=$("#ct-text");if(t)t.focus()},0)}},"😊");
-        main.append(el("div",{class:"ct-compose"},
+        if(tools.prev)main.append(el("div",{class:"fc-compose-wrap"},tools.prev));
+        main.append(el("div",{class:"ct-compose"},tools.inp,tools.btn,
           ctEmojiOpen?el("div",{class:"ct-emo-panel",onclick:ev=>ev.stopPropagation()},EMOJIS.map(e=>el("button",{type:"button",onmousedown:ev=>ev.preventDefault(),onclick:()=>insertEmoji(e)},e))):null,
-          emoBtn,ta,el("button",{type:"button",class:"primary",onclick:sendMsg},"Envoyer")));
+          emoBtn,ta,el("button",{type:"button",class:"primary",disabled:ctSending,onclick:sendMsg},ctSending?"Envoi…":"Envoyer")));
       }else main.append(el("p",{class:"sup-line",style:"padding:10px 14px"},"Tu ne peux pas écrire à cet agent."));
       setTimeout(()=>{const t=root.querySelector(".ct-thread");if(t&&(ctScrollBottom||wasBottom))t.scrollTop=t.scrollHeight;ctScrollBottom=false},0);
       if(view==="contact")markThreadRead(a.id);
@@ -4059,7 +4227,7 @@ function validateBackup(j){
   for(const k of["criteria","civils","config"])if(!j[k]||typeof j[k]!=="object"||Array.isArray(j[k]))return"La partie « "+k+" » manque ou est abîmée.";
   for(const[k,v]of Object.entries(j.criteria))if(!okKey(k)||!v||!Array.isArray(v.items))return"Critère « "+k+" » invalide.";
   for(const[k,v]of Object.entries(j.civils))if(!okKey(k)||!v||!isStr(v.name)||!Array.isArray(v.weapons))return"Fiche civile « "+k+" » invalide.";
-  for(const k of["formations","exam-ppa","exam-rookie","defcon","formation-req","equipment"])if(j.config[k]!=null&&!Array.isArray(j.config[k]))return"Configuration « "+k+" » invalide.";
+  for(const k of["formations","exam-ppa","exam-rookie","defcon","formation-req","equipment","fchat"])if(j.config[k]!=null&&!Array.isArray(j.config[k]))return"Configuration « "+k+" » invalide.";
   return null;
 }
 async function readBackupFile(f){
@@ -4108,7 +4276,7 @@ async function runImport(){
   const j=imp.data,strip=x=>{const{id,...d}=x;return d};
   const ops=[];
   const C=j.config||{};
-  ["formations","exam-ppa","exam-rookie","formation-req","equipment"].forEach(k=>ops.push(["config/"+k,{items:Array.isArray(C[k])?C[k]:[]}]));
+  ["formations","exam-ppa","exam-rookie","formation-req","equipment","fchat"].forEach(k=>ops.push(["config/"+k,{items:Array.isArray(C[k])?C[k]:[]}]));
   const ds=C.defconState||{};
   ops.push(["config/defcon",{items:Array.isArray(C.defcon)?C.defcon:[],current:[1,2,3,4,5].includes(ds.current)?ds.current:null,until:typeof ds.until==="number"?ds.until:null}]);
   Object.entries(j.criteria).forEach(([k,v])=>ops.push(["criteria/"+k,v]));
@@ -4244,6 +4412,10 @@ function renderFAdmin(){
     box.append(el("div",{class:"panel f-min"},el("h3",{},"Qui peut demander la formation "+fd.label+" ?"),
       el("div",{class:"acc-row"},mn,el("span",{class:"sup-line"},"Les agents de ce grade et au-dessus voient un bouton « Demander » sur leur fiche.")),
       el("p",{class:"sup-line",style:"margin-top:8px"},FORMATIONS.map(x=>x.label+" : "+fMinLabel(x.id).replace("À partir de ","dès ")).join(" · "))));
+    box.append(el("div",{class:"panel f-min"},el("h3",{},"Salon de discussion"),
+      el("label",{class:"check",for:"fc-on"},el("input",{type:"checkbox",id:"fc-on",checked:fcEnabled(fd.id),onchange:ev=>setFcEnabled(fd.id,ev.target.checked)}),
+        el("span",{},"Salon réservé aux agents inscrits à la formation "+fd.label+" (et aux administrateurs)")),
+      el("p",{class:"sup-line",style:"margin-top:8px"},"Décoche pour fermer le salon : plus personne ne peut y écrire et il disparaît de l'onglet Formations. Les anciens messages sont gardés.")));
     box.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation.",ph:"Ajouter un module…"},true));
     if(isCustomF(fd.id))box.append(el("div",{class:"acc-row"},el("span",{class:"sup-line"},"Formation créée par l'administration · "+plural(agents.filter(a=>(a.formations||{})[fd.id]).length,"inscrit")),el("span",{class:"grow"}),
       el("button",{type:"button",class:"x"+(fDelArmed===fd.id?" confirm":""),onclick:()=>delFormation(fd.id)},fDelArmed===fd.id?"Confirmer : supprimer « "+fd.label+" » et ses inscriptions":"Supprimer la formation "+fd.label)));
@@ -4656,7 +4828,7 @@ document.addEventListener("pointerdown",e=>{
  const upd=()=>{q=false;const h=document.documentElement.scrollHeight-innerHeight;bar.style.width=(h>0?Math.min(100,scrollY/h*100):0)+"%"};
  addEventListener("scroll",()=>{if(!q){q=true;requestAnimationFrame(upd)}},{passive:true});addEventListener("resize",upd)}
 /* ---------- démarrage ---------- */
-function stopListeners(){if(ctrUnsub){try{ctrUnsub()}catch(e){}ctrUnsub=null}ctrMode=null;contracts=[];ctrEdit=null;msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];feedback=[];sess.ppa=[];sess.rookie=[];curSess.ppa=null;curSess.rookie=null;sessSub.ppa=sessSub.rookie=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;loaded.ag=loaded.ppa=loaded.cfg=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){fcStop();if(ctrUnsub){try{ctrUnsub()}catch(e){}ctrUnsub=null}ctrMode=null;contracts=[];ctrEdit=null;msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];feedback=[];sess.ppa=[];sess.rookie=[];curSess.ppa=null;curSess.rookie=null;sessSub.ppa=sessSub.rookie=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;loaded.ag=loaded.ppa=loaded.cfg=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
@@ -4684,7 +4856,7 @@ function startListeners(){
   unsubs.push(db.collection("ppa").onSnapshot(s=>{ppas=s.docs.map(d=>({id:d.id,...d.data()}));if(!s.metadata.fromCache)loaded.ppa=true;renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("blames").onSnapshot(s=>{blames=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>{}));
   unsubs.push(db.collection("config").onSnapshot(s=>{if(!s.metadata.fromCache)loaded.cfg=true;
-    cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[]};defconCur=null;defconState={current:null,until:null};
+    cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[]};defconCur=null;defconState={current:null,until:null};
     s.docs.forEach(d=>{const x=d.data()||{};if(Array.isArray(x.items))cfg[d.id]=x.items;if(d.id==="defcon")defconState={current:[1,2,3,4,5].includes(x.current)?x.current:null,until:typeof x.until==="number"?x.until:null}});
     FORMATIONS=[...BASE_FORMATIONS,...cfg.formations.filter(f=>f&&f.id&&f.label)];
     refreshExams();renderShell();

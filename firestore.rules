@@ -236,10 +236,10 @@ service cloud.firestore {
     match /messages/{id} {
       allow read: if active() && myAgent() != null && (resource.data.from == myAgent() || resource.data.to == myAgent());
       allow create: if active() && myAgent() != null &&
-        request.resource.data.keys().hasOnly(['from', 'fromName', 'to', 'text', 'createdAt', 'read']) &&
+        request.resource.data.keys().hasOnly(['from', 'fromName', 'to', 'text', 'img', 'createdAt', 'read']) &&
         request.resource.data.from == myAgent() && request.resource.data.to is string && request.resource.data.to != myAgent() &&
         exists(/databases/$(database)/documents/agents/$(request.resource.data.to)) &&
-        str(request.resource.data.text, 1000) && request.resource.data.text.size() > 0 &&
+        str(request.resource.data.text, 1000) && okImg(request.resource.data) &&
         str(request.resource.data.fromName, 60) && request.resource.data.read == false && request.resource.data.createdAt is number;
       allow update: if active() && myAgent() != null && (
         // le destinataire marque comme lu
@@ -251,6 +251,41 @@ service cloud.firestore {
           (request.resource.data.reactions.get(myAgent(), null) == null || str(request.resource.data.reactions.get(myAgent(), ''), 16)) &&
           request.resource.data.reactions.get(otherOf(resource.data), null) == resource.data.get('reactions', {}).get(otherOf(resource.data), null)));
       allow delete: if isMainOwner();
+    }
+
+    // ---------- images jointes aux messages (compressées par le site, ~500 Ko maximum) ----------
+    function okImg(d) {
+      return (d.get('img', null) == null || (d.img is string && d.img.matches('^[A-Za-z0-9_-]{1,40}$'))) &&
+        (d.text.size() > 0 || d.get('img', null) != null);
+    }
+    match /images/{id} {
+      allow get: if active() || isOwner();
+      allow list, update: if false;
+      allow create: if (active() || isOwner()) &&
+        request.resource.data.keys().hasOnly(['data', 'by', 'createdAt']) &&
+        request.resource.data.data is string && request.resource.data.data.size() <= 750000 &&
+        request.resource.data.data.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$') &&
+        (isOwner() || request.resource.data.by == myLogin()) && request.resource.data.createdAt is number;
+      allow delete: if can('admin') || (active() && resource.data.by == myLogin());
+    }
+
+    // ---------- salons de formation : réservés aux inscrits (et aux administrateurs) ----------
+    function inFormation(f) {
+      return active() && myAgent() != null && exists(/databases/$(database)/documents/agents/$(myAgent())) &&
+        get(/databases/$(database)/documents/agents/$(myAgent())).data.get('formations', {}).get(f, null) != null;
+    }
+    function fchatOn(f) {
+      return !exists(/databases/$(database)/documents/config/fchat) ||
+        !(f in get(/databases/$(database)/documents/config/fchat).data.items);
+    }
+    match /fchat/{f}/msgs/{id} {
+      allow read: if can('admin') || inFormation(f);
+      allow create: if (can('admin') || inFormation(f)) && fchatOn(f) && myAgent() != null &&
+        request.resource.data.keys().hasOnly(['from', 'fromName', 'text', 'img', 'createdAt']) &&
+        request.resource.data.from == myAgent() && str(request.resource.data.fromName, 60) &&
+        str(request.resource.data.text, 1000) && okImg(request.resource.data) && request.resource.data.createdAt is number;
+      allow update: if false;
+      allow delete: if can('admin') || (active() && resource.data.from == myAgent());
     }
 
     // ---------- comptes supprimés à retirer de Firebase Authentication (traité par GitHub Actions) ----------
@@ -311,7 +346,7 @@ service cloud.firestore {
     // configuration modifiable par les admins : formations ajoutées et questions ajoutées aux examens
     match /config/{id} {
       allow read: if active() || isOwner();
-      allow create, update: if can('admin') && id in ['formations', 'exam-ppa', 'exam-rookie', 'defcon', 'formation-req', 'equipment'] &&
+      allow create, update: if can('admin') && id in ['formations', 'exam-ppa', 'exam-rookie', 'defcon', 'formation-req', 'equipment', 'fchat'] &&
         request.resource.data.keys().hasOnly(['items', 'current', 'until']) &&
         request.resource.data.items is list && request.resource.data.items.size() <= 60 &&
         (request.resource.data.get('current', null) == null || request.resource.data.current in [1, 2, 3, 4, 5]) &&
