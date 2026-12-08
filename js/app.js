@@ -772,7 +772,14 @@ function agentDetail(a,ctx,f){
         row("Superviseur",sup)),
       ctx!=="me"?el("div",{class:"agent-foot",style:"border:0;padding-top:4px"},el("button",{class:"x"+(s.confirmAgent?" confirm":""),type:"button",onclick:()=>delAgent(ctx,a)},s.confirmAgent?"Confirmer le retrait (remarques supprimées)":"Retirer l'agent")):null));
   }else if(supOf(a)){
-    wrap.append(el("div",{class:"agent-foot"},el("span",{class:"ro"},"Tu supervises cet agent")));
+    // un superviseur peut aussi enregistrer le matricule de ses agents
+    const mt=el("input",{id:"mt-"+ctx+a.id,maxlength:"20",placeholder:"ex. 1042","aria-label":"Matricule de "+a.name,style:"width:110px;font-family:var(--f-mono)"});
+    mt.value=s.mat!=null?s.mat:(a.matricule||"");mt.addEventListener("input",()=>{s.mat=mt.value});
+    const saveMat=()=>{setMatricule(a,mt.value);s.mat=null};
+    mt.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();saveMat()}});
+    colA.append(el("section",{class:"dt-sec dt-gestion"},el("h4",{class:"dt-h"},"Tu supervises cet agent"),
+      el("div",{class:"gest-grid"},el("div",{class:"gest-row"},el("label",{for:mt.id},"Matricule"),mt,
+        el("button",{type:"button",style:"padding:4px 10px;font-size:.8rem",onclick:saveMat},"Enregistrer")))));
   }
   return wrap;
 }
@@ -884,7 +891,7 @@ async function renameAgent(a,v){
   }catch(e){fail(e)}
 }
 async function setMatricule(a,v){
-  if(!perm("edit"))return;
+  if(!canEditAgent(a))return;
   const m=String(v||"").trim();
   const other=m&&agents.find(x=>x.id!==a.id&&String(x.matricule||"").toLowerCase()===m.toLowerCase());
   if(other){toast("Le matricule "+m+" est déjà utilisé par "+other.name+".");return}

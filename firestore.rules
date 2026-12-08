@@ -135,7 +135,7 @@ service cloud.firestore {
         okDate(request.resource.data) &&
         (can('admin') || promotes(id) ||
           (can('edit') && !changed().hasAny(['grade', 'lastPromotion', 'formations'])) ||
-          (supervises(id) && changed().hasOnly(['acquired', 'status'])) ||
+          (supervises(id) && changed().hasOnly(['acquired', 'status', 'matricule'])) ||
           // rôle « Organigramme » : seulement le superviseur
           (can('org') && changed().hasOnly(['supervisor']) &&
             (request.resource.data.supervisor == null || request.resource.data.supervisor is string)));
