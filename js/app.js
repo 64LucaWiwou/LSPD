@@ -274,7 +274,7 @@ function animateView(v){
 }
 
 // tout redessin déclenché par une modification garde la saisie en cours (voir keepFocus)
-function renderShellNow(){keepFocus(renderShellCore);renderInstallBanner()}
+function renderShellNow(){keepFocus(renderShellCore);renderInstallBanner();renderFlash()}
 function renderShellCore(){
   isMainOwner=!!authUser&&authUser.uid===OWNER_UID;
   isOwner=isMainOwner||(!!authUser&&accounts.some(a=>a.uid===authUser.uid&&a.coowner===true&&!a.disabled));
@@ -372,7 +372,7 @@ const canBlame=()=>perm("blame"); // rôle « Blâmes »
 const byDate=(x,y)=>(y.date||"").localeCompare(x.date||"")||(y.createdAt||0)-(x.createdAt||0);
 const agentEntries=id=>entries.filter(e=>e.agentId===id).sort(byDate);
 const agentBlames=id=>blames.filter(b=>b.agentId===id).sort(byDate);
-const plural=(n,w)=>n+" "+w+(n>1?"s":"");
+const plural=(n,w,ws)=>n+" "+(n>1?(ws||w+"s"):w);
 // menus déroulants d'agents : regroupés par grade (du plus haut au plus bas), puis ordre alphabétique
 function agentOpts(list,selected){
   const out=[];
@@ -2385,6 +2385,64 @@ function renderPushPanel(){
 
 
 
+
+/* ---------- message plein écran ---------- */
+let flash=null,flashTimer=null;
+function setInert(on){[...document.body.children].forEach(n=>{if(n.id!=="flash"&&n.id!=="flash-edit")n.inert=on})}
+function renderFlash(){
+  let o=$("#flash");
+  const show=!!(me&&flash&&String(flash.at)!==lsGet("lspd-flash-seen"));
+  if(!show){if(o){o.remove();setInert(false)}clearInterval(flashTimer);return}
+  if(o&&o.dataset.at===String(flash.at))return;
+  if(o)o.remove();clearInterval(flashTimer);
+  let left=10;
+  const btn=el("button",{type:"button",class:"flash-skip",disabled:true,onclick:()=>{lsSet("lspd-flash-seen",String(flash.at));clearInterval(flashTimer);$("#flash")?.remove();setInert(false)}},"Passer ("+left+")");
+  o=el("div",{class:"flash",id:"flash",role:"alertdialog","aria-modal":"true","aria-label":"Message important",tabindex:"-1","data-at":String(flash.at)},
+    el("div",{class:"flash-in"},el("img",{src:"logo.png",alt:"",class:"flash-logo"}),el("p",{class:"flash-txt"},flash.text),flash.by?el("p",{class:"flash-by"},"— "+flash.by):null),btn);
+  document.body.append(o);setInert(true);o.focus();
+  flashTimer=setInterval(()=>{left--;if(left>0){btn.textContent="Passer ("+left+")"}else{clearInterval(flashTimer);btn.disabled=false;btn.textContent="Passer";btn.focus()}},1000);
+}
+let logoTaps=[];
+document.querySelector("header img.badge")?.addEventListener("click",()=>{
+  const now=Date.now();logoTaps=logoTaps.filter(t=>now-t<3000);logoTaps.push(now);
+  if(logoTaps.length>=5&&me&&isOwner){logoTaps=[];openFlashEditor()}
+});
+function openFlashEditor(){
+  if($("#flash-edit"))return;
+  const ta=el("textarea",{id:"flash-text",maxlength:"1000",rows:"5",placeholder:"Message affiché en grand sur l'écran de tout le monde…","aria-label":"Message"});
+  const close=()=>{box.remove();setInert(!!$("#flash"))};
+  const send=async on=>{
+    const text=ta.value.trim().slice(0,1000);
+    if(on&&!text){ta.focus();return}
+    try{await db.doc("config/flash").set({text:on?text:"",at:Date.now(),by:on?(agentName(me.agentId)||me.name||me.id).slice(0,60):"",active:on});
+      toast(on?"Message affiché à tout le monde":"Message retiré");close()}catch(e){fail(e)}
+  };
+  const box=el("div",{class:"lightbox flash-edit",id:"flash-edit",role:"dialog","aria-modal":"true","aria-label":"Message plein écran",tabindex:"-1",onclick:ev=>{if(ev.target===box)close()}},
+    el("div",{class:"ih-card"},el("h3",{},"Message plein écran"),ta,
+      el("div",{class:"acc-row",style:"justify-content:center"},
+        el("button",{type:"button",class:"primary",onclick:()=>send(true)},"Afficher à tout le monde"),
+        flash?el("button",{type:"button",class:"small danger",onclick:()=>send(false)},"Retirer le message en cours"):null,
+        el("button",{type:"button",class:"small",onclick:close},"Annuler"))));
+  box.addEventListener("keydown",ev=>{if(ev.key==="Escape")close()});
+  document.body.append(box);setInert(true);box.inert=false;ta.focus();
+}
+
+/* ---------- notification de test ---------- */
+async function testNotif(){
+  if(!("Notification" in window)){toast("Ce navigateur ne gère pas les notifications.");return}
+  if(isIOS()&&!isStandalone()){toast("Sur iPhone, installe d'abord l'application (Partager › Sur l'écran d'accueil), puis teste depuis l'icône LSPD.");return}
+  let p=Notification.permission;
+  if(p==="default")p=await Notification.requestPermission();
+  if(p!=="granted"){toast("Les notifications sont bloquées pour ce site : autorise-les dans les réglages du navigateur ou du téléphone.");return}
+  try{
+    const reg=swReg||(navigator.serviceWorker&&await navigator.serviceWorker.getRegistration());
+    const opt={body:"Notification de test ✅ Si tu la vois dans le centre de notifications, tout fonctionne.",icon:"icons/icon-192.png",badge:"icons/badge-96.png",tag:"lspd-test",data:{link:"#accueil"}};
+    if(reg&&reg.showNotification)await reg.showNotification("LSPD — Centre de commandement",opt);else new Notification("LSPD — Centre de commandement",opt);
+    toast("Notification de test envoyée : regarde le centre de notifications de l'appareil.");
+  }catch(e){toast("Impossible d'afficher la notification de test : "+(e&&e.message||e))}
+}
+$("#notif-test")?.addEventListener("click",ev=>{ev.stopPropagation();testNotif()});
+
 /* ---------- raccourcis clavier : / chercher, Échap fermer, Ctrl+Entrée enregistrer ---------- */
 const typing=n=>n&&(/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName)||n.isContentEditable);
 document.addEventListener("keydown",ev=>{
@@ -2502,6 +2560,40 @@ function compressImage(file){
     im.src=url;
   });
 }
+/* vidéos : découpées en morceaux dans Firestore (8 Mo maximum), chargées seulement quand on appuie sur lecture */
+const VID_MAX=8*1048576,VID_PART=520000;
+const isVid=x=>x&&typeof x==="object"&&x.file;
+async function uploadVideo(file){
+  const buf=new Uint8Array(await file.arrayBuffer()),n=Math.ceil(buf.length/VID_PART);
+  const ref=await db.collection("videos").add({by:me.id,createdAt:Date.now(),type:String(file.type||"video/mp4").slice(0,40),size:buf.length,n});
+  for(let i=0;i<n;i++){
+    let bin="";const part=buf.subarray(i*VID_PART,(i+1)*VID_PART);
+    for(let j=0;j<part.length;j+=32768)bin+=String.fromCharCode.apply(null,part.subarray(j,j+32768));
+    await db.doc("videos/"+ref.id+"/parts/"+i).set({data:btoa(bin),by:me.id});
+  }
+  return ref.id;
+}
+const vidCache={},vidLoading={};
+async function loadVideo(id){
+  if(vidCache[id])return vidCache[id];
+  if(vidLoading[id])return vidLoading[id];
+  return vidLoading[id]=(async()=>{
+    const meta=await db.doc("videos/"+id).get();if(!meta||!meta.n)throw new Error("Vidéo supprimée");
+    const parts=[];
+    for(let i=0;i<meta.n;i++){const d=await db.doc("videos/"+id+"/parts/"+i).get();const b=atob(d.data),u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);parts.push(u)}
+    return vidCache[id]=URL.createObjectURL(new Blob(parts,{type:meta.type||"video/mp4"}));
+  })().finally(()=>{delete vidLoading[id]});
+}
+function vidEl(id){
+  if(!/^[A-Za-z0-9_-]{1,40}$/.test(String(id||"")))return null;
+  if(vidCache[id])return el("video",{class:"msg-vid",src:vidCache[id],controls:true,playsinline:true,preload:"metadata"});
+  const box=el("button",{type:"button",class:"msg-vid-ph","aria-label":"Lire la vidéo",onclick:async ev=>{ev.stopPropagation();
+    box.disabled=true;box.lastChild.textContent="Chargement…";
+    try{const url=await loadVideo(id);const v=el("video",{class:"msg-vid",src:url,controls:true,playsinline:true,autoplay:true});box.replaceWith(v)}
+    catch(e){box.lastChild.textContent=String(e&&e.message||"Vidéo introuvable");box.disabled=false}}},el("span",{class:"play","aria-hidden":"true"},"▶"),el("span",{},"Vidéo · appuie pour la lire"));
+  return box;
+}
+async function uploadMedia(x){return isVid(x)?{vid:await uploadVideo(x.file)}:{img:await uploadImage(x)}}
 async function uploadImage(data){const ref=await db.collection("images").add({data,by:me.id,createdAt:Date.now()});imgCache[ref.id]=data;return ref.id}
 function loadImg(id){
   if(imgCache[id]||imgLoading[id])return;imgLoading[id]=true;
@@ -2532,22 +2624,30 @@ async function pickImg(key,files,rerender){
   if(room<=0){toast("Plus de place pour d'autres images.");return}
   if(files.length>room)toast("Seules les "+room+" premières images sont gardées.");
   imgBusy=key;rerender();
-  for(const f of files.slice(0,room)){try{(pendImg[key]=pendImg[key]||[]).push(await compressImage(f))}catch(e){toast(e.message)}}
+  for(const f of files.slice(0,room)){
+    try{
+      if(/^video\//.test(f.type)){
+        if(key.startsWith("bul-"))throw new Error("Les vidéos ne sont pas possibles dans les bulletins.");
+        if(f.size>VID_MAX)throw new Error("Vidéo trop lourde : "+(f.size/1048576).toFixed(1)+" Mo (8 Mo maximum, environ 30 secondes).");
+        (pendImg[key]=pendImg[key]||[]).push({file:f,name:f.name,size:f.size,url:URL.createObjectURL(f)});
+      }else(pendImg[key]=pendImg[key]||[]).push(await compressImage(f));
+    }catch(e){toast(e.message)}
+  }
   imgBusy=null;rerender();
 }
 function imgTools(key,rerender){
-  const inp=el("input",{type:"file",accept:"image/*",multiple:true,hidden:true,onchange:ev=>pickImg(key,ev.target.files,rerender)});
+  const inp=el("input",{type:"file",accept:key.startsWith("bul-")?"image/*":"image/*,video/*",multiple:true,hidden:true,onchange:ev=>pickImg(key,ev.target.files,rerender)});
   const list=pendImg[key]||[];
-  const btn=el("button",{type:"button",class:"ct-emo-btn",title:"Joindre des images (plusieurs possibles)","aria-label":"Joindre des images",disabled:imgBusy===key,onclick:()=>inp.click()},imgBusy===key?"…":"📷");
-  const prev=list.length?el("div",{class:"img-pend-row"},list.map((src,i)=>el("div",{class:"img-pend"},el("img",{src,alt:"Image "+(i+1)+" à envoyer"}),
+  const btn=el("button",{type:"button",class:"ct-emo-btn",title:"Joindre des photos ou vidéos (plusieurs possibles)","aria-label":"Joindre des photos ou des vidéos",disabled:imgBusy===key,onclick:()=>inp.click()},imgBusy===key?"…":"📷");
+  const prev=list.length?el("div",{class:"img-pend-row"},list.map((src,i)=>el("div",{class:"img-pend"},isVid(src)?el("div",{class:"vid-pend"},el("video",{src:src.url,muted:true,playsinline:true,preload:"metadata"}),el("span",{},"🎬 "+(src.size/1048576).toFixed(1)+" Mo")):el("img",{src,alt:"Image "+(i+1)+" à envoyer"}),
     el("button",{type:"button",class:"x","aria-label":"Retirer l'image "+(i+1),onclick:()=>{list.splice(i,1);if(!list.length)delete pendImg[key];rerender()}},"✕"))),
-    key.startsWith("bul-")?null:el("span",{class:"sup-line"},plural(list.length,"image")+" · "+IMG_MAX+" max")):null;
+    key.startsWith("bul-")?null:el("span",{class:"sup-line"},plural(list.length,"pièce jointe","pièces jointes")+" · "+IMG_MAX+" max")):null;
   return {inp,btn,prev};
 }
 function pasteImg(key,rerender){return ev=>{const fs=[...(ev.clipboardData?.items||[])].filter(x=>x.type.startsWith("image/")).map(x=>x.getAsFile());if(fs.length){ev.preventDefault();pickImg(key,fs,rerender)}}}
 
 /* ---------- Salons de formation : discussion, réactions, mentions @ et bulletins # ---------- */
-const fcMsgs={},fcSubs={};const fcDraft={};let fcSending=false,fcDelArm=null,fcReactOpen=null;
+const fcMsgs={},fcSubs={};const fcDraft={};let fcSending=false,fcDelArm=null,fcReactOpen=null,fcEmojiOpen=false;
 const fcEnabled=f=>!(cfg.fchat||[]).includes(f);
 // bulletins : activés formation par formation dans l'administration
 const bulEnabled=f=>(cfg.bulletins||[]).includes(f)||isGnd(f);
@@ -2576,7 +2676,7 @@ function syncFchat(){
       fcMsgs[f]=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
       const last=fcMsgs[f].at(-1);
       if(before&&fcMsgs[f].length>before&&last&&last.from!==mine&&!(view==="formations"&&fView===f&&!document.hidden)){notifSound();
-        phoneAlert((agentName(last.from)||last.fromName||"Agent")+" · salon "+fLabel(f)+" : "+(last.text||"📷 Image"),"#formations","fc-"+f)}
+        phoneAlert((agentName(last.from)||last.fromName||"Agent")+" · salon "+fLabel(f)+" : "+(last.text||(last.vid?"🎬 Vidéo":"📷 Image")),"#formations","fc-"+f)}
       renderShell()},e=>{console.error(e);fcSubs[f]=()=>{};setTimeout(()=>{if(fcSubs[f])delete fcSubs[f]},120000)})});
   // bulletins : les administrateurs suivent toutes les formations (pour la sauvegarde), les agents celles où c'est activé
   const wantB=new Set(FORMATIONS.filter(f=>fcMember(f.id)&&(canFormation()||bulEnabled(f.id))).map(f=>f.id));
@@ -2676,8 +2776,8 @@ async function fcSend(f){
     const base={from:me.agentId,fromName:(agentName(me.agentId)||me.name||me.id).slice(0,60)};
     if(!imgs.length)await db.collection("fchat/"+f+"/msgs").add({...base,text,createdAt:Date.now()});
     for(let i=0;i<imgs.length;i++){
-      const id=await uploadImage(imgs[i]);
-      await db.collection("fchat/"+f+"/msgs").add({...base,text:i===0?text:"",img:id,createdAt:Date.now()});
+      const m=await uploadMedia(imgs[i]);
+      await db.collection("fchat/"+f+"/msgs").add({...base,text:i===0?text:"",...m,createdAt:Date.now()});
       pendImg[key].shift();
     }
     fcDraft[f]="";delete pendImg[key];
@@ -2687,7 +2787,7 @@ async function fcSend(f){
   setTimeout(()=>{const t=$("#fc-text");if(t)t.focus();const th=document.querySelector(".fc-thread");if(th)th.scrollTop=th.scrollHeight},0);
 }
 async function fcDelete(f,m){
-  undoable("Message supprimé",m.id,async()=>{await db.doc("fchat/"+f+"/msgs/"+m.id).delete();if(m.img)db.doc("images/"+m.img).delete().catch(()=>{})});
+  undoable("Message supprimé",m.id,async()=>{await db.doc("fchat/"+f+"/msgs/"+m.id).delete();if(m.img)db.doc("images/"+m.img).delete().catch(()=>{});if(m.vid)db.doc("videos/"+m.vid).delete().catch(()=>{})});
 }
 async function fcReact(f,m,e){
   if(!me||!me.agentId)return;fcReactOpen=null;
@@ -2746,7 +2846,7 @@ function fchatPanel(fd){
     return[newDay?el("div",{class:"ct-day"},relDay(m.createdAt)):null,
       el("div",{class:"ct-msg "+(me2?"me":"them")+(pinged?" pinged":"")},
         !me2&&!grouped?el("span",{class:"fc-who"},agentName(m.from)||m.fromName||"Agent",fRoleChip(agents.find(x=>x.id===m.from),f)):null,
-        m.img?imgEl(m.img):null,
+        m.img?imgEl(m.img):null,m.vid?vidEl(m.vid):null,
         el("div",{class:"ct-line"},m.text?el("div",{class:"ct-bubble"},richText(m.text,f)):el("span",{class:"ct-bubble-ph"}),
           mine?el("button",{type:"button",class:"ct-react-btn",title:"Réagir","aria-label":"Réagir à ce message","aria-expanded":String(fcReactOpen===m.id),onclick:ev=>{ev.stopPropagation();fcReactOpen=fcReactOpen===m.id?null:m.id;renderFormations()}},"☺+"):null,
           fcReactOpen===m.id?el("div",{class:"ct-react-pick",onclick:ev=>ev.stopPropagation()},REACTS.map(e=>el("button",{type:"button",class:(m.reactions||{})[mine]===e?"on":"",onclick:()=>fcReact(f,m,e)},e))):null),
@@ -2765,7 +2865,12 @@ function fchatPanel(fd){
     ta.addEventListener("blur",()=>setTimeout(fcAcClose,150));
     ta.addEventListener("keydown",ev=>{if(fcAcKey(ev))return;if(ev.key==="Enter"&&!ev.shiftKey){ev.preventDefault();fcSend(f)}});
     ta.addEventListener("paste",pasteImg(key,rer));
-    compose=el("div",{class:"fc-compose-wrap"},tools.prev,el("div",{class:"ct-compose"},el("div",{class:"fc-ac",id:"fc-ac",hidden:true,role:"listbox"}),tools.inp,tools.btn,ta,el("button",{type:"button",class:"primary",disabled:fcSending,onclick:()=>fcSend(f)},fcSending?"Envoi…":"Envoyer")));
+    const emo=el("button",{type:"button",class:"ct-emo-btn",title:"Ajouter un émoji","aria-label":"Ajouter un émoji","aria-expanded":String(fcEmojiOpen),onclick:ev=>{ev.stopPropagation();fcEmojiOpen=!fcEmojiOpen;renderFormations();setTimeout(()=>{const t=$("#fc-text");if(t)t.focus()},0)}},"😊");
+    compose=el("div",{class:"fc-compose-wrap"},tools.prev,el("div",{class:"ct-compose"},el("div",{class:"fc-ac",id:"fc-ac",hidden:true,role:"listbox"}),
+      fcEmojiOpen?el("div",{class:"ct-emo-panel",onclick:ev=>ev.stopPropagation()},EMOJIS.map(e=>el("button",{type:"button",onmousedown:ev=>ev.preventDefault(),onclick:()=>{
+        const t=$("#fc-text");if(!t)return;const a=t.selectionStart??t.value.length,b=t.selectionEnd??t.value.length;
+        t.value=t.value.slice(0,a)+e+t.value.slice(b);fcDraft[f]=t.value;const p=a+e.length;t.focus();t.setSelectionRange(p,p)}},e))):null,
+      tools.inp,tools.btn,emo,ta,el("button",{type:"button",class:"primary",disabled:fcSending,onclick:()=>fcSend(f)},fcSending?"Envoi…":"Envoyer")));
   }else compose=el("p",{class:"sup-line",style:"padding:10px 14px"},"Ton compte n'est relié à aucune fiche agent : tu peux lire le salon mais pas y écrire.");
   return el("section",{class:"panel ct-main fc-panel"},
     el("div",{class:"ct-head"},el("span",{class:"mono-ini","aria-hidden":"true"},"💬"),
@@ -2856,7 +2961,7 @@ function fcArea(fd){
   if(!c&&!b)return null;
   return el("div",{class:"fc-area"+(c&&b?" two":"")},c,b);
 }
-document.addEventListener("click",()=>{if(fcReactOpen){fcReactOpen=null;if(view==="formations")renderFormations()}});
+document.addEventListener("click",()=>{if(fcReactOpen||fcEmojiOpen){fcReactOpen=null;fcEmojiOpen=false;if(view==="formations")renderFormations()}});
 
 /* ---------- Contact : messagerie avec son superviseur et les superviseurs (Sergent et plus) ---------- */
 let msgsIn=[],msgsOut=[],msgAgent=null,msgUnsubs=[],ctSel=null,ctQ="",ctDraft={},ctScrollBottom=true,ctReactOpen=null,ctEmojiOpen=false;
@@ -2910,12 +3015,12 @@ async function sendMsg(){
     const base={from:me.agentId,fromName:me.name||me.id,to:a.id,read:false};
     if(!imgs.length)await db.collection("messages").add({...base,text,createdAt:Date.now()});
     for(let i=0;i<imgs.length;i++){
-      const id=await uploadImage(imgs[i]);
-      await db.collection("messages").add({...base,text:i===0?text:"",img:id,createdAt:Date.now()});
+      const m=await uploadMedia(imgs[i]);
+      await db.collection("messages").add({...base,text:i===0?text:"",...m,createdAt:Date.now()});
       pendImg[a.id].shift();
     }
     delete pendImg[a.id];
-    notify(a.id,"Nouveau message de "+(agentName(me.agentId)||me.name||me.id)+" : "+(text?text.slice(0,80)+(text.length>80?"…":""):"")+(imgs.length?(text?" ":"")+"📷 "+plural(imgs.length,"image"):""),"messages");
+    notify(a.id,"Nouveau message de "+(agentName(me.agentId)||me.name||me.id)+" : "+(text?text.slice(0,80)+(text.length>80?"…":""):"")+(imgs.length?(text?" ":"")+"📎 "+plural(imgs.length,"pièce jointe","pièces jointes"):""),"messages");
   }catch(e){ctDraft[a.id]=text;fail(e)}
   ctSending=false;renderContact();
 }
@@ -2946,7 +3051,7 @@ function renderContact(){
       return el("button",{type:"button",class:"ct-row"+(a.id===ctSel?" on":"")+(n?" unread":""),onclick:()=>{ctSel=a.id;ctScrollBottom=true;renderContact();setTimeout(()=>{const t=$("#ct-text");if(t)t.focus()},0)}},
         el("span",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
         el("span",{class:"ct-txt"},el("b",{},a.name,tag?el("span",{class:"ct-tag"},tag):null),
-          el("small",{},l?(l.from===mine.id?"Toi : ":"")+(String(l.text||"").slice(0,60)||(l.img?"📷 Image":"")):gradeLabel(a.grade))),
+          el("small",{},l?(l.from===mine.id?"Toi : ":"")+(String(l.text||"").slice(0,60)||(l.img?"📷 Image":l.vid?"🎬 Vidéo":"")):gradeLabel(a.grade))),
         n?el("span",{class:"ct-n"},String(n)):null)};
     const sec=(title,list,tagOf)=>{const l=list.filter(match);return l.length?[el("h4",{class:"ct-h"},title),...l.map(a=>row(a,tagOf&&tagOf(a)))]:[]};
     const qi=el("input",{type:"search",id:"ct-q",placeholder:"Rechercher…","aria-label":"Rechercher un contact",value:ctQ});
@@ -2970,7 +3075,7 @@ function renderContact(){
         const d=new Date(m.createdAt),hm=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
         return[newDay?el("div",{class:"ct-day"},relDay(m.createdAt)):null,
           el("div",{class:"ct-msg "+(m.from===mine.id?"me":"them")},
-            m.img?imgEl(m.img):null,
+            m.img?imgEl(m.img):null,m.vid?vidEl(m.vid):null,
             el("div",{class:"ct-line"},m.text?el("div",{class:"ct-bubble"},m.text):el("span",{class:"ct-bubble-ph"}),
               el("button",{type:"button",class:"ct-react-btn",title:"Réagir","aria-label":"Réagir à ce message","aria-expanded":String(ctReactOpen===m.id),onclick:ev=>{ev.stopPropagation();ctReactOpen=ctReactOpen===m.id?null:m.id;renderContact()}},"☺+"),
               ctReactOpen===m.id?el("div",{class:"ct-react-pick",onclick:ev=>ev.stopPropagation()},REACTS.map(e=>el("button",{type:"button",class:(m.reactions||{})[mine.id]===e?"on":"",onclick:()=>reactMsg(m,e)},e))):null),
@@ -4104,7 +4209,8 @@ function startListeners(){
   unsubs.push(db.collection("blames").onSnapshot(s=>{blames=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>{}));
   unsubs.push(db.collection("config").onSnapshot(s=>{if(!s.metadata.fromCache)loaded.cfg=true;
     cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[],bulletins:[],fcollab:[]};defconCur=null;defconState={current:null,until:null};
-    s.docs.forEach(d=>{const x=d.data()||{};if(Array.isArray(x.items))cfg[d.id]=x.items;if(d.id==="defcon")defconState={current:[1,2,3,4,5].includes(x.current)?x.current:null,until:typeof x.until==="number"?x.until:null}});
+    flash=null;
+    s.docs.forEach(d=>{const x=d.data()||{};if(Array.isArray(x.items))cfg[d.id]=x.items;if(d.id==="flash"&&x.active===true&&typeof x.text==="string"&&x.text.trim())flash=x;if(d.id==="defcon")defconState={current:[1,2,3,4,5].includes(x.current)?x.current:null,until:typeof x.until==="number"?x.until:null}});
     FORMATIONS=[...BASE_FORMATIONS,...cfg.formations.filter(f=>f&&f.id&&f.label)];
     refreshExams();renderShell();
   },e=>console.error(e)));

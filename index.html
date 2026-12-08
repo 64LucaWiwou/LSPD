@@ -27,10 +27,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <meta name="theme-color" content="#0f1d3b">
 <!-- Sécurité : le navigateur n'accepte que les sources utiles au site (scripts Firebase, polices Google) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/site.css?v=20261208f">
+<link rel="stylesheet" href="css/site.css?v=20261208i">
 </head>
 <body>
 
@@ -49,7 +49,7 @@
           <span class="notif-count" id="notif-count" hidden>0</span>
         </button>
         <div class="notif-panel" id="notif-panel" hidden>
-          <div class="notif-head"><b>Notifications</b><span class="notif-actions"><button type="button" class="x" id="notif-readall" title="Tout marquer comme lu">Tout lu</button><button type="button" class="x" id="notif-clear">Tout effacer</button></span></div>
+          <div class="notif-head"><b>Notifications</b><span class="notif-actions"><button type="button" class="x" id="notif-test" title="Envoyer une notification de test sur cet appareil">🔔 Tester</button><button type="button" class="x" id="notif-readall" title="Tout marquer comme lu">Tout lu</button><button type="button" class="x" id="notif-clear">Tout effacer</button></span></div>
           <div id="notif-list"></div>
           <div class="notif-foot" id="notif-foot"></div>
         </div>
@@ -293,6 +293,6 @@ if(window.top!==window.self&&!okFrame){document.documentElement.style.display="n
 })();
 </script>
 
-<script type="module" src="js/app.js?v=20261208c"></script>
+<script type="module" src="js/app.js?v=20261208d"></script>
 </body>
 </html>

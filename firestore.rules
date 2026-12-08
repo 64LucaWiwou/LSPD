@@ -236,7 +236,7 @@ service cloud.firestore {
     match /messages/{id} {
       allow read: if active() && myAgent() != null && (resource.data.from == myAgent() || resource.data.to == myAgent());
       allow create: if active() && myAgent() != null &&
-        request.resource.data.keys().hasOnly(['from', 'fromName', 'to', 'text', 'img', 'createdAt', 'read']) &&
+        request.resource.data.keys().hasOnly(['from', 'fromName', 'to', 'text', 'img', 'vid', 'createdAt', 'read']) &&
         request.resource.data.from == myAgent() && request.resource.data.to is string && request.resource.data.to != myAgent() &&
         exists(/databases/$(database)/documents/agents/$(request.resource.data.to)) &&
         str(request.resource.data.text, 1000) && okImg(request.resource.data) &&
@@ -256,7 +256,8 @@ service cloud.firestore {
     // ---------- images jointes aux messages (compressées par le site, ~500 Ko maximum) ----------
     function okImg(d) {
       return (d.get('img', null) == null || (d.img is string && d.img.matches('^[A-Za-z0-9_-]{1,40}$'))) &&
-        (d.text.size() > 0 || d.get('img', null) != null);
+        (d.get('vid', null) == null || (d.vid is string && d.vid.matches('^[A-Za-z0-9_-]{1,40}$'))) &&
+        (d.text.size() > 0 || d.get('img', null) != null || d.get('vid', null) != null);
     }
     match /images/{id} {
       allow get: if active() || isOwner();
@@ -267,6 +268,26 @@ service cloud.firestore {
         request.resource.data.data.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$') &&
         (isOwner() || request.resource.data.by == myLogin()) && request.resource.data.createdAt is number;
       allow delete: if can('admin') || (active() && resource.data.by == myLogin());
+    }
+
+    // ---------- vidéos jointes aux messages : découpées en morceaux (8 Mo maximum) ----------
+    match /videos/{id} {
+      allow get: if active() || isOwner();
+      allow list, update: if false;
+      allow create: if (active() || isOwner()) &&
+        request.resource.data.keys().hasOnly(['by', 'createdAt', 'type', 'size', 'n']) &&
+        (isOwner() || request.resource.data.by == myLogin()) && request.resource.data.createdAt is number &&
+        str(request.resource.data.type, 40) && request.resource.data.size is number && request.resource.data.size <= 8388608 &&
+        request.resource.data.n is number && request.resource.data.n <= 20;
+      allow delete: if can('admin') || (active() && resource.data.by == myLogin());
+      match /parts/{i} {
+        allow get: if active() || isOwner();
+        allow list, update: if false;
+        allow create: if (active() || isOwner()) &&
+          request.resource.data.keys().hasOnly(['data', 'by']) && str(request.resource.data.data, 750000) &&
+          (isOwner() || request.resource.data.by == myLogin());
+        allow delete: if can('admin') || (active() && resource.data.by == myLogin());
+      }
     }
 
     // ---------- salons de formation : réservés aux inscrits (et aux administrateurs) ----------
@@ -286,7 +307,7 @@ service cloud.firestore {
     match /fchat/{f}/msgs/{id} {
       allow read: if can('admin') || inFormation(f);
       allow create: if (can('admin') || inFormation(f)) && fchatOn(f) && myAgent() != null &&
-        request.resource.data.keys().hasOnly(['from', 'fromName', 'text', 'img', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['from', 'fromName', 'text', 'img', 'vid', 'createdAt']) &&
         request.resource.data.from == myAgent() && str(request.resource.data.fromName, 60) &&
         str(request.resource.data.text, 1000) && okImg(request.resource.data) && request.resource.data.createdAt is number;
       // réactions : chacun ne change que la sienne
@@ -384,6 +405,11 @@ service cloud.firestore {
         request.resource.data.items is list && request.resource.data.items.size() <= 60 &&
         (request.resource.data.get('current', null) == null || request.resource.data.current in [1, 2, 3, 4, 5]) &&
         (request.resource.data.get('until', null) == null || request.resource.data.until is number);
+      // message plein écran : seulement le propriétaire et les copropriétaires
+      allow create, update: if isOwner() && id == 'flash' &&
+        request.resource.data.keys().hasOnly(['text', 'at', 'by', 'active']) &&
+        str(request.resource.data.text, 1000) && request.resource.data.at is number &&
+        str(request.resource.data.by, 60) && request.resource.data.active is bool;
       allow delete: if false;
     }
 
