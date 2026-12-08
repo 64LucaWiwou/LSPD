@@ -179,7 +179,13 @@ const perm=p=>!!me&&(me.owner||!!(me.perms&&(me.perms[p]||(me.perms.admin&&!STRI
 const canSeePw=()=>isOwner||perm("pwview");
 const canOrg=()=>perm("edit")||perm("org"); // modifier l'organigramme
 // un superviseur peut noter / cocher / changer le statut des agents qu'il supervise
-const supOf=a=>!!me&&!!me.agentId&&!!a&&a.supervisor===me.agentId&&a.id!==me.agentId;
+// supervision : l'agent est sous moi dans l'organigramme (directement ou jusqu'à 3 niveaux en dessous)
+const supOf=a=>{
+  if(!me||!me.agentId||!a||a.id===me.agentId)return false;
+  let s=a.supervisor;
+  for(let i=0;i<3&&s;i++){if(s===me.agentId)return true;const up=agents.find(x=>x.id===s);s=up&&up.supervisor!==up.id?up.supervisor:null}
+  return false;
+};
 const canEditAgent=a=>perm("edit")||supOf(a);
 const agentName=id=>{const a=agents.find(x=>x.id===id);return a?a.name:""};
 // montée en grade : réservée aux supérieurs (grade au-dessus du nouveau grade) et au propriétaire
@@ -401,7 +407,7 @@ function renderFiche(){
     else box.append(el("article",{class:"agent big detail-inline"},agentDetail(a,"me",null)));
     // colonne de droite : agents supervisés et demandes de formation
     const side=$("#fiche-side");side.replaceChildren();
-    const mine=me.agentId?agents.filter(x=>x.supervisor===me.agentId&&x.id!==me.agentId).sort((x,y)=>gIdx(y.grade)-gIdx(x.grade)||String(x.name).localeCompare(y.name)):[];
+    const mine=me.agentId?agents.filter(supOf).sort((x,y)=>gIdx(y.grade)-gIdx(x.grade)||String(x.name).localeCompare(y.name)):[];
     side.append(el("section",{class:"panel side-sec"},el("h3",{},"Agents que je supervise",mine.length?el("span",{class:"count"},String(mine.length)):null),
       mine.length?el("div",{class:"mini-list"},mine.map(miniAgent)):el("p",{class:"empty-entries",style:"padding:0"},"Tu ne supervises personne pour l'instant.")));
     if(a)side.append(formationRequestPanel(a));
@@ -3299,9 +3305,9 @@ function renderOrg(){
   // en cherchant, on déplie les branches qui contiennent un résultat
   if(q)agents.filter(hit).forEach(a=>{let s=supOfA(a),n=0;while(s&&n++<50){orgFold.delete(s);s=supOfA(agents.find(x=>x.id===s)||{})}});
   const card=(a,withSup)=>{
-    const n=(kids.get(a.id)||[]).length,click=edit?()=>{if(Date.now()-orgDrag.end<350)return;orgSel=orgSel===a.id?null:a.id;renderOrg()}:canOpen?()=>{if(Date.now()-orgPanEnd<300)return;openAgent(a.id,null)}:null;
+    const n=(kids.get(a.id)||[]).length,click=edit?()=>{if(Date.now()-orgDrag.end<350)return;orgSel=orgSel===a.id?null:a.id;renderOrg()}:(canOpen||supOf(a))?()=>{if(Date.now()-orgPanEnd<300)return;openAgent(a.id,null)}:null;
     const c=el(click?"button":"div",{type:click?"button":null,"data-id":a.id,class:"org-card"+(hit(a)?" hit":"")+(edit?" movable":"")+(orgSel===a.id?" sel":""),style:"--gc:"+orgCol(a.grade),onclick:click,
-        title:edit?"Glisse pour déplacer, ou clique pour choisir son superviseur":canOpen?"Ouvrir la fiche de "+a.name:a.name},
+        title:edit?"Glisse pour déplacer, ou clique pour choisir son superviseur":(canOpen||supOf(a))?"Ouvrir la fiche de "+a.name:a.name},
       el("span",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
       el("span",{class:"org-txt"},el("b",{},a.name),el("span",{class:"org-rank"},gradeLabel(a.grade)+(a.matricule?" · "+a.matricule:"")),
         withSup?el("span",{class:"org-n"},supOfA(a)?"Sous "+agentName(supOfA(a)):"Sans superviseur"):null,

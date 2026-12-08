@@ -38,10 +38,17 @@ service cloud.firestore {
     function acc(login) { return get(/databases/$(database)/documents/accounts/$(login)).data; }
     function accExists(login) { return exists(/databases/$(database)/documents/accounts/$(login)); }
 
+    // superviseur d'un agent : directement ou jusqu'à 3 niveaux au-dessus de lui dans l'organigramme
+    function supOfId(id) {
+      return id is string && exists(/databases/$(database)/documents/agents/$(id))
+        ? get(/databases/$(database)/documents/agents/$(id)).data.get('supervisor', null) : null;
+    }
     function supervises(agentId) {
-      return active() && myAgent() != null && agentId != myAgent() &&
-        exists(/databases/$(database)/documents/agents/$(agentId)) &&
-        get(/databases/$(database)/documents/agents/$(agentId)).data.get('supervisor', null) == myAgent();
+      let mine = myAgent();
+      let s1 = supOfId(agentId);
+      let s2 = s1 == null || s1 == agentId ? null : supOfId(s1);
+      let s3 = s2 == null || s2 == s1 ? null : supOfId(s2);
+      return active() && mine != null && agentId != mine && (s1 == mine || s2 == mine || s3 == mine);
     }
     function gi(g) {
       return {'rookie': 0, 'officier1': 1, 'officier2': 2, 'officier3': 3, 'slo': 4, 'sergent': 5,
