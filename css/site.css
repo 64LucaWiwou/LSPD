@@ -873,6 +873,11 @@ a.hc-row:hover,button.hc-row:hover{border-color:var(--stroke);background:rgba(25
   .tabs #tabs .tab-badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:16px;height:16px;font-size:.62rem;padding:0 4px}
   .subtabs{padding:8px 10px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .subtabs .crumb{display:none}
+  /* chiffres compacts en tête de page : 4 sur une ligne, le contenu (dont le salon) remonte */
+  .view-head .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}
+  .view-head .stats .stat{min-width:0;padding:8px 6px;text-align:center}
+  .view-head .stats .stat b{font-size:1.3rem}
+  .view-head .stats .stat span{font-size:.56rem;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
   .subtabs::-webkit-scrollbar{display:none}
   .subtab{flex:none}
   body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
