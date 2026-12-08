@@ -25,3 +25,10 @@ for (const g of ag) {
 }
 const crit = (await db.doc("criteria/rookie").get()).data();
 console.log("Critères Rookie définis : " + ((crit && crit.items) || []).length);
+// champs qui font refuser TOUTE modification d'une fiche par les règles Firebase
+const badDate = agents.filter(a => a.joinedAt != null && !(typeof a.joinedAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(a.joinedAt)));
+console.log("Fiches avec une date d'entrée invalide : " + badDate.length + (badDate.length ? " → " + badDate.map(a => a.id + " (" + a.grade + ", " + typeof a.joinedAt + ": " + JSON.stringify(a.joinedAt).slice(0, 30) + ")").join(" | ") : ""));
+const badMat = agents.filter(a => a.matricule != null && !(typeof a.matricule === "string" && a.matricule.length <= 20));
+console.log("Fiches avec un matricule invalide : " + badMat.length + (badMat.length ? " → " + badMat.map(a => a.id + " (" + typeof a.matricule + ")").join(" | ") : ""));
+const supRookies = agents.filter(x => x.supervisor && ag.some(g => g.id === x.supervisor));
+console.log("Rookies de " + who + " : " + supRookies.map(x => x.id + " joinedAt=" + JSON.stringify(x.joinedAt) + " matricule=" + JSON.stringify(x.matricule)).join(" | "));
