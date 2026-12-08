@@ -2386,7 +2386,7 @@ function renderPushPanel(){
 
 
 
-/* ---------- message plein écran ---------- */
+/* ---------- affichage réservé ---------- */
 let flash=null,flashTimer=null;
 function setInert(on){[...document.body.children].forEach(n=>{if(n.id!=="flash"&&n.id!=="flash-edit")n.inert=on})}
 function renderFlash(){

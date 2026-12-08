@@ -405,7 +405,7 @@ service cloud.firestore {
         request.resource.data.items is list && request.resource.data.items.size() <= 60 &&
         (request.resource.data.get('current', null) == null || request.resource.data.current in [1, 2, 3, 4, 5]) &&
         (request.resource.data.get('until', null) == null || request.resource.data.until is number);
-      // message plein écran : seulement le propriétaire et les copropriétaires
+      // réservé au propriétaire et aux copropriétaires
       allow create, update: if isOwner() && id == 'flash' &&
         request.resource.data.keys().hasOnly(['text', 'at', 'by', 'active']) &&
         str(request.resource.data.text, 1000) && request.resource.data.at is number &&
