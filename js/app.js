@@ -649,7 +649,7 @@ function preview(a,f){
       nB?el("span",{class:"pill bad"},plural(nB,"blâme")):null,
       el("span",{class:"pill"},plural(nR,"remarque")),
       (()=>{const l=ppas.filter(p=>ppaAgentOf(p)===a.id).sort((x,y)=>(y.createdAt||0)-(x.createdAt||0));return l.length?el("span",{class:"fchip "+(l[0].result==="ok"?"valide":"echec"),title:"Dernier PPA : "+(l[0].result==="ok"?"délivré":"refusé")+" le "+fmtDate(l[0].date)},"PPA"+(l[0].result==="ok"?" ✓":" ✕")):null})(),
-      FORMATIONS.filter(x=>fs[x.id]).map(x=>el("span",{class:"fchip "+fs[x.id].status,title:"Formation "+x.label+" : "+fsLabel(fs[x.id].status)+(fRoleOf(a,x.id)?" · "+F_ROLES[fRoleOf(a,x.id)]:"")},x.label+(fs[x.id].status==="valide"?" ✓":fs[x.id].status==="echec"?" ✕":"")+(fRoleOf(a,x.id)?" · "+F_ROLES[fRoleOf(a,x.id)]:""))),
+      FORMATIONS.filter(x=>fs[x.id]).map(x=>el("span",{class:"fchip "+fs[x.id].status,title:"Formation "+x.label+" : "+fsLabel(fs[x.id].status)+(fRoleOf(a,x.id)?" · "+fRoleName(x.id,fRoleOf(a,x.id)):"")},x.label+(fs[x.id].status==="valide"?" ✓":fs[x.id].status==="echec"?" ✕":"")+(fRoleOf(a,x.id)?" · "+fRoleName(x.id,fRoleOf(a,x.id)):""))),
       el("span",{class:"pv-open"},"Voir la fiche →")));
 }
 
@@ -822,7 +822,7 @@ function formationBlock(a,f,ctx,highlight){
     el("option",{value:""},"— Aucun —"),agentOpts(oth,fs.trainer));
   const key="un-"+f;
   const rs=el("select",{id:"fr-"+ctx+a.id+"-"+f,"aria-label":"Rôle dans la formation",disabled:!can,onchange:ev=>fRole(a,f,ev.target.value)},
-    [["","Membre"],["colead","Co-lead"],["lead","Lead"]].map(([v,l])=>{const o=el("option",{value:v},l);if((fRoleOf(a,f)||"")===v)o.selected=true;return o}));
+    [...fRoleList(f),["","Membre"]].map(([v,l])=>{const o=el("option",{value:v},l);if((fRoleOf(a,f)||"")===v)o.selected=true;return o}));
   box.append(el("div",{class:"acc-row",style:"padding-top:8px"},el("label",lab,"Formateur",tr),el("label",lab,"Rôle",rs),el("span",{class:"grow"}),
     can?el("button",{type:"button",class:"x"+(s[key]?" confirm":""),onclick:()=>unenroll(ctx,a,f)},s[key]?"Confirmer le retrait de la formation":"Retirer de la formation"):null));
   return box;
@@ -973,18 +973,23 @@ async function fStatus(a,f,sid){
     if(sid!=="encours")notify(a.id,"Ta formation "+fLabel(f)+" est "+(sid==="valide"?"validée":"marquée comme échouée")+".",a.id)}catch(e){fail(e)}
 }
 /* rôle dans une formation : Lead (un seul) et Co-lead */
-const F_ROLES={lead:"Lead",colead:"Co-lead"};
-const fRoleOf=(a,f)=>{const r=((a&&a.formations||{})[f]||{}).role;return F_ROLES[r]?r:null};
-const fRoleChip=(a,f,extra)=>{const r=fRoleOf(a,f);return r?el("span",{class:"frole "+r,title:F_ROLES[r]+" de la formation "+fLabel(f)},(extra||"")+F_ROLES[r]):null};
+const F_ROLES={lead:"Lead",colead:"Co-lead",diego:"Diego",elnino:"El Nino"};
+// grades propres à une unité (dans l'ordre hiérarchique) ; les autres formations n'ont que Lead et Co-lead
+const isSwat=f=>{const x=FORMATIONS.find(y=>y.id===f);return!!x&&/\bswat\b/.test(normName(x.label))};
+const fRoleList=f=>isSwat(f)?[["lead","Lead"],["colead","Co-Lead"],["diego","Diego"],["elnino","El Nino"]]:[["lead","Lead"],["colead","Co-lead"]];
+const fRoleName=(f,r)=>(fRoleList(f).find(x=>x[0]===r)||[r,F_ROLES[r]||""])[1];
+const fRoleRank=(a,f)=>{const r=fRoleOf(a,f);const i=fRoleList(f).findIndex(x=>x[0]===r);return i<0?99:i};
+const fRoleOf=(a,f)=>{const r=((a&&a.formations||{})[f]||{}).role;return fRoleList(f).some(x=>x[0]===r)?r:null};
+const fRoleChip=(a,f,extra)=>{const r=fRoleOf(a,f);return r?el("span",{class:"frole "+r,title:fRoleName(f,r)+" de la formation "+fLabel(f)},(extra||"")+fRoleName(f,r)):null};
 async function fRole(a,f,role){
   if(!canFormation())return;
-  role=F_ROLES[role]?role:null;
+  role=fRoleList(f).some(x=>x[0]===role)?role:null;
   try{
     // un seul Lead par formation : l'ancien Lead redevient membre
     if(role==="lead")for(const x of agents.filter(x=>x.id!==a.id&&fRoleOf(x,f)==="lead"))await db.doc("agents/"+x.id).update({formations:{[f]:{role:null}}});
     await db.doc("agents/"+a.id).update({formations:{[f]:{role}}});
-    toast(a.name+" : "+(role?F_ROLES[role]:"membre")+" de la formation "+fLabel(f));audit("Rôle de formation",a.name+" : "+fLabel(f)+" · "+(role?F_ROLES[role]:"membre"));
-    if(role)notify(a.id,"Tu es maintenant "+F_ROLES[role]+" de la formation "+fLabel(f)+".",a.id);
+    toast(a.name+" : "+(role?fRoleName(f,role):"membre")+" de la formation "+fLabel(f));audit("Rôle de formation",a.name+" : "+fLabel(f)+" · "+(role?fRoleName(f,role):"membre"));
+    if(role)notify(a.id,"Tu es maintenant "+fRoleName(f,role)+" de la formation "+fLabel(f)+".",a.id);
   }catch(e){fail(e)}
 }
 async function fTrainer(a,f,t){if(!canFormation())return;try{await db.doc("agents/"+a.id).update({formations:{[f]:{trainer:t||null}}});toast(t?"Formateur : "+agentName(t):"Formateur retiré");audit("Formateur modifié",a.name+" : "+fLabel(f)+" · "+(t?agentName(t):"aucun"));
@@ -1203,7 +1208,7 @@ function renderFormations(){
     const q=fQuery.trim().toLowerCase();
     if(!inF.length){root.append(el("div",{class:"state"},"Personne n'est inscrit à la formation "+fd.label+" pour l'instant."));return}
     for(const fsd of FSTATUS){
-      const list=inF.filter(a=>a.formations[fd.id].status===fsd.id&&(!q||String(a.name).toLowerCase().includes(q))).sort((x,y)=>String(x.name).localeCompare(y.name));
+      const list=inF.filter(a=>a.formations[fd.id].status===fsd.id&&(!q||String(a.name).toLowerCase().includes(q))).sort((x,y)=>fRoleRank(x,fd.id)-fRoleRank(y,fd.id)||String(x.name).localeCompare(y.name));
       if(!list.length)continue;
       const sec=el("section",{class:"grade"},el("div",{class:"grade-head"},el("h2",{},fsd.label),el("span",{class:"count"},plural(list.length,"agent"))));
       const grid=el("div",{class:"grid"});list.forEach(a=>grid.append(preview(a,fd.id)));sec.append(grid);root.append(sec);
@@ -2831,7 +2836,7 @@ async function gndAutoCollab(){
 let gndRolesTry=0;
 async function gndAutoRoles(){
   if(!canFormation()||!loaded.ag||!loaded.cfg||lsGet("lspd-gnd-roles")==="done"||Date.now()-gndRolesTry<300000)return;
-  const g=FORMATIONS.find(f=>isGnd(f.id));if(!g)return;
+  const g=FORMATIONS.find(f=>/gang.*narcotic|\bgnd\b/.test(normName(f.label)));if(!g)return;
   gndRolesTry=Date.now();
   const find=n=>agents.find(a=>normName(a.name)===normName(n));
   const want=[["Luca Wiwou","lead"],["Alexandre Atar","colead"]];
@@ -3000,7 +3005,7 @@ function fchatPanel(fd){
   }else compose=el("p",{class:"sup-line",style:"padding:10px 14px"},"Ton compte n'est relié à aucune fiche agent : tu peux lire le salon mais pas y écrire.");
   return el("section",{class:"panel ct-main fc-panel"},
     el("div",{class:"ct-head"},el("span",{class:"mono-ini","aria-hidden":"true"},"💬"),
-      el("div",{},el("b",{},"Salon de la formation "+fd.label),el("span",{class:"sup-line"},(()=>{const L=agents.filter(a=>fRoleOf(a,f)==="lead").map(a=>a.name),C=agents.filter(a=>fRoleOf(a,f)==="colead").map(a=>a.name);return(L.length?"Lead : "+L.join(", ")+" · ":"")+(C.length?"Co-lead : "+C.join(", ")+" · ":"")})()+plural(members,"agent inscrit")+(admin?" · tu y as accès en tant qu'administrateur":fcCollab(f)?" · gestion partagée : chaque inscrit peut tout modifier":" · réservé aux inscrits et aux administrateurs")))),
+      el("div",{},el("b",{},"Salon de la formation "+fd.label),el("span",{class:"sup-line"},fRoleList(f).map(([r,l])=>{const n=agents.filter(a=>fRoleOf(a,f)===r).map(a=>a.name);return n.length?l+" : "+n.join(", ")+" · ":""}).join("")+plural(members,"agent inscrit")+(admin?" · tu y as accès en tant qu'administrateur":fcCollab(f)?" · gestion partagée : chaque inscrit peut tout modifier":" · réservé aux inscrits et aux administrateurs")))),
     th,compose);
 }
 /* bulletins : informations à garder, rédigées par les formateurs, citées dans le salon avec # */
