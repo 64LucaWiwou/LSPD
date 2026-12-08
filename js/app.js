@@ -386,7 +386,7 @@ function agentOpts(list,selected){
 }
 const lab={style:"display:flex;gap:6px;align-items:center;font-size:.8rem;color:var(--muted)"};
 let detail=null; // {id, f} : fiche ouverte en détail
-let fViewPicked=false,fView="marie",fQuery="",fNewName="",fDelArmed=null;
+let fViewPicked=false,fView=(()=>{try{return localStorage.getItem("lspd-fview")||"marie"}catch(e){return"marie"}})(),fQuery="",fNewName="",fDelArmed=null;
 
 /* ---------- ma fiche ---------- */
 function renderFiche(){
@@ -1151,7 +1151,8 @@ function renderFormations(){
   if(!perm("viewAll")&&!perm("edit")){renderFcOnly(root);return}
   // à la première visite, un agent non formateur arrive directement sur une formation dont il a le salon
   if(!can&&!fViewPicked){const mine=fcMine();if(mine.length&&!mine.some(f=>f.id===fView)){fView=mine[0].id}if(loaded.ag&&loaded.cfg)fViewPicked=true}
-  const fd=FORMATIONS.find(x=>x.id===fView)||FORMATIONS[0];fView=fd.id;
+  const fd=FORMATIONS.find(x=>x.id===fView)||FORMATIONS[0];if(loaded.cfg)fView=fd.id;
+  if(fViewPicked)lsSet("lspd-fview",fd.id);
   const inF=agents.filter(a=>(a.formations||{})[fd.id]);
   keepFocus(()=>{
     root.replaceChildren();
@@ -2305,6 +2306,17 @@ function renderInstallBanner(){
     el("div",{class:"ib-act"},installEvt?el("button",{type:"button",class:"primary small",onclick:installApp},"Installer"):null,later,
       el("button",{type:"button",class:"x",title:"Ne plus proposer","aria-label":"Ne plus proposer",onclick:()=>{lsSet("lspd-install","never");renderInstallBanner()}},"✕")));
 }
+// notification dans le centre de notifications du téléphone/ordinateur quand le site est ouvert en arrière-plan
+// (l'appli fermée, c'est GitHub Actions qui envoie, avec un peu de retard)
+async function phoneAlert(body,link,tag){
+  try{
+    if(!("Notification" in window)||Notification.permission!=="granted"||!document.hidden)return;
+    const reg=swReg||(navigator.serviceWorker&&await navigator.serviceWorker.getRegistration());
+    const opt={body:String(body).slice(0,240),icon:"icons/icon-192.png",badge:"icons/badge-96.png",tag:tag||undefined,data:{link:link||"./"}};
+    if(reg&&reg.showNotification)await reg.showNotification("LSPD — Centre de commandement",opt);
+    else new Notification("LSPD — Centre de commandement",opt);
+  }catch(e){console.warn(e)}
+}
 async function fcmModule(){return import("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js")}
 async function pushEnable(){
   if(pushBusy||!me)return;
@@ -2337,7 +2349,7 @@ function renderPushPanel(){
   const p=$("#push-panel");if(!p)return;
   const on=!!lsGet("lspd-push-token")&&pushSupported()&&Notification.permission==="granted";
   const blocked=pushSupported()&&Notification.permission==="denied";
-  p.replaceChildren(el("h3",{},"Application et notifications sur cet appareil"),
+  p.replaceChildren(...[el("h3",{},"Application et notifications sur cet appareil"),
     el("p",{class:"sup-line",style:"margin:-4px 0 10px"},"Facultatif. Installe le site sur l'écran d'accueil de ton téléphone et reçois les notifications du site (messages, mentions, demandes…) même quand il est fermé. Elles peuvent arriver avec quelques minutes de retard."),
     el("div",{class:"acc-row"},
       isStandalone()?el("span",{class:"fchip valide"},"Appli installée"):installEvt?el("button",{type:"button",class:"small",onclick:installApp},"📲 Installer l'application"):
@@ -2345,7 +2357,7 @@ function renderPushPanel(){
       on?el("button",{type:"button",class:"small",disabled:pushBusy,onclick:pushDisable},"🔕 Désactiver les notifications")
         :el("button",{type:"button",class:"primary small",disabled:pushBusy||blocked,onclick:pushEnable},pushBusy?"Activation…":"🔔 Activer les notifications")),
     blocked?el("p",{class:"sup-line",style:"margin-top:8px"},"Les notifications sont bloquées pour ce site : autorise-les dans les réglages du navigateur, puis reviens ici."):null,
-    isIOS()&&!isStandalone()?el("p",{class:"sup-line",style:"margin-top:8px"},"Sur iPhone et iPad, les notifications ne fonctionnent qu'une fois le site ajouté à l'écran d'accueil (iOS 16.4 ou plus récent)."):null);
+    isIOS()&&!isStandalone()?el("p",{class:"sup-line",style:"margin-top:8px"},"Sur iPhone et iPad, les notifications ne fonctionnent qu'une fois le site ajouté à l'écran d'accueil (iOS 16.4 ou plus récent)."):null].filter(Boolean));
 }
 
 
@@ -2536,7 +2548,8 @@ function syncFchat(){
       const before=(fcMsgs[f]||[]).length,mine=me&&me.agentId;
       fcMsgs[f]=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
       const last=fcMsgs[f].at(-1);
-      if(before&&fcMsgs[f].length>before&&last&&last.from!==mine&&!(view==="formations"&&fView===f&&!document.hidden))notifSound();
+      if(before&&fcMsgs[f].length>before&&last&&last.from!==mine&&!(view==="formations"&&fView===f&&!document.hidden)){notifSound();
+        phoneAlert((agentName(last.from)||last.fromName||"Agent")+" · salon "+fLabel(f)+" : "+(last.text||"📷 Image"),"#formations","fc-"+f)}
       renderShell()},e=>{console.error(e);fcSubs[f]=()=>{};setTimeout(()=>{if(fcSubs[f])delete fcSubs[f]},120000)})});
   // bulletins : les administrateurs suivent toutes les formations (pour la sauvegarde), les agents celles où c'est activé
   const wantB=new Set(FORMATIONS.filter(f=>fcMember(f.id)&&(canFormation()||bulEnabled(f.id))).map(f=>f.id));
@@ -3955,7 +3968,7 @@ function syncNotifListener(){
     let fresh=0;
     notifs.forEach(n=>{
       if(!notifSeen.has(n.id)){notifSeen.add(n.id);
-        if(!notifFirst&&!n.read){fresh++;toast(n.text);try{if("Notification" in window&&Notification.permission==="granted"&&document.hidden)new Notification("LSPD — Centre de commandement",{body:n.text})}catch(e){}}}
+        if(!notifFirst&&!n.read){fresh++;toast(n.text);phoneAlert(n.text,n.link==="formations"?"#formations":n.link==="messages"?"#contact":"#accueil","n-"+n.id)}}
     });
     // son : à chaque nouvelle notification, et une fois à la connexion s'il y en a de non lues
     if(fresh||(notifFirst&&notifs.some(n=>!n.read)))notifSound();

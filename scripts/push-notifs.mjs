@@ -64,4 +64,5 @@ for (const d of todo) {
 
 const recent = snap.docs.filter(d => (Number(d.data().createdAt) || 0) > newest - 120000).map(d => d.id).slice(-300);
 await stateRef.set({ lastAt: newest, sentIds: recent });
-console.log(todo.length + " notification(s) à traiter · " + sent + " envoi(s) · " + removed + " appareil(s) retiré(s)");
+const nTok = (await db.collection("pushTokens").count().get()).data().count;
+console.log(nTok + " appareil(s) inscrit(s) · " + todo.length + " notification(s) à traiter · " + sent + " envoi(s) · " + removed + " appareil(s) retiré(s)");
