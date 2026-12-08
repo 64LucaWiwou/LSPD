@@ -3,9 +3,11 @@
   "short_name": "LSPD",
   "description": "Intranet du Los Santos Police Department",
   "lang": "fr",
-  "start_url": "./",
+  "id": "./",
+  "start_url": "./#accueil",
   "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#070a12",
   "theme_color": "#0f1d3b",
   "icons": [

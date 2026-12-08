@@ -2278,10 +2278,34 @@ let swReg=null,installEvt=null,pushBusy=false;
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
 if("serviceWorker" in navigator&&!isFramed&&location.protocol==="https:")
   navigator.serviceWorker.register("sw.js").then(r=>{swReg=r}).catch(e=>console.warn("service worker",e));
-addEventListener("beforeinstallprompt",ev=>{ev.preventDefault();installEvt=ev;renderInstallBanner()});
-addEventListener("appinstalled",()=>{installEvt=null;lsSet("lspd-install","done");renderInstallBanner();toast("Application installée sur l'écran d'accueil")});
+addEventListener("beforeinstallprompt",ev=>{ev.preventDefault();installEvt=ev;renderInstallBanner();renderInstallCta();if(view==="profil")renderPushPanel()});
+addEventListener("appinstalled",()=>{installEvt=null;lsSet("lspd-install","done");renderInstallBanner();renderInstallCta();toast("Application installée sur l'écran d'accueil")});
+setTimeout(renderInstallCta,0);
+// guide d'installation pour chaque téléphone (quand le navigateur ne propose pas de bouton direct)
+function installHelp(){
+  const ios=isIOS(),android=/android/i.test(navigator.userAgent),samsung=/samsungbrowser/i.test(navigator.userAgent),inApp=/(FBAN|FBAV|Instagram|Discord|Snapchat|Line\/|wv\))/i.test(navigator.userAgent);
+  const steps=inApp?["Ce lien est ouvert dans une application (Discord, Instagram…), qui ne permet pas d'installer.","Touche ⋯ ou ⋮ puis « Ouvrir dans le navigateur » (Safari sur iPhone, Chrome sur Android).","Recommence depuis le navigateur."]
+    :ios?["Ouvre le site dans Safari (obligatoire sur iPhone).","Touche le bouton Partager ⬆️ en bas de l'écran.","Fais défiler et choisis « Sur l'écran d'accueil ».","Touche « Ajouter » : l'icône LSPD apparaît avec tes applis."]
+    :samsung?["Touche le menu ☰ en bas à droite.","Choisis « Ajouter la page à » puis « Écran d'accueil »."]
+    :android?["Ouvre le site dans Chrome.","Touche le menu ⋮ en haut à droite.","Choisis « Installer l'application » (ou « Ajouter à l'écran d'accueil »).","Confirme : l'icône LSPD apparaît avec tes applis."]
+    :["Dans Chrome ou Edge, clique sur l'icône d'installation à droite de la barre d'adresse (un écran avec une flèche).","Ou ouvre le menu ⋮ puis « Installer LSPD »."];
+  const box=el("div",{class:"lightbox install-help",role:"dialog","aria-modal":"true","aria-label":"Installer l'application",tabindex:"-1",onclick:ev=>{if(ev.target===box)box.remove()}},
+    el("div",{class:"ih-card"},el("img",{src:"icons/icon-192.png",alt:""}),el("h3",{},"Installer LSPD"),
+      el("ol",{},steps.map(t=>el("li",{},t))),
+      el("p",{class:"sup-line"},"Une fois installée, ouvre LSPD depuis son icône : le site s'ouvre en plein écran et peut t'envoyer des notifications."),
+      el("button",{type:"button",class:"primary",onclick:()=>box.remove()},"Compris")));
+  box.addEventListener("keydown",ev=>{if(ev.key==="Escape")box.remove()});
+  document.body.append(box);box.focus();
+}
+function renderInstallCta(){
+  const b=$("#install-cta");if(!b)return;
+  b.hidden=isFramed||isStandalone()||!(isPhone()||installEvt);
+  b.textContent=isPhone()?"📲 Installer l'application sur ce téléphone":"💻 Installer l'application sur cet ordinateur";
+}
+$("#install-cta")&&$("#install-cta").addEventListener("click",()=>installApp());
 async function installApp(){
-  if(!installEvt)return;installEvt.prompt();
+  if(!installEvt){installHelp();return}
+  installEvt.prompt();
   try{const c=await installEvt.userChoice;if(c&&c.outcome==="accepted")lsSet("lspd-install","done")}catch(e){}
   installEvt=null;renderInstallBanner();
 }
@@ -2303,7 +2327,7 @@ function renderInstallBanner(){
   const how=isIOS()?"Touche ⬆️ Partager puis « Sur l'écran d'accueil »."
     :installEvt?"Ouvre le site comme une application, avec des notifications.":"Menu ⋮ du navigateur puis « Ajouter à l'écran d'accueil ».";
   b.replaceChildren(el("img",{src:"icons/icon-192.png",alt:""}),el("div",{class:"ib-txt"},el("b",{},"Ajouter LSPD à l'écran d'accueil"),el("span",{},how)),
-    el("div",{class:"ib-act"},installEvt?el("button",{type:"button",class:"primary small",onclick:installApp},"Installer"):null,later,
+    el("div",{class:"ib-act"},el("button",{type:"button",class:"primary small",onclick:installApp},installEvt?"Installer":"Comment faire ?"),later,
       el("button",{type:"button",class:"x",title:"Ne plus proposer","aria-label":"Ne plus proposer",onclick:()=>{lsSet("lspd-install","never");renderInstallBanner()}},"✕")));
 }
 // notification dans le centre de notifications du téléphone/ordinateur quand le site est ouvert en arrière-plan
@@ -2352,8 +2376,7 @@ function renderPushPanel(){
   p.replaceChildren(...[el("h3",{},"Application et notifications sur cet appareil"),
     el("p",{class:"sup-line",style:"margin:-4px 0 10px"},"Facultatif. Installe le site sur l'écran d'accueil de ton téléphone et reçois les notifications du site (messages, mentions, demandes…) même quand il est fermé. Elles peuvent arriver avec quelques minutes de retard."),
     el("div",{class:"acc-row"},
-      isStandalone()?el("span",{class:"fchip valide"},"Appli installée"):installEvt?el("button",{type:"button",class:"small",onclick:installApp},"📲 Installer l'application"):
-        el("span",{class:"sup-line"},isIOS()?"Pour installer : ⬆️ Partager › « Sur l'écran d'accueil ».":"Pour installer : menu du navigateur › « Ajouter à l'écran d'accueil »."),
+      isStandalone()?el("span",{class:"fchip valide"},"Appli installée"):el("button",{type:"button",class:"small",onclick:installApp},"📲 Installer l'application"),
       on?el("button",{type:"button",class:"small",disabled:pushBusy,onclick:pushDisable},"🔕 Désactiver les notifications")
         :el("button",{type:"button",class:"primary small",disabled:pushBusy||blocked,onclick:pushEnable},pushBusy?"Activation…":"🔔 Activer les notifications")),
     blocked?el("p",{class:"sup-line",style:"margin-top:8px"},"Les notifications sont bloquées pour ce site : autorise-les dans les réglages du navigateur, puis reviens ici."):null,
@@ -2429,6 +2452,10 @@ function renderAccueil(){
       .map(({f,b})=>el("button",{type:"button",class:"hc-row",onclick:()=>openBulletin(f.id,b.id)},el("span",{},"📌 "+b.title),el("small",{},f.label+" · "+relTime(b.updatedAt||b.createdAt))));
     cards.push(card("🎓","Mes formations",rows([...sal,...bul],"Aucun message ni bulletin récent."),["#formations","Ouvrir"]));
   }
+  // application : proposée à tout le monde sur téléphone tant qu'elle n'est pas installée
+  if(isPhone()&&!isStandalone()&&!isFramed)cards.push(card("📲","Application LSPD",el("div",{class:"hc-list"},
+    el("p",{class:"hc-empty"},"Installe LSPD sur ton téléphone : icône sur l'écran d'accueil, plein écran et notifications."),
+    el("button",{type:"button",class:"primary",onclick:installApp},installEvt?"Installer maintenant":"Comment installer ?")),null));
   // mes demandes
   const myReq=a?requests.filter(x=>x.agentId===a.id&&x.status==="pending"):[];
   if(myReq.length)cards.push(card("📝","Mes demandes en attente",rows(myReq.map(x=>el("div",{class:"hc-row"},el("span",{},"Formation "+fLabel(x.formation)),el("small",{},relTime(x.createdAt)))),""),["#fiche","Ma fiche"]));

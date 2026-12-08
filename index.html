@@ -30,7 +30,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/site.css?v=20261208e">
+<link rel="stylesheet" href="css/site.css?v=20261208f">
 </head>
 <body>
 
@@ -72,6 +72,7 @@
     <div class="field"><label for="l-pw">Mot de passe</label><input id="l-pw" type="password" autocomplete="current-password" required maxlength="64"></div>
     <button class="primary" type="submit" id="l-btn" disabled>Chargement…</button>
     <p class="form-err" id="l-err" role="alert"></p>
+    <button type="button" class="install-cta" id="install-cta" hidden>📲 Installer l'application sur ce téléphone</button>
     <div class="layout-pick">
       <span class="lbl">Affichage</span>
       <div class="layout-opts" role="group" aria-label="Version d'affichage">
@@ -292,6 +293,6 @@ if(window.top!==window.self&&!okFrame){document.documentElement.style.display="n
 })();
 </script>
 
-<script type="module" src="js/app.js?v=20261208b"></script>
+<script type="module" src="js/app.js?v=20261208c"></script>
 </body>
 </html>

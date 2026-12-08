@@ -1,7 +1,20 @@
 // Service worker du site LSPD : permet d'installer le site sur l'écran d'accueil
 // et d'afficher les notifications envoyées par GitHub Actions (Firebase Cloud Messaging).
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+const CACHE = "lspd-v1";
+self.addEventListener("install", e => {
+  self.skipWaiting();
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(["offline.html", "icons/icon-192.png"])).catch(() => {}));
+});
+self.addEventListener("activate", e => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+  await self.clients.claim();
+})()));
+
+// pages : toujours la version en ligne (jamais de vieille version en cache) ; sans réseau, une page d'attente
+self.addEventListener("fetch", e => {
+  if (e.request.mode !== "navigate") return;
+  e.respondWith(fetch(e.request).catch(async () => (await caches.match("offline.html")) || Response.error()));
+});
 
 self.addEventListener("push", e => {
   let j = {};

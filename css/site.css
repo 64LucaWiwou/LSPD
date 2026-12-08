@@ -1198,3 +1198,13 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
 .view:not([hidden]),.login:not([hidden]){animation:viewIn .5s var(--ease)}
 @keyframes viewIn{from{opacity:0;transform:translateY(12px)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* installation de l'application */
+.install-cta{width:100%;margin-top:4px;padding:11px 16px;border-radius:999px;font-weight:700;background:rgba(224,180,74,.12);color:var(--gold);border:1px solid rgba(224,180,74,.5)}
+.install-cta[hidden]{display:none}
+.install-help{cursor:default}
+.ih-card{max-width:420px;width:100%;background:#141a28;border:1px solid var(--stroke);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:left}
+.ih-card img{width:72px;height:72px;border-radius:18px}
+.ih-card h3{margin:0}
+.ih-card ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px;align-self:stretch;line-height:1.45}
+.ih-card .sup-line{text-align:center}
