@@ -1633,7 +1633,7 @@ function ppaWho(){
 }
 const ppaKeyOf=p=>p.agentId?"a:"+p.agentId:"c:"+normName(p.name);
 const ppaOf=w=>ppas.filter(p=>ppaKeyOf(p)===ppaKeyOf(w)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
-const fmtScore=p=>String(p.score).replace(".",",")+"/"+p.max;
+const fmtScore=p=>p.manual?"ajouté sans test":String(p.score).replace(".",",")+"/"+p.max;
 function ppaLine(p){
   return el("li",{class:"entry "+(p.result==="ok"?"ppa-ok":"ppa-ko")},
     el("span",{class:"tag"},p.result==="ok"?"Délivré":"Refusé"),
@@ -1706,6 +1706,16 @@ function updatePpaSave(){
   t.textContent=msg;b.disabled=!can||!perm("ppa");
   const sw=$("#ppa-serial-wrap");if(sw)sw.hidden=!(can&&w.type==="civil"&&r.ok);
   const aw=$("#ppa-also-wrap");if(aw)aw.hidden=!(can&&w.type==="agent");
+}
+// PPA réussi ajouté à la main (par ex. après une suppression par erreur), sans repasser le questionnaire
+async function addManualPpa(row,u){
+  if(!perm("ppa"))return;
+  if(!u.ppaArm){u.ppaArm=true;renderCivils();return}
+  u.ppaArm=false;
+  const isAg=row.kind==="agent";
+  const d={type:isAg?"agent":"civil",agentId:isAg?row.agentId:null,name:row.name,job:"",examiner:me.name||me.id,date:today(),
+    score:0,max:0,result:"ok",elim:false,answers:[],manual:true,createdAt:Date.now(),by:me.id,byName:me.name||me.id};
+  try{await db.collection("ppa").add(d);toast("PPA valide enregistré pour "+row.name);audit("PPA ajouté sans test",row.name)}catch(e){fail(e)}
 }
 async function savePpa(){
   if(!perm("ppa"))return;
@@ -1957,6 +1967,10 @@ function renderCivils(){
               :el("div",{class:"sup-line",style:"color:var(--bad)"},r.noPpa?"Aucun PPA enregistré pour "+who:"Dernier PPA refusé le "+fmtDate(r.last.date)),
             r.count>1?el("div",{class:"sup-line"},plural(r.count,"passage")+" au PPA"):null),
           el("div",{class:"pills"},el("span",{class:"fchip "+(r.ppaOk?"valide":"echec")},r.ppaOk?"PPA ✓":"Sans PPA valide"))),
+        !r.ppaOk&&perm("ppa")?el("div",{class:"civ-ppa-add"},
+          u.ppaArm?el("span",{class:"sup-line"},"Enregistrer un PPA réussi pour "+r.name+" sans repasser le test ?"):null,
+          el("button",{type:"button",class:"small"+(u.ppaArm?" primary":""),onclick:()=>addManualPpa(r,u)},u.ppaArm?"Oui, valider le PPA":"✓ Ajouter un PPA valide"),
+          u.ppaArm?el("button",{type:"button",class:"small",onclick:()=>{u.ppaArm=false;renderCivils()}},"Annuler"):null):null,
         el("div",{class:"checks-head",style:"padding:4px 14px 0;margin:0"},"Armes ("+ws.length+")"));
       if(!ws.length)card.append(el("p",{class:"empty-entries"},"Aucun numéro de série enregistré."));
       else card.append(el("ul",{class:"entries"},ws.map(w=>el("li",{class:"entry serial"},el("span",{class:"tag"},"N° série"),
