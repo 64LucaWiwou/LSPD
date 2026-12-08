@@ -880,7 +880,7 @@ async function setStatus(a,sid){
 async function renameAgent(a,v){
   if(!perm("edit"))return;
   const n=String(v||"").trim().replace(/\s+/g," ");
-  if(n===a.name)return;
+  if(n===a.name){toast("Le nom est déjà « "+n+" » : rien à enregistrer.");return}
   if(n.length<2){toast("Le nom doit faire au moins 2 caractères.");return}
   if(agents.some(x=>x.id!==a.id&&normName(x.name)===normName(n))){toast("Un agent s'appelle déjà "+n+".");return}
   try{
@@ -895,14 +895,14 @@ async function setMatricule(a,v){
   const m=String(v||"").trim();
   const other=m&&agents.find(x=>x.id!==a.id&&String(x.matricule||"").toLowerCase()===m.toLowerCase());
   if(other){toast("Le matricule "+m+" est déjà utilisé par "+other.name+".");return}
-  if((a.matricule||"")===m)return;
+  if(String(a.matricule??"")===m){toast(m?"Le matricule "+m+" est déjà enregistré pour "+a.name+".":"Aucun matricule à enregistrer.");return}
   try{await db.doc("agents/"+a.id).update({matricule:m||null});toast(m?"Matricule de "+a.name+" : "+m:"Matricule retiré pour "+a.name);audit("Matricule modifié",a.name+" : "+(m||"retiré"))}catch(e){fail(e)}
 }
 async function setJoined(a,v){
   if(!perm("edit"))return;
   v=String(v||"").trim();
   if(v&&!/^\d{4}-\d{2}-\d{2}$/.test(v)){toast("Date invalide.");return}
-  if((a.joinedAt||"")===v)return;
+  if((a.joinedAt||"")===v){toast(v?"Cette date d'entrée est déjà enregistrée.":"Choisis une date d'entrée avant d'enregistrer.");return}
   try{await db.doc("agents/"+a.id).update({joinedAt:v||null});toast(v?a.name+" : entrée au LSPD le "+fmtDate(v):"Date d'entrée retirée pour "+a.name);audit("Date d'entrée modifiée",a.name+" : "+(v?fmtDate(v):"retirée"))}catch(e){fail(e)}
 }
 async function setSupervisor(a,sid){
