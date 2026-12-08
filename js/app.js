@@ -140,7 +140,7 @@ const GRADES=[
   {id:"capitaine",label:"Capitaine",chev:3,next:"Commandant"},
   {id:"commandant",label:"Commandant",chev:3,next:null},
 ];
-const STATUS=[{id:"promu",label:"Montée en grade"},{id:"attente",label:"En attente"},{id:"refuse",label:"Refusé"}];
+const STATUS=[{id:"promu",label:"Montée en grade"},{id:"valide",label:"Validé"},{id:"attente",label:"En attente"},{id:"refuse",label:"Refusé"}];
 const PERMS=[
   {id:"admin",label:"Panel administration",desc:"Gérer les comptes et les permissions, les formations et les blâmes"},
   {id:"edit",label:"Modifier les fiches",desc:"Notes, statut, grade et critères de tous les agents"},
@@ -707,7 +707,7 @@ function agentDetail(a,ctx,f){
     sec1.append(box);
   }
   const stBox=el("div",{class:"status",role:"group","aria-label":"Statut de montée en grade"},el("span",{class:"lbl"},"Statut"));
-  STATUS.filter(o=>o.id!=="promu").forEach(o=>stBox.append(el("button",{type:"button","data-s":o.id,"aria-pressed":String(a.status===o.id),disabled:!canWrite,onclick:()=>setStatus(a,o.id)},o.label)));
+  ["valide","attente","refuse"].map(id=>STATUS.find(x=>x.id===id)).forEach(o=>stBox.append(el("button",{type:"button","data-s":o.id,"aria-pressed":String(a.status===o.id),disabled:!canWrite,onclick:()=>setStatus(a,o.id)},o.label)));
   if(g&&g.next){
     const nextG=GRADES[gIdx(a.grade)+1],okP=canPromote(a);
     stBox.append(el("button",{type:"button",class:"promo"+(s.confirmPromo?" confirm":""),disabled:!okP,

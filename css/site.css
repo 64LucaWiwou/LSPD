@@ -165,11 +165,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .status button{font-size:.8rem;padding:5px 10px;border-radius:999px}
 .status button:disabled{opacity:.45}
 .status button[aria-pressed="true"]:disabled{opacity:1}
-.status button[aria-pressed="true"][data-s="promu"]{background:var(--good);border-color:var(--good);color:#fff}
+.status button[aria-pressed="true"][data-s="promu"],.status button[aria-pressed="true"][data-s="valide"]{background:var(--good);border-color:var(--good);color:#fff}
 .status button[aria-pressed="true"][data-s="attente"]{background:var(--warn);border-color:var(--warn);color:#1d1503}
 .status button[aria-pressed="true"][data-s="refuse"]{background:var(--bad);border-color:var(--bad);color:#fff}
 .st-pill{font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;font-weight:700;padding:2px 7px;border-radius:4px;display:inline-block;margin-top:3px}
-.st-pill.promu{background:var(--good-soft);color:var(--good)}
+.st-pill.promu,.st-pill.valide{background:var(--good-soft);color:var(--good)}
 .st-pill.attente{background:var(--warn-soft);color:var(--warn-fg)}
 .st-pill.refuse{background:var(--bad-soft);color:var(--bad)}
 .ro{display:inline-flex;align-items:center;gap:6px;font-family:var(--f-mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:var(--surface)}
