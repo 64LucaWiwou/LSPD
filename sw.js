@@ -25,7 +25,7 @@ self.addEventListener("push", e => {
   const link = d.link || (j.fcmOptions && j.fcmOptions.link) || "./";
   e.waitUntil(self.registration.showNotification(title, {
     body, icon: "icons/icon-192.png", badge: "icons/badge-96.png",
-    tag: d.tag || undefined, renotify: !!d.tag, data: { link }
+    tag: d.tag || undefined, renotify: false, data: { link }
   }));
 });
 

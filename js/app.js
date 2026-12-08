@@ -2354,7 +2354,9 @@ function renderInstallBanner(){
 // (l'appli fermée, c'est GitHub Actions qui envoie, avec un peu de retard)
 async function phoneAlert(body,link,tag){
   try{
-    if(!("Notification" in window)||Notification.permission!=="granted"||!document.hidden)return;
+    if(!("Notification" in window)||Notification.permission!=="granted")return;
+    // sur téléphone (ou appli installée) : toujours dans le centre de notifications ; sur ordinateur : seulement si le site est en arrière-plan
+    if(!document.hidden&&!isPhone()&&!isStandalone())return;
     const reg=swReg||(navigator.serviceWorker&&await navigator.serviceWorker.getRegistration());
     const opt={body:String(body).slice(0,240),icon:"icons/icon-192.png",badge:"icons/badge-96.png",tag:tag||undefined,data:{link:link||"./"}};
     if(reg&&reg.showNotification)await reg.showNotification("LSPD — Centre de commandement",opt);
