@@ -1227,3 +1227,19 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
 .flash-edit textarea{width:100%;box-sizing:border-box}
 
 .civ-ppa-add{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 14px 10px}
+
+/* bloc-notes des opérations */
+.op-list{display:flex;flex-direction:column;gap:12px;margin-bottom:24px}
+.op-card{margin:0;padding:0;overflow:hidden}
+.op-card.open{border-color:rgba(224,180,74,.45)}
+.op-head{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;text-align:left;padding:14px 18px;background:none;border:0;border-radius:0;color:var(--fg);font:inherit;min-height:0}
+.op-title{font-weight:700;font-size:1.05rem}
+.op-meta{font-size:.8rem;color:var(--muted)}
+.op-body{padding:0 18px 14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.op-imgs{padding:0 18px 14px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.op-imgs .msg-img img{height:140px}
+.op-act{padding:0 18px 14px}
+.op-edit{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.op-edit h3{margin:0}
+.op-edit textarea{min-height:200px;resize:vertical}
+.op-edit .img-pend-row{padding:0}

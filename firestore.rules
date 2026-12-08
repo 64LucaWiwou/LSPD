@@ -349,6 +349,22 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
+    // ---------- bloc-notes des opérations : tous les agents écrivent, l'auteur et les responsables modifient ----------
+    function okOp() {
+      return request.resource.data.keys().hasOnly(['title', 'place', 'body', 'imgs', 'by', 'byName', 'createdAt', 'updatedAt', 'updatedBy']) &&
+        str(request.resource.data.title, 100) && request.resource.data.title.size() > 0 &&
+        str(request.resource.data.get('place', ''), 80) && str(request.resource.data.get('body', ''), 8000) &&
+        (request.resource.data.get('imgs', null) == null || (request.resource.data.imgs is list && request.resource.data.imgs.size() <= 12)) &&
+        str(request.resource.data.get('byName', ''), 60) && str(request.resource.data.get('updatedBy', ''), 60);
+    }
+    match /ops/{id} {
+      allow read: if active() || isOwner();
+      allow create: if (active() || isOwner()) && okOp() && (isOwner() || request.resource.data.by == myLogin());
+      allow update: if (can('edit') || can('admin') || (active() && resource.data.by == myLogin())) && okOp() &&
+        request.resource.data.by == resource.data.by;
+      allow delete: if can('edit') || can('admin') || (active() && resource.data.by == myLogin());
+    }
+
     // ---------- comptes supprimés à retirer de Firebase Authentication (traité par GitHub Actions) ----------
     match /authDeletions/{uid} {
       allow read, update, delete: if false;

@@ -208,6 +208,7 @@ const TABS=[
   {id:"defcon",label:"DEFCON",can:()=>!!me},
   {id:"equipement",label:"Équipement",can:()=>!!me},
   {id:"contrats",label:"Contrats",can:()=>!!me},
+  {id:"blocnotes",label:"Bloc-notes",can:()=>!!me},
   {id:"contact",label:"Contact",can:()=>!!me},
   {id:"suggestions",label:"Suggestions",can:()=>!!me},
   {id:"admin",label:"Administration",can:()=>perm("admin"),cls:"admin"},
@@ -219,7 +220,7 @@ const GROUPS=[
   {id:"moi",label:"Moi",icon:"👤",tabs:["fiche","profil"]},
   {id:"effectifs",label:"Effectifs",icon:"👮",tabs:["registre","organigramme"]},
   {id:"formation",label:"Formations & examens",short:"Formations",icon:"🎓",tabs:["formations","ppa","rookie"]},
-  {id:"operations",label:"Opérations",icon:"🚨",tabs:["defcon","equipement","civils","contrats"]},
+  {id:"operations",label:"Opérations",icon:"🚨",tabs:["blocnotes","defcon","equipement","civils","contrats"]},
   {id:"comm",label:"Communication",short:"Messages",icon:"💬",tabs:["contact","suggestions"]},
   {id:"admin",label:"Administration",short:"Admin",icon:"⚙️",tabs:["admin"],cls:"admin"},
 ];
@@ -322,6 +323,7 @@ function renderShellCore(){
   else if(view==="contact")renderContact();
   else if(view==="suggestions")renderFeedback();
   else if(view==="contrats")renderContracts();
+  else if(view==="blocnotes")renderOps();
   else prefillExaminer(view);
   renderDefconChip();
   if(view!==lastView){lastView=view;animateView($("#v-"+view))}
@@ -2511,6 +2513,78 @@ function decorateLedes(root){
 document.documentElement.classList.toggle("ledes-open",ledesOpen());
 new MutationObserver(()=>decorateLedes($("#app"))).observe(document.getElementById("app"),{childList:true,subtree:true});
 
+
+/* ---------- Bloc-notes des opérations : infos et photos partagées entre tous les agents ---------- */
+let ops=[],opQ="",opOpen=null,opEdit=null,opSaving=false;const OP_IMG_MAX=12;
+const opCan=n=>!!me&&(perm("edit")||canFormation()||(n&&n.by===me.id));
+function opEditor(){
+  const key="op-"+(opEdit.id||"new"),rer=()=>renderOps(),tools=imgTools(key,rer);
+  const kept=opEdit.imgs||[];IMG_LIMIT[key]=OP_IMG_MAX-kept.length;
+  const ti=el("input",{id:"op-title",maxlength:"100",placeholder:"Nom de l'opération (ex. Braquage Fleeca — 08/12)","aria-label":"Titre"});ti.value=opEdit.title;ti.addEventListener("input",()=>{opEdit.title=ti.value});
+  const pl=el("input",{id:"op-place",maxlength:"80",placeholder:"Lieu (facultatif)","aria-label":"Lieu"});pl.value=opEdit.place;pl.addEventListener("input",()=>{opEdit.place=pl.value});
+  const bo=el("textarea",{id:"op-body",maxlength:"8000",rows:"10",placeholder:"Toutes les informations utiles : briefing, unités, plaques, suspects, déroulé, consignes…","aria-label":"Contenu"});
+  bo.value=opEdit.body;bo.addEventListener("input",()=>{opEdit.body=bo.value});bo.addEventListener("paste",pasteImg(key,rer));
+  const keptRow=kept.length?el("div",{class:"img-pend-row bul-kept"},kept.map((id,i)=>el("div",{class:"img-pend"},imgEl(id),
+    el("button",{type:"button",class:"x","aria-label":"Retirer cette photo",onclick:()=>{opEdit.removed=[...(opEdit.removed||[]),id];opEdit.imgs=kept.filter((_,j)=>j!==i);rer()}},"✕")))):null;
+  const n=kept.length+(pendImg[key]||[]).length;
+  return el("section",{class:"panel op-edit"},el("h3",{},opEdit.id?"Modifier la note":"Nouvelle note d'opération"),ti,pl,bo,keptRow,tools.prev,
+    el("div",{class:"acc-row"},tools.inp,el("button",{type:"button",class:"small",disabled:n>=OP_IMG_MAX||imgBusy===key,onclick:()=>tools.inp.click()},imgBusy===key?"Préparation…":"📷 Ajouter des photos"),
+      el("span",{class:"sup-line"},n+" / "+OP_IMG_MAX+" photos · Ctrl+V pour coller une capture"),el("span",{class:"grow"}),
+      el("button",{type:"button",class:"small",onclick:()=>{delete pendImg[key];opEdit=null;renderOps()}},"Annuler"),
+      el("button",{type:"button",class:"primary",disabled:opSaving,onclick:opSave},opSaving?"Enregistrement…":opEdit.id?"Enregistrer":"Publier")));
+}
+async function opSave(){
+  if(!opEdit||opSaving)return;
+  const ed=opEdit,title=ed.title.trim().replace(/\s+/g," ").slice(0,100),body=ed.body.trim().slice(0,8000),place=ed.place.trim().slice(0,80);
+  if(!title){toast("Donne un titre à la note.");$("#op-title")?.focus();return}
+  const key="op-"+(ed.id||"new");
+  opSaving=true;renderOps();
+  const by=(agentName(me.agentId)||me.name||me.id).slice(0,60);
+  try{
+    ed.imgs=ed.imgs||[];
+    while((pendImg[key]||[]).length&&ed.imgs.length<OP_IMG_MAX){ed.imgs.push(await uploadImage(pendImg[key][0]));pendImg[key].shift()}
+    if(pendImg[key]&&!pendImg[key].length)delete pendImg[key];
+    if(ed.id){await db.doc("ops/"+ed.id).update({title,body,place,imgs:[...ed.imgs],updatedAt:Date.now(),updatedBy:by});
+      (ed.removed||[]).forEach(id=>db.doc("images/"+id).delete().catch(()=>{}));toast("Note enregistrée");audit("Bloc-notes modifié",title)}
+    else{const r=await db.collection("ops").add({title,body,place,imgs:[...ed.imgs],by:me.id,byName:by,createdAt:Date.now()});opOpen=r.id;toast("Note publiée");audit("Bloc-notes : note ajoutée",title)}
+    opEdit=null;delete pendImg[key];
+  }catch(e){fail(e)}
+  opSaving=false;renderOps();
+}
+function opDelete(n){
+  if(!opCan(n))return;
+  undoable("Note « "+n.title+" » supprimée",n.id,async()=>{await db.doc("ops/"+n.id).delete();(n.imgs||[]).forEach(id=>db.doc("images/"+id).delete().catch(()=>{}));audit("Bloc-notes : note supprimée",n.title)});
+}
+function renderOps(){
+  const root=$("#v-blocnotes");if(!root)return;
+  const q=normName(opQ);
+  const list=ops.filter(notDel).filter(n=>!q||normName(n.title+" "+(n.place||"")+" "+(n.body||"")+" "+(n.byName||"")).includes(q))
+    .sort((a,b)=>(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0));
+  keepFocus(()=>{
+    root.replaceChildren(...[
+      el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Opérations"),el("h2",{},"Bloc-notes"),
+        el("p",{class:"lede"},"Les informations et photos des grosses opérations, partagées avec tous les agents. Chacun peut ajouter une note ; son auteur et les responsables peuvent la modifier.")),
+        el("div",{class:"stats"},el("div",{class:"stat"},el("b",{},String(ops.length)),el("span",{},"Notes")))),
+      (()=>{const qi=el("input",{type:"search",id:"op-q",placeholder:"Rechercher une opération, un lieu, un mot…","aria-label":"Rechercher dans le bloc-notes"});qi.value=opQ;
+        qi.addEventListener("input",()=>{opQ=qi.value;renderOps()});
+        return el("div",{class:"toolbar"},qi,opEdit?null:el("button",{type:"button",class:"primary",onclick:()=>{delete pendImg["op-new"];opEdit={id:null,title:"",place:"",body:"",imgs:[]};renderOps();setTimeout(()=>$("#op-title")?.focus(),0)}},"+ Nouvelle note"))})(),
+      opEdit&&!opEdit.id?opEditor():null,
+      list.length?el("div",{class:"op-list"},list.map(n=>{
+        if(opEdit&&opEdit.id===n.id)return opEditor();
+        const open=opOpen===n.id;
+        return el("article",{class:"panel op-card"+(open?" open":""),"data-id":n.id},
+          el("button",{type:"button",class:"op-head","aria-expanded":String(open),onclick:()=>{opOpen=open?null:n.id;renderOps()}},
+            el("span",{class:"op-title"},"📝 "+n.title),
+            el("span",{class:"op-meta"},(n.place?"📍 "+n.place+" · ":"")+(n.byName||"")+" · "+fmtDateTime(n.updatedAt||n.createdAt)+((n.imgs||[]).length?" · 🖼 "+n.imgs.length:"")+(n.updatedBy&&n.updatedBy!==n.byName?" · modifié par "+n.updatedBy:""))),
+          open?el("div",{class:"op-body"},n.body||""):null,
+          open&&(n.imgs||[]).length?el("div",{class:"bul-imgs op-imgs"},n.imgs.map(id=>imgEl(id))):null,
+          open&&opCan(n)?el("div",{class:"acc-row op-act"},
+            el("button",{type:"button",class:"small",onclick:()=>{delete pendImg["op-"+n.id];opEdit={id:n.id,title:n.title||"",place:n.place||"",body:n.body||"",imgs:[...(n.imgs||[])]};renderOps()}},"Modifier"),
+            el("button",{type:"button",class:"small danger",onclick:()=>opDelete(n)},"Supprimer")):null);
+      })):el("div",{class:"state"},q?"Aucune note ne correspond à cette recherche.":"Aucune note pour l'instant. Ajoute la première avec « + Nouvelle note ».")].filter(Boolean));
+  });
+}
+
 /* ---------- Accueil : tout ce qui compte dès l'arrivée ---------- */
 function renderAccueil(){
   const root=$("#v-accueil");if(!root)return;
@@ -2656,7 +2730,7 @@ async function pickImg(key,files,rerender){
   for(const f of files.slice(0,room)){
     try{
       if(/^video\//.test(f.type)){
-        if(key.startsWith("bul-"))throw new Error("Les vidéos ne sont pas possibles dans les bulletins.");
+        if(key.startsWith("bul-")||key.startsWith("op-"))throw new Error("Les vidéos ne sont pas possibles ici : seulement des photos.");
         if(f.size>VID_MAX)throw new Error("Vidéo trop lourde : "+(f.size/1048576).toFixed(1)+" Mo (8 Mo maximum, environ 30 secondes).");
         (pendImg[key]=pendImg[key]||[]).push({file:f,name:f.name,size:f.size,url:URL.createObjectURL(f)});
       }else(pendImg[key]=pendImg[key]||[]).push(await compressImage(f));
@@ -2665,12 +2739,12 @@ async function pickImg(key,files,rerender){
   imgBusy=null;rerender();
 }
 function imgTools(key,rerender){
-  const inp=el("input",{type:"file",accept:key.startsWith("bul-")?"image/*":"image/*,video/*",multiple:true,hidden:true,onchange:ev=>pickImg(key,ev.target.files,rerender)});
+  const inp=el("input",{type:"file",accept:key.startsWith("bul-")||key.startsWith("op-")?"image/*":"image/*,video/*",multiple:true,hidden:true,onchange:ev=>pickImg(key,ev.target.files,rerender)});
   const list=pendImg[key]||[];
   const btn=el("button",{type:"button",class:"ct-emo-btn",title:"Joindre des photos ou vidéos (plusieurs possibles)","aria-label":"Joindre des photos ou des vidéos",disabled:imgBusy===key,onclick:()=>inp.click()},imgBusy===key?"…":"📷");
   const prev=list.length?el("div",{class:"img-pend-row"},list.map((src,i)=>el("div",{class:"img-pend"},isVid(src)?el("div",{class:"vid-pend"},el("video",{src:src.url,muted:true,playsinline:true,preload:"metadata"}),el("span",{},"🎬 "+(src.size/1048576).toFixed(1)+" Mo")):el("img",{src,alt:"Image "+(i+1)+" à envoyer"}),
     el("button",{type:"button",class:"x","aria-label":"Retirer l'image "+(i+1),onclick:()=>{list.splice(i,1);if(!list.length)delete pendImg[key];rerender()}},"✕"))),
-    key.startsWith("bul-")?null:el("span",{class:"sup-line"},plural(list.length,"pièce jointe","pièces jointes")+" · "+IMG_MAX+" max")):null;
+    key.startsWith("bul-")||key.startsWith("op-")?null:el("span",{class:"sup-line"},plural(list.length,"pièce jointe","pièces jointes")+" · "+IMG_MAX+" max")):null;
   return {inp,btn,prev};
 }
 function pasteImg(key,rerender){return ev=>{const fs=[...(ev.clipboardData?.items||[])].filter(x=>x.type.startsWith("image/")).map(x=>x.getAsFile());if(fs.length){ev.preventDefault();pickImg(key,fs,rerender)}}}
@@ -3658,6 +3732,7 @@ async function runImport(){
   [["entries",j.entries],["blames",j.blames],["ppa",j.ppa],["requests",j.requests||[]]].forEach(([c,l])=>l.forEach(x=>ops.push([c+"/"+x.id,strip(x)])));
   Object.entries(j.civils).forEach(([k,v])=>ops.push(["civils/"+k,v]));
   if(Array.isArray(j.contracts))j.contracts.forEach(x=>ops.push(["contracts/"+x.id,strip(x)]));
+  if(Array.isArray(j.ops))j.ops.filter(x=>x&&typeof x.id==="string"&&/^[A-Za-z0-9_-]{1,60}$/.test(x.id)&&typeof x.title==="string").forEach(x=>ops.push(["ops/"+x.id,strip(x)]));
   // bulletins des formations
   if(j.bulletinItems&&typeof j.bulletinItems==="object")Object.entries(j.bulletinItems).forEach(([f,l])=>{if(/^[A-Za-z0-9_-]{1,40}$/.test(f)&&Array.isArray(l))l.filter(x=>x&&typeof x.id==="string"&&/^[A-Za-z0-9_-]{1,60}$/.test(x.id)&&typeof x.title==="string").forEach(x=>ops.push(["bulletins/"+f+"/items/"+x.id,strip(x)]))});
   // suggestions : on remet seulement celles qui ont disparu (les votes et réponses en cours ne sont pas écrasés)
@@ -3704,7 +3779,7 @@ async function downloadBackup(){
   const stamp=now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate())+"_"+pad(now.getHours())+"h"+pad(now.getMinutes());
   const clean=o=>JSON.parse(JSON.stringify(o,(k,v)=>v&&typeof v.toMillis==="function"?new Date(v.toMillis()).toISOString():v));
   const data={site:"LSPD — Centre de commandement",version:1,exportedAt:now.toISOString(),exportedBy:me.name||me.id,
-    agents,entries,blames,criteria,ppa:ppas,civils,requests,config:{...cfg,defconState},contracts,feedback,bulletinItems:Object.fromEntries(Object.entries(bulItems).filter(([k,v])=>v.length)),
+    agents,entries,blames,criteria,ppa:ppas,civils,requests,config:{...cfg,defconState},contracts,feedback,ops,bulletinItems:Object.fromEntries(Object.entries(bulItems).filter(([k,v])=>v.length)),
     accounts:accounts.map(a=>({id:a.id,name:a.name,agentId:a.agentId||null,perms:a.perms||{},disabled:!!a.disabled,coowner:!!a.coowner,owner:!!a.owner,mustChange:!!a.mustChange,createdAt:a.createdAt||null})),
     audit:isOwner?audits:undefined};
   const blob=new Blob([JSON.stringify(clean(data),null,2)],{type:"application/json"});
@@ -4243,6 +4318,7 @@ function startListeners(){
     FORMATIONS=[...BASE_FORMATIONS,...cfg.formations.filter(f=>f&&f.id&&f.label)];
     refreshExams();renderShell();
   },e=>console.error(e)));
+  unsubs.push(db.latest("ops","createdAt",300).onSnapshot(s=>{ops=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("feedback").onSnapshot(s=>{feedback=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("requests").onSnapshot(s=>{requests=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("entries").onSnapshot(s=>{entries=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>toast("Impossible de charger les notes.")));
