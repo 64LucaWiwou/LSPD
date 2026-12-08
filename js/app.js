@@ -122,7 +122,11 @@ const db={
   }),
   collection:p=>({
     add:d=>tracked(addDoc(collection(fs,p),d)),
-    onSnapshot:(cb,err)=>onSnapshot(collection(fs,p),s=>cb({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:s.metadata}),e=>{netErr(e);if(err)err(e);else console.error(e)}),
+    // includeMetadataChanges : sans lui, Firebase ne prévient jamais quand les données en cache sont confirmées par le serveur
+    // (fromCache reste vrai et les actions qui attendent des données à jour ne se lancent pas)
+    onSnapshot:(cb,err)=>{let fc=null;return onSnapshot(collection(fs,p),{includeMetadataChanges:true},s=>{
+      if(fc===s.metadata.fromCache&&!s.docChanges().length)return;fc=s.metadata.fromCache;
+      cb({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:s.metadata})},e=>{netErr(e);if(err)err(e);else console.error(e)})},
   }),
 };
 
