@@ -2793,6 +2793,16 @@ function syncFchat(){
 // Formation « Gang and Narcotics Division » : bulletins partagés entre tous ses inscrits, sans rien cocher.
 // Activé une seule fois, depuis le navigateur d'un administrateur (on peut toujours le désactiver ensuite dans l'administration).
 let gndAutoBusy=false,gndAutoTry=0;
+async function createSwat(){
+  if(FORMATIONS.some(f=>/\bswat\b/.test(normName(f.label)))){toast("L'unité SWAT existe déjà.");return}
+  const g={id:"x"+Date.now().toString(36),label:"SWAT"};
+  try{
+    await db.doc("config/formations").set({items:[...cfg.formations,g]});
+    await db.doc("config/fcollab").set({items:[...(cfg.fcollab||[]).filter(x=>FORMATIONS.some(y=>y.id===x)),g.id]});
+    await db.doc("config/bulletins").set({items:[...(cfg.bulletins||[]).filter(x=>FORMATIONS.some(y=>y.id===x)),g.id]});
+    lsSet("lspd-swat-made","done");audit("Formation créée","SWAT");toast("Unité SWAT créée : inscris maintenant les agents dans la formation SWAT.");
+  }catch(e){console.error(e);toast("Création de l'unité SWAT refusée par Firebase : vérifie que les dernières règles sont publiées.")}
+}
 async function gndAutoCollab(){
   if(gndAutoBusy||!canFormation()||!loaded.cfg||Date.now()-gndAutoTry<300000)return;
   // la formation SWAT est créée une seule fois si elle n'existe pas encore
@@ -3880,6 +3890,7 @@ function renderFAdmin(){
           el("span",{class:"fc-adm-sw"},el("small",{},"Salon"),sw(on,"Salon de la formation "+x.label,()=>setFcEnabled(x.id,!on))),
           el("span",{class:"fc-adm-sw"},el("small",{},"Bulletins"),sw((cfg.bulletins||[]).includes(x.id),"Bulletins de la formation "+x.label,()=>setBulEnabled(x.id,!(cfg.bulletins||[]).includes(x.id)))),
           el("span",{class:"fc-adm-sw",title:"Tous les inscrits peuvent écrire, modifier et supprimer les bulletins, et supprimer les messages du salon"},el("small",{},"Inscrits : tout gérer"),sw((cfg.fcollab||[]).includes(x.id),"Gestion partagée de la formation "+x.label,()=>setFcCollab(x.id,!(cfg.fcollab||[]).includes(x.id)))))}))));
+    if(!FORMATIONS.some(f=>/\bswat\b/.test(normName(f.label))))box.append(el("div",{class:"acc-row"},el("span",{class:"sup-line"},"L'unité SWAT n'existe pas encore : un clic la crée avec son salon, ses bulletins et la gestion partagée (comme la GND)."),el("span",{class:"grow"}),el("button",{type:"button",class:"primary",onclick:createSwat},"Créer l'unité SWAT")));
     box.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation.",ph:"Ajouter un module…"},true));
     if(isCustomF(fd.id))box.append(el("div",{class:"acc-row"},el("span",{class:"sup-line"},"Formation créée par l'administration · "+plural(agents.filter(a=>(a.formations||{})[fd.id]).length,"inscrit")),el("span",{class:"grow"}),
       el("button",{type:"button",class:"x"+(fDelArmed===fd.id?" confirm":""),onclick:()=>delFormation(fd.id)},fDelArmed===fd.id?"Confirmer : supprimer « "+fd.label+" » et ses inscriptions":"Supprimer la formation "+fd.label)));
