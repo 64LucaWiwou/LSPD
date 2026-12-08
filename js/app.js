@@ -2756,7 +2756,9 @@ const fcEnabled=f=>!(cfg.fchat||[]).includes(f);
 const bulEnabled=f=>(cfg.bulletins||[]).includes(f)||isGnd(f);
 // gestion partagée : tous les inscrits de la formation gèrent les bulletins et la modération du salon
 // la formation Gang and Narcotics Division est toujours en gestion partagée
-const isGnd=f=>{const x=FORMATIONS.find(y=>y.id===f);return!!x&&/gang.*narcotic|\bgnd\b/.test(normName(x.label))};
+// unités en gestion partagée permanente (salon, bulletins, tout le monde gère) : GND et SWAT
+const SHARED_RX=/gang.*narcotic|\bgnd\b|\bswat\b/;
+const isGnd=f=>{const x=FORMATIONS.find(y=>y.id===f);return!!x&&SHARED_RX.test(normName(x.label))};
 const fcCollab=f=>(cfg.fcollab||[]).includes(f)||isGnd(f);
 const bulCan=f=>canFormation()||(fcCollab(f)&&!!me&&!!me.agentId&&fcMember(f));
 const fcMember=f=>{if(!me)return false;if(canFormation())return true;const a=me.agentId&&agents.find(x=>x.id===me.agentId);return!!(a&&(a.formations||{})[f])};
@@ -2792,17 +2794,24 @@ function syncFchat(){
 // Activé une seule fois, depuis le navigateur d'un administrateur (on peut toujours le désactiver ensuite dans l'administration).
 let gndAutoBusy=false,gndAutoTry=0;
 async function gndAutoCollab(){
-  if(gndAutoBusy||!canFormation()||!loaded.cfg||lsGet("lspd-gnd-auto")==="done"||Date.now()-gndAutoTry<300000)return;
-  const g=FORMATIONS.find(f=>/gang.*narcotic|\bgnd\b/.test(normName(f.label)));
-  if(!g)return;
-  const hasC=(cfg.fcollab||[]).includes(g.id),hasB=(cfg.bulletins||[]).includes(g.id);
-  if(hasC&&hasB){lsSet("lspd-gnd-auto","done");return}
+  if(gndAutoBusy||!canFormation()||!loaded.cfg||Date.now()-gndAutoTry<300000)return;
+  // la formation SWAT est créée une seule fois si elle n'existe pas encore
+  const needSwat=!FORMATIONS.some(f=>/\bswat\b/.test(normName(f.label)))&&lsGet("lspd-swat-made")!=="done";
+  const newSwat=needSwat&&cfg.formations.length<30?{id:"x"+Date.now().toString(36),label:"SWAT"}:null;
+  const shared=[...FORMATIONS,...(newSwat?[newSwat]:[])].filter(f=>SHARED_RX.test(normName(f.label)));
+  const missC=shared.filter(g=>!(cfg.fcollab||[]).includes(g.id)),missB=shared.filter(g=>!(cfg.bulletins||[]).includes(g.id));
+  if(!needSwat&&!missC.length&&!missB.length)return;
   gndAutoBusy=true;gndAutoTry=Date.now();
   try{
-    if(!hasC)await db.doc("config/fcollab").set({items:[...(cfg.fcollab||[]).filter(x=>FORMATIONS.some(y=>y.id===x)),g.id]});
-    if(!hasB)await db.doc("config/bulletins").set({items:[...(cfg.bulletins||[]).filter(x=>FORMATIONS.some(y=>y.id===x)),g.id]});
-    lsSet("lspd-gnd-auto","done");audit("Gestion partagée activée",g.label+" (automatique)");
-  }catch(e){console.error(e);toast("Activation automatique de la gestion partagée GND refusée par Firebase : publie les dernières règles Firebase (avec « fcollab »), puis recharge la page.")}
+    if(needSwat){
+      if(newSwat){await db.doc("config/formations").set({items:[...cfg.formations,newSwat]});audit("Formation créée","SWAT (automatique)")}
+      lsSet("lspd-swat-made","done");
+    }
+    const keep=l=>(l||[]).filter(x=>shared.some(y=>y.id===x)||FORMATIONS.some(y=>y.id===x));
+    if(missC.length)await db.doc("config/fcollab").set({items:[...keep(cfg.fcollab),...missC.map(g=>g.id)]});
+    if(missB.length)await db.doc("config/bulletins").set({items:[...keep(cfg.bulletins),...missB.map(g=>g.id)]});
+    [...new Set([...missC,...missB])].forEach(g=>audit("Gestion partagée activée",g.label+" (automatique)"));
+  }catch(e){console.error(e);toast("Activation automatique de la gestion partagée (GND / SWAT) refusée par Firebase : publie les dernières règles Firebase, puis recharge la page.")}
   gndAutoBusy=false;
 }
 let gndRolesTry=0;
@@ -3863,7 +3872,7 @@ function renderFAdmin(){
     box.append(el("div",{class:"panel f-min"},el("h3",{},"Qui peut demander la formation "+fd.label+" ?"),
       el("div",{class:"acc-row"},mn,el("span",{class:"sup-line"},"Les agents de ce grade et au-dessus voient un bouton « Demander » sur leur fiche.")),
       el("p",{class:"sup-line",style:"margin-top:8px"},FORMATIONS.map(x=>x.label+" : "+fMinLabel(x.id).replace("À partir de ","dès ")).join(" · "))));
-    const sw=(on,label,fn,lock)=>el("button",{type:"button",class:"freq-sw",role:"switch","aria-checked":String(on),"aria-label":label,disabled:!!lock,title:lock?"Toujours activé pour la formation GND":"",onclick:fn},el("span",{class:"knob"}),el("span",{},on?"Activé":"Désactivé"));
+    const sw=(on,label,fn,lock)=>el("button",{type:"button",class:"freq-sw",role:"switch","aria-checked":String(on),"aria-label":label,disabled:!!lock,title:lock?"Toujours activé pour GND et SWAT":"",onclick:fn},el("span",{class:"knob"}),el("span",{},on?"Activé":"Désactivé"));
     box.append(el("div",{class:"panel f-min fc-admin"},el("h3",{},"Salons et bulletins des formations"),
       el("p",{class:"sup-line",style:"margin:-4px 0 10px"},"Visibles dans l'onglet Formations par les agents inscrits (et par les administrateurs). Salon : discussion avec texte, images, réactions et mentions @. Bulletins : informations à garder, que les formateurs publient et que l'on cite dans le salon avec #. « Inscrits : tout gérer » : chaque inscrit peut aussi écrire, modifier et supprimer les bulletins et supprimer les messages du salon. Désactiver cache l'élément sans effacer son contenu."),
       el("div",{class:"fc-adm-list"},FORMATIONS.map(x=>{const on=fcEnabled(x.id),bon=bulEnabled(x.id);
