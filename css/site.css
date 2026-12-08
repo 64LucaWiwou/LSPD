@@ -861,7 +861,7 @@ a.hc-row:hover,button.hc-row:hover{border-color:var(--stroke);background:rgba(25
 .subtab:hover{color:var(--fg)}
 .subtab[aria-current="page"]{color:#1a1405;background:var(--gold);border-color:transparent;font-weight:600}
 @media (max-width:760px){
-  .tabs{position:static}
+  .tabs{position:relative;z-index:60;top:auto}
   .tabs #tabs{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:60;max-width:none;width:100%;margin:0;border-radius:18px 18px 0 0;
     padding:6px 4px calc(6px + env(safe-area-inset-bottom));display:flex;flex-wrap:nowrap;justify-content:space-around;gap:0;background:#0d1426;border:1px solid var(--stroke);border-bottom:0;box-shadow:0 -10px 30px -10px rgba(0,0,0,.8);overflow:hidden}
   .tabs #tabs .tab.grp{flex:1 1 0;min-width:0;flex-direction:column;gap:2px;padding:6px 2px;border-radius:12px;font-size:.66rem;position:relative;text-align:center}
