@@ -1,5 +1,5 @@
 // Change automatiquement le mot de passe du compte propriétaire et l'envoie sur Discord.
-// Lancé toutes les heures par GitHub Actions (.github/workflows/rotate-owner-password.yml).
+// Lancé une fois par jour (vers 5 h) par GitHub Actions (.github/workflows/rotate-owner-password.yml).
 //
 // Secrets GitHub nécessaires (Settings > Secrets and variables > Actions) :
 //   FIREBASE_SERVICE_ACCOUNT : contenu complet du fichier JSON de la clé de compte de service Firebase
@@ -63,14 +63,14 @@ if (sent) await discord({
   username: "LSPD — Centre de commandement",
   embeds: [{
     title: "🔐 Nouveau mot de passe propriétaire",
-    description: "Valable à partir de maintenant (" + heure + ") jusqu'au prochain changement, dans environ 1 heure.",
+    description: "Valable à partir de maintenant (" + heure + ") jusqu'au prochain changement automatique, demain vers 5 h du matin.",
     color: 0xe0b44a,
     fields: [
       { name: "Compte", value: "`" + (user.email || OWNER_UID) + "`" },
       { name: "Mot de passe", value: "C'est le message juste au-dessus, envoyé seul. Sur téléphone : appui long dessus, puis « Copier le texte »." },
       { name: "Site", value: SITE_URL },
     ],
-    footer: { text: "Changement automatique toutes les heures · ne partage jamais ce salon" },
+    footer: { text: "Changement automatique chaque jour vers 5 h · ne partage jamais ce salon" },
   }],
 });
 if (!sent) fail("impossible d'envoyer le message sur Discord : le mot de passe n'a PAS été changé.");
