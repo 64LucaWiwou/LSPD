@@ -30,6 +30,18 @@ const ids = ["marie", "henri", "bravo", ...formations.map(f => f.id)];
 const rookies = agents.filter(a => a.data.grade === "rookie");
 console.log("Compte " + login + " · " + rookies.length + " rookies testés · formations : " + ids.join(", "));
 const tryW = async (label, fn) => { try { await fn(); return "OK"; } catch (e) { return "REFUSÉ (" + (e.code || e.message).toString().slice(0, 80) + ")"; } };
+for (const r of rookies.slice(0, 1)) {
+  const ref = db.doc("agents/" + r.id);
+  console.log("Sondes sur " + r.data.name + " :");
+  for (const [l, d] of [["discord", { discord: "test" }], ["acquired", { acquired: { test: true } }], ["status", { status: "x" }], ["supervisor", { supervisor: null }]])
+    console.log("   " + l + " : " + await tryW(l, () => ref.set(d, { merge: true })));
+  // détail de l'évaluation des règles (couverture de l'émulateur) pour le bloc des fiches agents
+  try {
+    const cov = await (await fetch("http://127.0.0.1:8080/emulator/v1/projects/demo-lspd:ruleCoverage")).json();
+    const lines = (cov.report || []).filter(x => x.sourcePosition && x.sourcePosition.line >= 120 && x.sourcePosition.line <= 145);
+    lines.forEach(x => console.log("   L" + x.sourcePosition.line + ":" + x.sourcePosition.column + " " + JSON.stringify((x.values || []).map(v => [v.value, v.count]))));
+  } catch (e) { console.log("couverture indisponible " + e.message); }
+}
 for (const r of rookies) {
   const ref = db.doc("agents/" + r.id);
   const res = [];
