@@ -57,17 +57,17 @@ const now = new Date();
 const heure = now.toLocaleString("fr-BE", { timeZone: "Europe/Brussels", dateStyle: "short", timeStyle: "short" });
 
 // 1) Envoi d'abord : si Discord ne répond pas, on ne change rien.
-// Le mot de passe est seul dans le texte du message : sur téléphone, appui long sur le message > « Copier le texte ».
-const sent = await discord({
+// Le mot de passe part seul dans un premier message, les détails dans un second : sur téléphone, appui long sur le message > « Copier le texte ».
+const sent = await discord({ username: "LSPD — Centre de commandement", content: pw });
+if (sent) await discord({
   username: "LSPD — Centre de commandement",
-  content: pw,
   embeds: [{
     title: "🔐 Nouveau mot de passe propriétaire",
     description: "Valable à partir de maintenant (" + heure + ") jusqu'au prochain changement, dans environ 1 heure.",
     color: 0xe0b44a,
     fields: [
       { name: "Compte", value: "`" + (user.email || OWNER_UID) + "`" },
-      { name: "Mot de passe", value: "C'est le texte juste au-dessus. Sur téléphone : appui long sur le message, puis « Copier le texte »." },
+      { name: "Mot de passe", value: "C'est le message juste au-dessus, envoyé seul. Sur téléphone : appui long dessus, puis « Copier le texte »." },
       { name: "Site", value: SITE_URL },
     ],
     footer: { text: "Changement automatique toutes les heures · ne partage jamais ce salon" },
