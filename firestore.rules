@@ -380,6 +380,17 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
+    // ---------- dispatch : un document par agent en service ; l'agent lui-même ou un dispatcheur ----------
+    match /duty/{agentId} {
+      allow read: if active() || isOwner();
+      allow create, update: if (can('dispatch') || (active() && myAgent() == agentId)) &&
+        exists(/databases/$(database)/documents/agents/$(agentId)) &&
+        request.resource.data.keys().hasOnly(['on', 'unit', 'at', 'by']) && request.resource.data.on == true &&
+        (request.resource.data.unit == null || (request.resource.data.unit is string && request.resource.data.unit.matches('^(lincoln|adam|tango|xray)_[a-z0-9]{1,20}$'))) &&
+        request.resource.data.at is number && str(request.resource.data.by, 60);
+      allow delete: if can('dispatch') || (active() && myAgent() == agentId);
+    }
+
     // ---------- bloc-notes des opérations : tous les agents écrivent, l'auteur et les responsables modifient ----------
     function okOp() {
       return request.resource.data.keys().hasOnly(['title', 'place', 'body', 'imgs', 'by', 'byName', 'createdAt', 'updatedAt', 'updatedBy']) &&

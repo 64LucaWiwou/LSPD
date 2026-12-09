@@ -150,6 +150,7 @@ const PERMS=[
   {id:"edit",label:"Modifier les fiches",desc:"Notes, statut, grade et critères de tous les agents"},
   {id:"viewAll",label:"Voir le registre",desc:"Consulter toutes les fiches, sans les modifier"},
   {id:"org",label:"Organigramme",desc:"Modifier l'organigramme : choisir qui supervise qui"},
+  {id:"dispatch",label:"Dispatch",desc:"Mettre les agents en service, former les unités et faire « clear »"},
   {id:"formateur",label:"Formateur",desc:"Inscrire n'importe quel agent en formation, cocher les modules, valider ou refuser, choisir le formateur et le rôle, traiter les demandes"},
   {id:"ppa",label:"Test PPA",desc:"Faire passer le test de port d'arme"},
   {id:"rookie",label:"Entretien Rookie",desc:"Faire passer l'entretien de recrutement"},
@@ -214,6 +215,7 @@ const TABS=[
   {id:"defcon",label:"DEFCON",can:()=>!!me},
   {id:"equipement",label:"Équipement",can:()=>!!me},
   {id:"contrats",label:"Contrats",can:()=>!!me},
+  {id:"dispatch",label:"Dispatch",can:()=>!!me},
   {id:"blocnotes",label:"Bloc-notes",can:()=>!!me},
   {id:"contact",label:"Contact",can:()=>!!me},
   {id:"suggestions",label:"Suggestions",can:()=>!!me},
@@ -226,7 +228,7 @@ const GROUPS=[
   {id:"moi",label:"Moi",icon:"👤",tabs:["fiche","profil"]},
   {id:"effectifs",label:"Effectifs",icon:"👮",tabs:["registre","organigramme"]},
   {id:"formation",label:"Formations & examens",short:"Formations",icon:"🎓",tabs:["formations","ppa","ppal","rookie"]},
-  {id:"operations",label:"Opérations",icon:"🚨",tabs:["blocnotes","defcon","equipement","civils","contrats"]},
+  {id:"operations",label:"Opérations",icon:"🚨",tabs:["dispatch","blocnotes","defcon","equipement","civils","contrats"]},
   {id:"comm",label:"Communication",short:"Messages",icon:"💬",tabs:["contact","suggestions"]},
   {id:"admin",label:"Administration",short:"Admin",icon:"⚙️",tabs:["admin"],cls:"admin"},
 ];
@@ -331,6 +333,7 @@ function renderShellCore(){
   else if(view==="suggestions")renderFeedback();
   else if(view==="contrats")renderContracts();
   else if(view==="blocnotes")renderOps();
+  else if(view==="dispatch")renderDispatch();
   else prefillExaminer(view);
   renderDefconChip();
   if(view!==lastView){lastView=view;animateView($("#v-"+view))}
@@ -2852,6 +2855,125 @@ function opDelete(n){
   if(!opCan(n))return;
   undoable("Note « "+n.title+" » supprimée",n.id,async()=>{await db.doc("ops/"+n.id).delete();(n.imgs||[]).forEach(id=>db.doc("images/"+id).delete().catch(()=>{}));audit("Bloc-notes : note supprimée",n.title)});
 }
+/* ---------- dispatch : agents en service et unités ----------
+   Un document par agent en service (duty/{agentId}) : { on, unit, at, by }.
+   Une unité n'existe que par ses membres (même identifiant « unit »). Son indicatif = type + matricule du plus haut gradé. */
+let duty=[],dspPick=new Set(),dspQ="";
+const UNITS=[{id:"lincoln",label:"Lincoln",size:1,hint:"seul"},{id:"adam",label:"Adam",size:2,hint:"à 2"},{id:"tango",label:"Tango",size:3,hint:"à 3"},{id:"xray",label:"X-Ray",size:4,hint:"à 4"}];
+const unitType=u=>UNITS.find(t=>String(u||"").startsWith(t.id+"_"));
+const canDispatch=()=>perm("dispatch")||perm("admin");
+const dutyOf=id=>duty.find(d=>d.id===id);
+const gradeRank=a=>a?GRADES.findIndex(g=>g.id===a.grade):-1;
+function unitsNow(){
+  const m=new Map();
+  duty.filter(d=>d.unit&&unitType(d.unit)&&agents.some(a=>a.id===d.id)).forEach(d=>{if(!m.has(d.unit))m.set(d.unit,[]);m.get(d.unit).push(agents.find(a=>a.id===d.id))});
+  return[...m.entries()].map(([id,mem])=>{
+    const t=unitType(id);
+    mem.sort((a,b)=>gradeRank(b)-gradeRank(a)||String(a.matricule||"zz").localeCompare(String(b.matricule||"zz"),"fr",{numeric:true})||String(a.name).localeCompare(b.name));
+    const lead=mem[0];
+    return{id,t,mem,lead,call:t.label.toUpperCase()+"-"+(lead&&lead.matricule?lead.matricule:"??"),full:mem.length>=t.size};
+  }).sort((a,b)=>UNITS.indexOf(a.t)-UNITS.indexOf(b.t)||a.call.localeCompare(b.call,"fr",{numeric:true}));
+}
+const newUnitId=t=>t+"_"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const canMove=id=>canDispatch()||(me&&me.agentId===id);
+async function dutySet(id,patch,msg){
+  if(!canMove(id))return;
+  try{await db.doc("duty/"+id).set({on:true,unit:null,at:Date.now(),by:me.name||me.id,...patch});if(msg)toast(msg)}catch(e){fail(e)}
+}
+async function dutyClear(id){
+  if(!canMove(id))return;
+  try{await db.doc("duty/"+id).delete();toast((me&&me.agentId===id?"Tu es":agentName(id)+" est")+" clear : fin de service.")}catch(e){fail(e)}
+}
+async function joinUnit(id,unitId){
+  const u=unitsNow().find(x=>x.id===unitId);
+  if(u&&u.full&&!u.mem.some(a=>a.id===id)){toast("L'unité "+u.call+" est déjà complète.");return}
+  await dutySet(id,{unit:unitId,at:(dutyOf(id)||{}).at||Date.now()},u?agentName(id)+" rejoint "+u.call:null);
+}
+async function newUnit(id,type){await dutySet(id,{unit:newUnitId(type),at:(dutyOf(id)||{}).at||Date.now()})}
+// répartition automatique des agents en service sans unité : binômes (Adam), le plus gradé avec le moins gradé ; s'il en reste un, Lincoln
+async function autoDispatch(){
+  if(!canDispatch())return;
+  const free=duty.filter(d=>!d.unit||!unitType(d.unit)).map(d=>agents.find(a=>a.id===d.id)).filter(Boolean).sort((a,b)=>gradeRank(b)-gradeRank(a));
+  if(!free.length){toast("Tous les agents en service ont déjà une unité.");return}
+  try{
+    while(free.length>=2){const hi=free.shift(),lo=free.pop(),u=newUnitId("adam");
+      await db.doc("duty/"+hi.id).set({on:true,unit:u,at:(dutyOf(hi.id)||{}).at||Date.now(),by:me.name||me.id});
+      await db.doc("duty/"+lo.id).set({on:true,unit:u,at:(dutyOf(lo.id)||{}).at||Date.now(),by:me.name||me.id})}
+    if(free.length){const a=free[0];await db.doc("duty/"+a.id).set({on:true,unit:newUnitId("lincoln"),at:(dutyOf(a.id)||{}).at||Date.now(),by:me.name||me.id})}
+    toast("Répartition faite");audit("Dispatch : répartition automatique","")
+  }catch(e){fail(e)}
+}
+async function clearAll(){
+  if(!canDispatch())return;
+  if(!dspPick.has("__all")){dspPick.add("__all");renderDispatch();setTimeout(()=>{dspPick.delete("__all");renderDispatch()},4000);return}
+  dspPick.delete("__all");
+  try{for(const d of duty)await db.doc("duty/"+d.id).delete();toast("Tout le monde est clear");audit("Dispatch : fin de service pour tous",plural(duty.length,"agent"))}catch(e){fail(e)}
+}
+async function addOnDuty(){
+  if(!canDispatch())return;
+  const ids=[...dspPick].filter(x=>x!=="__all"&&!dutyOf(x));
+  if(!ids.length){toast("Coche les agents présents.");return}
+  try{for(const id of ids)await db.doc("duty/"+id).set({on:true,unit:null,at:Date.now(),by:me.name||me.id});dspPick.clear();toast(plural(ids.length,"agent")+" en service")}catch(e){fail(e)}
+}
+function unitPicker(id,cur){
+  const sel=el("select",{"aria-label":"Unité de "+agentName(id),onchange:ev=>{const v=ev.target.value;ev.target.value="";if(!v)return;if(v.startsWith("new:"))newUnit(id,v.slice(4));else if(v==="none")dutySet(id,{unit:null,at:(dutyOf(id)||{}).at||Date.now()});else joinUnit(id,v)}},
+    el("option",{value:""},cur?"Changer d'unité…":"Choisir une unité…"),
+    UNITS.map(t=>el("option",{value:"new:"+t.id},"Nouvelle "+t.label+" ("+t.hint+")")),
+    unitsNow().filter(u=>!u.full&&u.id!==cur).map(u=>el("option",{value:u.id},"Rejoindre "+u.call+" ("+u.mem.length+"/"+u.t.size+")")),
+    cur?el("option",{value:"none"},"Quitter l'unité (rester en service)"):null);
+  return sel;
+}
+function agentLine(a,extra){
+  const g=GRADES.find(x=>x.id===a.grade);
+  return el("div",{class:"dsp-ag"},el("span",{class:"dsp-name"},el("b",{},a.name),el("small",{},(g?g.label:"")+(a.matricule?" · "+a.matricule:""))),extra||null);
+}
+function renderDispatch(){
+  const root=$("#v-dispatch");if(!root)return;
+  const units=unitsNow(),mine=me&&me.agentId,myDuty=mine&&dutyOf(mine),cd=canDispatch();
+  const free=duty.filter(d=>(!d.unit||!unitType(d.unit))).map(d=>agents.find(a=>a.id===d.id)).filter(Boolean);
+  keepFocus(()=>{
+    const head=el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Opérations"),el("h2",{},"Dispatch"),
+      el("p",{class:"lede"},"Les agents en service et leurs unités : Lincoln (seul), Adam (à 2), Tango (à 3), X-Ray (à 4). L'indicatif prend le matricule du plus haut gradé de l'unité. « Clear » termine le service.")),
+      el("div",{class:"stats"},el("div",{class:"stat"},el("b",{},String(duty.length)),el("span",{},"En service")),el("div",{class:"stat good"},el("b",{},String(units.length)),el("span",{},"Unités")),el("div",{class:"stat warn"},el("b",{},String(free.length)),el("span",{},"Sans unité"))));
+    // moi
+    let meBox=null;
+    if(mine){
+      const myUnit=myDuty&&units.find(u=>u.id===myDuty.unit);
+      meBox=el("section",{class:"panel dsp-me"},el("h3",{},"Mon service"),
+        !myDuty?el("div",{class:"acc-row"},el("span",{class:"sup-line"},"Tu n'es pas en service."),el("button",{type:"button",class:"primary",onclick:()=>dutySet(mine,{},"Tu es en service")},"Prendre mon service"))
+        :el("div",{},
+          el("p",{class:"dsp-state"},myUnit?["Tu es dans ",el("b",{class:"dsp-call"},myUnit.call)," ("+myUnit.mem.length+"/"+myUnit.t.size+")"]:"En service, sans unité. Choisis ton unité :"),
+          el("div",{class:"dsp-btns"},UNITS.map(t=>el("button",{type:"button",class:"chip",onclick:()=>newUnit(mine,t.id)},t.label+" · "+t.hint)),
+            units.filter(u=>!u.full&&u.id!==myDuty.unit).map(u=>el("button",{type:"button",class:"chip dsp-join",onclick:()=>joinUnit(mine,u.id)},"Rejoindre "+u.call+" ("+u.mem.length+"/"+u.t.size+")"))),
+          el("div",{class:"acc-row",style:"margin-top:10px"},
+            myUnit?el("button",{type:"button",class:"small",onclick:()=>dutySet(mine,{unit:null,at:myDuty.at||Date.now()},"Tu as quitté "+myUnit.call)},"Quitter l'unité"):null,
+            el("button",{type:"button",class:"small danger",onclick:()=>dutyClear(mine)},"Clear (fin de service)"))));
+    }
+    // unités
+    const board=el("section",{class:"dsp-board"},units.length?units.map(u=>el("article",{class:"panel dsp-unit t-"+u.t.id+(u.full?" full":"")},
+      el("div",{class:"dsp-uhead"},el("b",{class:"dsp-call"},u.call),el("span",{class:"count"},u.mem.length+"/"+u.t.size)),
+      u.mem.map(a=>agentLine(a,canMove(a.id)?el("span",{class:"dsp-act"},cd?unitPicker(a.id,u.id):null,el("button",{type:"button",class:"x",title:"Clear : fin de service de "+a.name,onclick:()=>dutyClear(a.id)},"Clear")):null))))
+      :el("p",{class:"state"},"Aucune unité pour l'instant."));
+    // sans unité
+    const freeBox=free.length?el("section",{class:"panel"},el("h3",{},"En service, sans unité"),
+      free.map(a=>agentLine(a,canMove(a.id)?el("span",{class:"dsp-act"},unitPicker(a.id,null),el("button",{type:"button",class:"x",onclick:()=>dutyClear(a.id)},"Clear")):null))):null;
+    // dispatcheur
+    let disp=null;
+    if(cd){
+      const q=normName(dspQ),off=agents.filter(a=>!dutyOf(a.id)&&(!q||normName(a.name+" "+(a.matricule||"")).includes(q))).sort((a,b)=>gradeRank(b)-gradeRank(a)||String(a.name).localeCompare(b.name));
+      const qi=el("input",{type:"search",id:"dsp-q",placeholder:"Rechercher un agent…","aria-label":"Rechercher un agent",value:dspQ});qi.addEventListener("input",()=>{dspQ=qi.value;renderDispatch()});
+      disp=el("section",{class:"panel dsp-admin"},el("h3",{},"Dispatcheur"),
+        el("p",{class:"sup-line"},"Coche les agents présents, mets-les en service, puis laisse chacun choisir son unité ou utilise la répartition automatique (binômes Adam, le plus gradé avec le moins gradé)."),
+        el("div",{class:"acc-row"},qi,el("button",{type:"button",class:"primary small",onclick:addOnDuty},"Mettre en service ("+[...dspPick].filter(x=>x!=="__all").length+")")),
+        el("div",{class:"dsp-pick"},off.map(a=>{const c=el("input",{type:"checkbox",checked:dspPick.has(a.id),onchange:ev=>{ev.target.checked?dspPick.add(a.id):dspPick.delete(a.id);renderDispatch()}});
+          return el("label",{class:"dsp-pk"},c,el("span",{},a.name),el("small",{},(a.matricule?a.matricule+" · ":"")+((GRADES.find(g=>g.id===a.grade)||{}).label||"")))})),
+        el("div",{class:"acc-row",style:"margin-top:10px"},
+          el("button",{type:"button",class:"small",onclick:autoDispatch,disabled:!free.length},"Répartition automatique ("+free.length+" sans unité)"),
+          el("button",{type:"button",class:"small danger",onclick:clearAll,disabled:!duty.length},dspPick.has("__all")?"Confirmer : tout le monde clear":"Tout clear (fin de service)")));
+    }
+    root.replaceChildren(...[head,meBox,board,freeBox,disp].filter(Boolean));
+  });
+}
 function renderOps(){
   const root=$("#v-blocnotes");if(!root)return;
   const q=normName(opQ);
@@ -4900,7 +5022,7 @@ document.addEventListener("pointerdown",e=>{
  const upd=()=>{q=false;const h=document.documentElement.scrollHeight-innerHeight;bar.style.width=(h>0?Math.min(100,scrollY/h*100):0)+"%"};
  addEventListener("scroll",()=>{if(!q){q=true;requestAnimationFrame(upd)}},{passive:true});addEventListener("resize",upd)}
 /* ---------- démarrage ---------- */
-function stopListeners(){fcStop();ppalSub=false;ppals=[];fViewPicked=false;if(ctrUnsub){try{ctrUnsub()}catch(e){}ctrUnsub=null}ctrMode=null;contracts=[];ctrEdit=null;msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];feedback=[];sess.ppa=[];sess.rookie=[];sess.ppal=[];curSess.ppa=null;curSess.rookie=null;curSess.ppal=null;sessSub.ppa=sessSub.rookie=sessSub.ppal=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;loaded.ag=loaded.ppa=loaded.cfg=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[],bulletins:[],fcollab:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){fcStop();duty=[];ppalSub=false;ppals=[];fViewPicked=false;if(ctrUnsub){try{ctrUnsub()}catch(e){}ctrUnsub=null}ctrMode=null;contracts=[];ctrEdit=null;msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];feedback=[];sess.ppa=[];sess.rookie=[];sess.ppal=[];curSess.ppa=null;curSess.rookie=null;curSess.ppal=null;sessSub.ppa=sessSub.rookie=sessSub.ppal=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;loaded.ag=loaded.ppa=loaded.cfg=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[],bulletins:[],fcollab:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
@@ -4934,6 +5056,7 @@ function startListeners(){
     FORMATIONS=buildFormations();
     refreshExams();renderShell();
   },e=>console.error(e)));
+  unsubs.push(db.collection("duty").onSnapshot(s=>{duty=s.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.on);renderShell()},e=>console.error(e)));
   unsubs.push(db.latest("ops","createdAt",300).onSnapshot(s=>{ops=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("feedback").onSnapshot(s=>{feedback=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("requests").onSnapshot(s=>{requests=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));
