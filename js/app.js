@@ -1944,6 +1944,11 @@ const PPA_COURS=`
     <p>Le PPA autorise un civil ou un agent à porter une arme en ville. Avant de le délivrer, l'examinateur vérifie trois choses : que la personne a une <b>raison sérieuse</b> d'en avoir besoin, qu'elle <b>connaît la loi</b> (légitime défense, lieux interdits) et qu'elle sait <b>manipuler une arme sans danger</b> (ISTC, CEVITAL).</p>
     <p>L'examen compte 16 points : 11 questions et 5 exercices pratiques au stand de tir, notés Correct (1 point), Partiel (0,5) ou Faux (0). Le permis est délivré à partir de <b>12,5/16</b>, sauf si une question <span class="elim">Éliminatoire</span> est notée Faux : dans ce cas il est refusé, quelle que soit la note.</p></section>
 
+  <section class="panel"><h3>Le profil du demandeur</h3>
+    <p><b>La motivation :</b> il faut une raison précise, comme un métier exposé, une protection personnelle justifiée ou le tir sportif, et voir l'arme comme un dernier recours.</p>
+    <p><b>Le passé judiciaire :</b> l'examinateur demande si le candidat a déjà été arrêté, condamné ou mêlé à une affaire violente, et il vérifie le casier. On répond honnêtement : mentir sur un fait vérifiable, ou avoir une condamnation pour violence, trafic ou usage d'arme, mène au refus.</p>
+    <p class="cours-warn">Motifs refusés : « pour être respecté », « pour faire peur », régler ses comptes ou se défendre contre un gang.</p></section>
+
   <section class="panel"><h3>La légitime défense</h3>
     <p>On peut se défendre, soi-même ou quelqu'un d'autre, seulement si les quatre conditions sont réunies en même temps :</p>
     <ul><li><b>Une attaque injuste</b> : la personne en face n'a aucun droit d'agir ainsi.</li>
