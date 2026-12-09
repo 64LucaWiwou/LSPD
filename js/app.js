@@ -4711,8 +4711,18 @@ const idleStore={get(){try{return +localStorage.getItem("lspd-last-activity")||0
 let lastAct=Date.now(),lastSaved=0;
 function markActive(){lastAct=Date.now();if(lastAct-lastSaved>15000){lastSaved=lastAct;idleStore.set(lastAct)}}
 ["mousemove","mousedown","keydown","scroll","touchstart","wheel"].forEach(ev=>window.addEventListener(ev,markActive,{passive:true}));
+// propriétaire et copropriétaires : jamais déconnectés pour inactivité
+// (le statut de copropriétaire est retenu sur l'appareil pour le contrôle fait au démarrage, avant le chargement des comptes)
+const NOIDLE_KEY="lspd-noidle";
+function noIdle(u){
+  u=u||authUser;if(!u)return false;
+  if(u.uid===OWNER_UID)return true;
+  if(isOwner&&authUser&&u.uid===authUser.uid){try{localStorage.setItem(NOIDLE_KEY,u.uid)}catch(e){}return true}
+  if(loaded.acc&&authUser&&u.uid===authUser.uid){try{if(localStorage.getItem(NOIDLE_KEY)===u.uid)localStorage.removeItem(NOIDLE_KEY)}catch(e){}return false}
+  try{return localStorage.getItem(NOIDLE_KEY)===u.uid}catch(e){return false}
+}
 function idleLogout(){
-  if(!authUser)return;
+  if(!authUser||noIdle())return;
   signOut(auth);history.replaceState(null,"",location.pathname+location.search);
   $("#l-err").textContent="Tu as été déconnecté après 10 minutes d'inactivité. Reconnecte-toi.";
 }
@@ -4729,7 +4739,7 @@ if(!configured){
   $("#l-btn").disabled=false;$("#l-btn").textContent="Se connecter";
   onAuthStateChanged(auth,u=>{
     stopListeners();
-    if(u&&!authUser){const last=idleStore.get();if(last&&Date.now()-last>IDLE_MS){idleStore.set(Date.now());authUser=u;idleLogout();authUser=null;return}}
+    if(u&&!authUser&&!noIdle(u)){const last=idleStore.get();if(last&&Date.now()-last>IDLE_MS){idleStore.set(Date.now());authUser=u;idleLogout();authUser=null;return}}
     if(u){lastAct=Date.now();idleStore.set(lastAct)}
     authUser=u;isMainOwner=!!u&&u.uid===OWNER_UID;isOwner=isMainOwner;
     if(u)startListeners();
