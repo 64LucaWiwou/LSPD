@@ -2096,16 +2096,28 @@ const civKey=n=>"c-"+normName(n).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")
 const canCivil=()=>perm("ppa");
 // armes autorisées à l'enregistrement (choix obligatoire)
 const CIV_WEAPONS=["Glock 17","Tazer","MP5","M4","G36C","Fusil à sac de billes","Fusil à pompe"];
-function weaponSelect(id,value,onChange,label){
-  const s=el("select",{id,"aria-label":label||"Type d'arme",required:true,class:"weapon-sel"},el("option",{value:""},"— Choisir l'arme —"),CIV_WEAPONS.map(w=>el("option",{value:w},w)));
-  s.value=CIV_WEAPONS.includes(value)?value:"";s.addEventListener("change",()=>onChange(s.value));return s;
+// catégorie réservée aux armes du LSPD : on écrit le nom de l'arme en plus du numéro de série
+const DOA_W="DOA";
+const wLabel=w=>w.model===DOA_W?"DOA"+(w.wname?" · "+w.wname:""):(w.model||"Arme");
+function weaponSelect(id,value,onChange,label,lspd){
+  const s=el("select",{id,"aria-label":label||"Type d'arme",required:true,class:"weapon-sel"},el("option",{value:""},"— Choisir l'arme —"),CIV_WEAPONS.map(w=>el("option",{value:w},w)),
+    lspd?el("optgroup",{label:"LSPD"},el("option",{value:DOA_W},"DOA (nom de l'arme à écrire)")):null);
+  s.value=CIV_WEAPONS.includes(value)||(lspd&&value===DOA_W)?value:"";s.addEventListener("change",()=>onChange(s.value));return s;
 }
-async function addCivilWeapon(name,serial,model,docId){
-  if(!CIV_WEAPONS.includes(model)){toast("Choisis le type d'arme dans la liste.");return false}
+// case « Nom de l'arme », affichée seulement quand la catégorie DOA est choisie
+function weaponNameInput(id,state){
+  if(state.model!==DOA_W)return null;
+  const i=el("input",{id,placeholder:"Nom de l'arme",maxlength:"40",autocomplete:"off","aria-label":"Nom de l'arme DOA"});i.value=state.wname||"";i.addEventListener("input",()=>{state.wname=i.value});return i;
+}
+async function addCivilWeapon(name,serial,model,docId,wname){
+  if(!CIV_WEAPONS.includes(model)&&model!==DOA_W){toast("Choisis le type d'arme dans la liste.");return false}
+  wname=String(wname||"").trim().slice(0,40);
+  if(model===DOA_W&&!wname){toast("Écris le nom de l'arme DOA.");return false}
   const k=docId||civKey(name),cur=civils[k]&&Array.isArray(civils[k].weapons)?civils[k].weapons:[];
   if(cur.some(x=>String(x.serial).toLowerCase()===serial.toLowerCase())){toast("Ce numéro de série est déjà enregistré pour "+name+".");return false}
-  await db.doc("civils/"+k).set({name,weapons:[...cur,{id:"w"+Date.now().toString(36),serial,model:model||"",date:today(),by:me.name||me.id}]});
-  toast("Arme enregistrée pour "+name);audit("Arme enregistrée",name+" · n° "+serial+(model?" ("+model+")":""));return true;
+  const w={id:"w"+Date.now().toString(36),serial,model:model||"",date:today(),by:me.name||me.id};if(model===DOA_W)w.wname=wname;
+  await db.doc("civils/"+k).set({name,weapons:[...cur,w]});
+  toast("Arme enregistrée pour "+name);audit("Arme enregistrée",name+" · n° "+serial+" ("+wLabel(w)+")");return true;
 }
 async function delCivilWeapon(name,wid,docId){
   const k=docId||civKey(name),cur=(civils[k]&&civils[k].weapons)||[];
@@ -2187,20 +2199,20 @@ function renderCivils(){
     // chaque agent peut déclarer lui-même ses armes de service
     const myAg=me&&me.agentId?agents.find(a=>a.id===me.agentId):null;
     if(myAg){
-      const mdoc="agent-"+myAg.id,mine=((civils[mdoc]||{}).weapons)||[],mu=civUI.__mine||(civUI.__mine={serial:"",model:""});
+      const mdoc="agent-"+myAg.id,mine=((civils[mdoc]||{}).weapons)||[],mu=civUI.__mine||(civUI.__mine={serial:"",model:"",wname:""});
       const armes=eqItems().filter(x=>x.cat==="arme").map(x=>x.name);
-      const mm=weaponSelect("civ-my-model",mu.model,v=>{mu.model=v});
+      const mm=weaponSelect("civ-my-model",mu.model,v=>{mu.model=v;renderCivils()},"Type d'arme",true),mn=weaponNameInput("civ-my-wname",mu);
       const ms=el("input",{id:"civ-my-sn",placeholder:"N° de série",maxlength:"40",autocomplete:"off","aria-label":"Numéro de série",style:"font-family:var(--f-mono)"});ms.value=mu.serial;ms.addEventListener("input",()=>{mu.serial=ms.value});
       const addMine=async()=>{const sn=mu.serial.trim(),md=mu.model.trim();
         if(!md){toast("Choisis le type d'arme.");return}
         if(!sn){toast("Indique le numéro de série de ton arme.");return}
-        try{if(await addCivilWeapon(myAg.name,sn,md,mdoc)){civUI.__mine={serial:"",model:mu.model};renderCivils()}}catch(e){fail(e)}};
+        try{if(await addCivilWeapon(myAg.name,sn,md,mdoc,mu.wname)){civUI.__mine={serial:"",model:mu.model,wname:""};renderCivils()}}catch(e){fail(e)}};
       ms.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();addMine()}});
       root.append(el("section",{class:"panel civ-mine"},
         el("div",{class:"civ-mine-head"},el("h3",{},"Mes armes"),el("span",{class:"sup-line"},"Déclare toi-même tes armes de service : elles apparaissent ici, sur ta fiche et dans l'onglet Équipement.")),
-        mine.length?el("div",{class:"civ-mine-list"},mine.map(w=>el("span",{class:"civ-mine-w"},el("b",{},w.model||"Arme"),el("code",{},"n° "+w.serial),
+        mine.length?el("div",{class:"civ-mine-list"},mine.map(w=>el("span",{class:"civ-mine-w"},el("b",{},wLabel(w)),el("code",{},"n° "+w.serial),
           el("button",{type:"button",class:"x",title:"Retirer cette arme","aria-label":"Retirer l'arme n° "+w.serial,onclick:()=>delCivilWeapon(myAg.name,w.id,mdoc)},"✕")))):el("p",{class:"sup-line",style:"margin:0"},"Aucune arme déclarée pour l'instant."),
-        el("div",{class:"acc-row"},mm,ms,el("button",{type:"button",class:"primary",onclick:addMine},"Ajouter mon arme"))));
+        el("div",{class:"acc-row"},mm,mn,ms,el("button",{type:"button",class:"primary",onclick:addMine},"Ajouter mon arme"))));
     }
     const qi=el("input",{type:"search",id:"civ-q",placeholder:"Rechercher une personne ou un numéro de série…","aria-label":"Rechercher une personne ou un numéro de série",value:civQ});
     qi.addEventListener("input",()=>{civQ=qi.value;renderCivils()});
@@ -2212,7 +2224,8 @@ function renderCivils(){
       const fa=el("select",{id:"civ-new-agent","aria-label":"Agent du LSPD"},el("option",{value:""},"— Choisir l'agent —"),...agentOpts(agents,nu.agent));fa.hidden=nu.type!=="agent";
       const fn=el("input",{id:"civ-new-name",list:"civ-names",placeholder:"Nom et prénom du civil",maxlength:"60","aria-label":"Nom du civil"});fn.value=nu.name;fn.hidden=nu.type==="agent";
       const fs=el("input",{id:"civ-new-sn",placeholder:"N° de série",maxlength:"40",autocomplete:"off","aria-label":"Numéro de série",style:"font-family:var(--f-mono)"});fs.value=nu.serial;
-      const fm=weaponSelect("civ-new-md",nu.model,v=>{nu.model=v});
+      if(nu.type!=="agent"&&nu.model===DOA_W)nu.model="";
+      const fm=weaponSelect("civ-new-md",nu.model,v=>{nu.model=v;renderCivils()},"Type d'arme",nu.type==="agent"),fwn=weaponNameInput("civ-new-wname",nu);
       ft.addEventListener("change",()=>{nu.type=ft.value;renderCivils()});fa.addEventListener("change",()=>{nu.agent=fa.value});
       fn.addEventListener("input",()=>{nu.name=fn.value});fs.addEventListener("input",()=>{nu.serial=fs.value});
       const go=async ev=>{ev.preventDefault();
@@ -2223,8 +2236,8 @@ function renderCivils(){
         const owner=Object.entries(civils).find(([id,c])=>id!==doc&&(c.weapons||[]).some(w=>String(w.serial).toLowerCase()===sn.toLowerCase()));
         if(owner){toast("Ce numéro de série est déjà enregistré au nom de "+owner[1].name+".");return}
         const hasPpa=ppas.some(p=>p.result==="ok"&&(isAg?ppaAgentOf(p)===nu.agent:ppaCivil(p)&&civKey(ppaName(p))===doc));
-        try{if(await addCivilWeapon(n,sn,nu.model,doc)){civUI.__new={type:nu.type,agent:"",name:"",serial:"",model:""};if(!hasPpa)toast("Arme enregistrée. Attention : aucun PPA "+(isAg?"LSPD":"civil")+" réussi n'est enregistré pour "+n+".");renderCivils()}}catch(e){fail(e)}};
-      root.append(el("form",{class:"panel newagent civ-form",onsubmit:go},el("h3",{},"Enregistrer une arme"),dl,ft,fa,fn,fs,fm,el("button",{class:"primary",type:"submit"},"Enregistrer")));
+        try{if(await addCivilWeapon(n,sn,nu.model,doc,nu.wname)){civUI.__new={type:nu.type,agent:"",name:"",serial:"",model:"",wname:""};if(!hasPpa)toast("Arme enregistrée. Attention : aucun PPA "+(isAg?"LSPD":"civil")+" réussi n'est enregistré pour "+n+".");renderCivils()}}catch(e){fail(e)}};
+      root.append(el("form",{class:"panel newagent civ-form",onsubmit:go},el("h3",{},"Enregistrer une arme"),dl,ft,fa,fn,fs,fm,fwn,el("button",{class:"primary",type:"submit"},"Enregistrer")));
     }
     root.append(el("div",{class:"toolbar"},qi,el("div",{class:"filters",role:"group","aria-label":"Afficher",style:"margin:0"},
       [["all","Tous",rows.length],["civil","Civils",nCiv],["agent","LSPD",nAg]].map(([t,l,n])=>el("button",{class:"chip",type:"button","aria-pressed":String(civType===t),onclick:()=>{civType=t;renderCivils()}},l+" · "+n)))));
@@ -2248,19 +2261,19 @@ function renderCivils(){
         el("div",{class:"checks-head",style:"padding:4px 14px 0;margin:0"},"Armes ("+ws.length+")"));
       if(!ws.length)card.append(el("p",{class:"empty-entries"},"Aucun numéro de série enregistré."));
       else card.append(el("ul",{class:"entries"},ws.map(w=>el("li",{class:"entry serial"},el("span",{class:"tag"},"N° série"),
-        el("div",{class:"txt"},el("code",{class:"serial-no"},w.serial),w.model?" · "+w.model:"",el("span",{class:"meta"},"ajouté le "+fmtDate(w.date)+(w.by?" · "+w.by:""))),
+        el("div",{class:"txt"},el("code",{class:"serial-no"},w.serial),w.model?" · "+wLabel(w):"",el("span",{class:"meta"},"ajouté le "+fmtDate(w.date)+(w.by?" · "+w.by:""))),
         can?el("button",{class:"x"+(u.confirm===w.id?" confirm":""),type:"button","aria-label":"Retirer ce numéro de série",onclick:()=>{
           if(u.confirm!==w.id){u.confirm=w.id;renderCivils();setTimeout(()=>{u.confirm=null;renderCivils()},4000);return}
           u.confirm=null;delCivilWeapon(r.name,w.id,r.doc)}},u.confirm===w.id?"Confirmer":"✕"):el("span")))));
       if(can){
         const sn=el("input",{id:"civ-sn-"+r.k.replace(/[^a-z0-9-]/gi,"_"),placeholder:"N° de série",maxlength:"40",autocomplete:"off","aria-label":"Numéro de série pour "+r.name,style:"font-family:var(--f-mono)"});sn.value=u.serial;sn.addEventListener("input",()=>{u.serial=sn.value});
-        const md=weaponSelect("civ-md-"+r.k.replace(/[^a-z0-9-]/gi,"_"),u.model,v=>{u.model=v},"Type d'arme pour "+r.name);
+        const md=weaponSelect("civ-md-"+r.k.replace(/[^a-z0-9-]/gi,"_"),u.model,v=>{u.model=v;renderCivils()},"Type d'arme pour "+r.name,r.kind==="agent"),mwn=weaponNameInput("civ-wn-"+r.k.replace(/[^a-z0-9-]/gi,"_"),u);
         const add=async()=>{const v=u.serial.trim();if(!u.model){toast("Choisis le type d'arme.");return}if(!v){toast("Écris le numéro de série.");return}
           const owner=Object.entries(civils).find(([id,c])=>id!==r.doc&&(c.weapons||[]).some(w=>String(w.serial).toLowerCase()===v.toLowerCase()));
           if(owner){toast("Ce numéro de série est déjà enregistré au nom de "+owner[1].name+".");return}
-          try{if(await addCivilWeapon(r.name,v,u.model,r.doc)){u.serial="";u.model="";renderCivils()}}catch(e){fail(e)}};
+          try{if(await addCivilWeapon(r.name,v,u.model,r.doc,u.wname)){u.serial="";u.model="";u.wname="";renderCivils()}}catch(e){fail(e)}};
         sn.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();add()}});
-        card.append(el("div",{class:"add civ-add"},el("div",{class:"add-row"},sn,md,el("button",{type:"button",class:"primary",onclick:add},"Ajouter"))));
+        card.append(el("div",{class:"add civ-add"},el("div",{class:"add-row"},sn,md,mwn,el("button",{type:"button",class:"primary",onclick:add},"Ajouter"))));
       }
       if(canDelPpa()){
         const armKey="row:"+r.k;
@@ -2471,8 +2484,8 @@ function eqAgentBlock(a,compact){
   return el("div",{class:"eq-agent"+(compact?" compact":"")},
     EQ_CATS.map(([c,lab])=>el("div",{class:"eq-line"},el("span",{class:"lbl"},lab),chips(ok.filter(x=>x.cat===c),c))),
     el("div",{class:"eq-line"},el("span",{class:"lbl"},"Armes enregistrées"),
-      ws.length?el("div",{class:"eq-chips"},ws.map(w=>{const mt=eqMatch(w.model,armes);
-        return el("span",{class:"eq-chip reg"+(mt===false?" warn":""),title:mt===false?"Ce type d'arme n'est pas autorisé pour son grade en DEFCON "+l:""},(w.model||"Arme")+" · n° "+w.serial+(mt===false?" ⚠":""))})):el("span",{class:"sup-line"},"Aucune (onglet Civils)")));
+      ws.length?el("div",{class:"eq-chips"},ws.map(w=>{const mt=w.model===DOA_W?null:eqMatch(w.model,armes);
+        return el("span",{class:"eq-chip reg"+(mt===false?" warn":""),title:mt===false?"Ce type d'arme n'est pas autorisé pour son grade en DEFCON "+l:""},wLabel(w)+" · n° "+w.serial+(mt===false?" ⚠":""))})):el("span",{class:"sup-line"},"Aucune (onglet Civils)")));
 }
 function renderEquip(){
   const root=$("#v-equipement"),can=perm("admin"),items=eqItems(),l=eqLevel(),act=defconActive();
