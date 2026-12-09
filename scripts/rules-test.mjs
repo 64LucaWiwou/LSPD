@@ -34,7 +34,16 @@ const tryW = async (label, fn) => { try { await fn(); return "OK"; } catch (e) {
 const base = fs.readFileSync("firestore.rules", "utf8");
 const START = "      allow update: if (!changed().hasAny(['name'])", END = "      allow delete: if can('edit');\n    }";
 const i0 = base.indexOf(START), i1 = base.indexOf(END, i0);
+const myA = agents.find(a => a.id === acc.agentId);
+console.log("Grade du compte testé : " + (myA ? myA.data.grade : "pas de fiche"));
+const P = v => "      allow update: if " + v + ";\n";
 const variants = [
+  ["gi('rookie') == 0", P("gi('rookie') == 0")],
+  ["myGradeIdx() >= 0", P("myGradeIdx() >= 0")],
+  ["myGradeIdx() > 1", P("myGradeIdx() > 1")],
+  ["id != myAgent()", P("id != myAgent()")],
+  ["gi(req.grade) == 1", P("gi(request.resource.data.get('grade', '')) == 1")],
+  ["promotes(id)", P("promotes(id)")],
   ["originale", null],
   ["can('edit') seul", "      allow update: if can('edit');\n"],
   ["active() seul", "      allow update: if active();\n"],
@@ -48,7 +57,8 @@ for (const [label, rule] of variants) {
   const txt = rule == null ? base : base.slice(0, i0) + rule + base.slice(i1);
   const put = await fetch("http://127.0.0.1:8080/emulator/v1/projects/demo-lspd:securityRules", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rules: { files: [{ name: "firestore.rules", content: txt }] } }) });
   if (!put.ok) { console.log("Variante " + label + " : chargement refusé " + put.status + " " + (await put.text()).slice(0, 200)); continue; }
-  console.log("Variante « " + label + " » : discord " + await tryW("d", () => ref0.set({ discord: "t" + Date.now() }, { merge: true })));
+  console.log("Variante « " + label + " » : discord " + await tryW("d", () => ref0.set({ discord: "t" + Date.now() }, { merge: true })) + " · promotion " + await tryW("p", () => ref0.set({ grade: "officier1", status: "x", lastPromotion: "2026-12-09" }, { merge: true })));
+  await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc("agents/" + r0.id).set(r0.data); });
 }
 await fetch("http://127.0.0.1:8080/emulator/v1/projects/demo-lspd:securityRules", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rules: { files: [{ name: "firestore.rules", content: base }] } }) });
 console.log("Champs de la fiche testée : " + Object.keys(r0.data).join(", "));
