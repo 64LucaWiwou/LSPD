@@ -150,6 +150,7 @@ const PERMS=[
   {id:"edit",label:"Modifier les fiches",desc:"Notes, statut, grade et critères de tous les agents"},
   {id:"viewAll",label:"Voir le registre",desc:"Consulter toutes les fiches, sans les modifier"},
   {id:"org",label:"Organigramme",desc:"Modifier l'organigramme : choisir qui supervise qui"},
+  {id:"formateur",label:"Formateur",desc:"Inscrire n'importe quel agent en formation, cocher les modules, valider ou refuser, choisir le formateur et le rôle, traiter les demandes"},
   {id:"ppa",label:"Test PPA",desc:"Faire passer le test de port d'arme"},
   {id:"rookie",label:"Entretien Rookie",desc:"Faire passer l'entretien de recrutement"},
   {id:"blame",label:"Blâmes",desc:"Donner et retirer des blâmes. Rôle à part : « Panel administration » ne le donne pas",strict:true},
@@ -205,7 +206,7 @@ const TABS=[
   {id:"fiche",label:"Ma fiche",can:()=>true},
   {id:"registre",label:"Registre",can:()=>perm("viewAll")||perm("edit")},
   {id:"organigramme",label:"Organigramme",can:()=>!!me},
-  {id:"formations",label:"Formations",can:()=>perm("viewAll")||perm("edit")||fcMine().length>0},
+  {id:"formations",label:"Formations",can:()=>perm("viewAll")||perm("edit")||perm("formateur")||fcMine().length>0},
   {id:"ppa",label:"Test PPA",can:()=>!!me},
   {id:"rookie",label:"Entretien Rookie",can:()=>perm("rookie")},
   {id:"civils",label:"Civils",can:()=>!!me},
@@ -231,7 +232,7 @@ const GROUPS=[
 const groupOf=v=>GROUPS.find(g=>g.tabs.includes(v))||GROUPS[0];
 const lastInGroup={};
 function tabBadgeOf(id){
-  if(id==="formations"){const n=(canFormation()?requests.filter(x=>x.status==="pending").length:0)+fcUnreadAll();return n?{n,t:"Demandes de formation ou messages de salon"}:null}
+  if(id==="formations"){const n=(canTrain()?requests.filter(x=>x.status==="pending").length:0)+fcUnreadAll();return n?{n,t:"Demandes de formation ou messages de salon"}:null}
   if(id==="suggestions"&&fbAdmin()){const n=feedback.filter(x=>(x.status||"new")==="new").length;return n?{n,t:"Nouvelles suggestions ou bugs"}:null}
   if(id==="contact"){const n=msgUnread();return n?{n,t:plural(n,"message")+" non lu"}:null}
   return null;
@@ -380,6 +381,8 @@ const fsLabel=id=>(FSTATUS.find(s=>s.id===id)||{label:id}).label;
 const fKey=f=>"f-"+f;
 // formations et blâmes : réservés au propriétaire et aux comptes « Panel administration »
 const canFormation=()=>perm("admin");
+// formateur : gère les inscriptions et la progression de n'importe quel agent (pas la configuration des formations)
+const canTrain=()=>canFormation()||perm("formateur");
 const canBlame=()=>perm("blame"); // rôle « Blâmes »
 const byDate=(x,y)=>(y.date||"").localeCompare(x.date||"")||(y.createdAt||0)-(x.createdAt||0);
 const agentEntries=id=>entries.filter(e=>e.agentId===id).sort(byDate);
@@ -729,7 +732,7 @@ function agentDetail(a,ctx,f){
   const enrolled=others.filter(x=>fs[x.id]);
   enrolled.forEach(x=>sec2.append(formationBlock(a,x.id,ctx,false)));
   const notIn=others.filter(x=>!fs[x.id]);
-  if(notIn.length&&canFormation())sec2.append(el("div",{class:"acc-row",style:"padding:8px 14px 0"},el("span",{class:"lbl"},"Inscrire en formation"),
+  if(notIn.length&&canTrain())sec2.append(el("div",{class:"acc-row",style:"padding:8px 14px 0"},el("span",{class:"lbl"},"Inscrire en formation"),
     notIn.map(x=>el("button",{type:"button",onclick:()=>enroll(a,x.id,null)},x.label))));
   if(!enrolled.length)sec2.append(el("p",{class:"empty-entries"},f?"Aucune autre formation.":"Aucune formation."));
   colA.append(sec2);
@@ -791,7 +794,7 @@ function agentDetail(a,ctx,f){
 }
 
 function formationBlock(a,f,ctx,highlight){
-  const fs=(a.formations||{})[f];const can=canFormation();
+  const fs=(a.formations||{})[f];const can=canTrain();
   const box=el("div",{class:"fblock"+(highlight?" hl":"")});
   if(!fs){
     box.append(el("div",{class:"fb-head"},el("b",{},"Formation "+fLabel(f)),el("span",{class:"sup-line"},"Pas inscrit")),
@@ -850,7 +853,7 @@ function blameBlock(a,ctx){
 function remarkBlock(a,ctx){
   const list=agentEntries(a.id).filter(notDel),s=st(ctx+a.id);
   const sec=el("section",{class:"dt-sec"},el("h4",{class:"dt-h"},"Remarques"));
-  const canDel=e=>e.formation?canFormation():canEditAgent(a);
+  const canDel=e=>e.formation?canTrain():canEditAgent(a);
   if(!list.length)sec.append(el("p",{class:"empty-entries"},"Aucune remarque pour l'instant."));
   else sec.append(el("ul",{class:"entries"},list.map(e=>{
     const conf=s.confirmDel===e.id;
@@ -861,7 +864,7 @@ function remarkBlock(a,ctx){
   // contextes où l'utilisateur peut écrire
   const ctxs=[];
   if(canEditAgent(a))ctxs.push({id:"",label:"Générale"});
-  if(canFormation())FORMATIONS.filter(x=>(a.formations||{})[x.id]).forEach(x=>ctxs.push({id:x.id,label:"Formation "+x.label}));
+  if(canTrain())FORMATIONS.filter(x=>(a.formations||{})[x.id]).forEach(x=>ctxs.push({id:x.id,label:"Formation "+x.label}));
   if(ctxs.length){
     if(s.rCtx==null||!ctxs.some(c=>c.id===s.rCtx))s.rCtx=ctxs[0].id;
     const ta=el("textarea",{id:"t-"+ctx+a.id,placeholder:"Écris une remarque…","aria-label":"Remarque pour "+a.name,maxlength:"800"});
@@ -918,7 +921,7 @@ async function setSupervisor(a,sid){
 }
 async function addEntry(ctx,a){
   const s=st(ctx+a.id);const note=s.text.trim();const f=s.rCtx||"";
-  if(f?!canFormation():!canEditAgent(a))return;
+  if(f?!canTrain():!canEditAgent(a))return;
   if(!note){toast("Écris une remarque avant d'enregistrer.");return}
   const d={agentId:a.id,kind:"remarque",note,date:s.date||today(),createdAt:Date.now(),by:me.id,byName:me.name||me.id};
   if(f)d.formation=f;
@@ -927,7 +930,7 @@ async function addEntry(ctx,a){
 }
 async function delEntry(ctx,aid,eid){
   const a=agents.find(x=>x.id===aid),e=entries.find(x=>x.id===eid);if(!a||!e)return;
-  if(e.formation?!canFormation():!canEditAgent(a))return;
+  if(e.formation?!canTrain():!canEditAgent(a))return;
   undoable("Remarque supprimée",eid,async()=>{await db.doc("entries/"+eid).delete();audit("Remarque supprimée",a.name+" : "+String(e.note||"").slice(0,120))});
 }
 async function promote(ctx,a){
@@ -959,14 +962,14 @@ async function delAgent(ctx,a){
 }
 // formations
 async function enroll(a,f,trainer){
-  if(!canFormation())return;
+  if(!canTrain())return;
   try{await db.doc("agents/"+a.id).update({formations:{[f]:{status:"encours",since:today(),trainer:trainer||null,acquired:{}}}});toast(a.name+" inscrit en formation "+fLabel(f));audit("Inscription en formation",a.name+" : "+fLabel(f));
     notify(a.id,"Tu es inscrit en formation "+fLabel(f)+(trainer?" avec "+agentName(trainer)+" comme formateur":"")+".",a.id);
     if(trainer)notify(trainer,"Tu es le formateur de "+a.name+" pour la formation "+fLabel(f)+".",a.id)}catch(e){fail(e)}
 }
-async function fToggle(a,f,cid,val){if(!canFormation())return;try{await db.doc("agents/"+a.id).update({formations:{[f]:{acquired:{[cid]:val}}}});const cr=critOf(fKey(f)).find(x=>x.id===cid);audit(val?"Module validé":"Module décoché",a.name+" : "+fLabel(f)+(cr?" · "+cr.text:""))}catch(e){fail(e)}}
+async function fToggle(a,f,cid,val){if(!canTrain())return;try{await db.doc("agents/"+a.id).update({formations:{[f]:{acquired:{[cid]:val}}}});const cr=critOf(fKey(f)).find(x=>x.id===cid);audit(val?"Module validé":"Module décoché",a.name+" : "+fLabel(f)+(cr?" · "+cr.text:""))}catch(e){fail(e)}}
 async function fStatus(a,f,sid){
-  if(!canFormation())return;
+  if(!canTrain())return;
   const d={status:sid};
   if(sid==="valide"){d.validatedBy=me.name||me.id;d.validatedAt=today()}
   try{await db.doc("agents/"+a.id).update({formations:{[f]:d}});toast("Formation "+fLabel(f)+" : "+fsLabel(sid)+" pour "+a.name);audit("Résultat de formation",a.name+" : "+fLabel(f)+" "+fsLabel(sid));
@@ -982,7 +985,7 @@ const fRoleRank=(a,f)=>{const r=fRoleOf(a,f);const i=fRoleList(f).findIndex(x=>x
 const fRoleOf=(a,f)=>{const r=((a&&a.formations||{})[f]||{}).role;return fRoleList(f).some(x=>x[0]===r)?r:null};
 const fRoleChip=(a,f,extra)=>{const r=fRoleOf(a,f);return r?el("span",{class:"frole "+r,title:fRoleName(f,r)+" de la formation "+fLabel(f)},(extra||"")+fRoleName(f,r)):null};
 async function fRole(a,f,role){
-  if(!canFormation())return;
+  if(!canTrain())return;
   role=fRoleList(f).some(x=>x[0]===role)?role:null;
   try{
     // un seul Lead par formation : l'ancien Lead redevient membre
@@ -992,10 +995,10 @@ async function fRole(a,f,role){
     if(role)notify(a.id,"Tu es maintenant "+fRoleName(f,role)+" de la formation "+fLabel(f)+".",a.id);
   }catch(e){fail(e)}
 }
-async function fTrainer(a,f,t){if(!canFormation())return;try{await db.doc("agents/"+a.id).update({formations:{[f]:{trainer:t||null}}});toast(t?"Formateur : "+agentName(t):"Formateur retiré");audit("Formateur modifié",a.name+" : "+fLabel(f)+" · "+(t?agentName(t):"aucun"));
+async function fTrainer(a,f,t){if(!canTrain())return;try{await db.doc("agents/"+a.id).update({formations:{[f]:{trainer:t||null}}});toast(t?"Formateur : "+agentName(t):"Formateur retiré");audit("Formateur modifié",a.name+" : "+fLabel(f)+" · "+(t?agentName(t):"aucun"));
   if(t)notify(t,"Tu es le formateur de "+a.name+" pour la formation "+fLabel(f)+".",a.id)}catch(e){fail(e)}}
 async function unenroll(ctx,a,f){
-  if(!canFormation())return;
+  if(!canTrain())return;
   const s=st(ctx+a.id),key="un-"+f;
   if(!s[key]){s[key]=true;renderShell();setTimeout(()=>{s[key]=false;renderShell()},5000);return}
   s[key]=false;
@@ -1109,7 +1112,7 @@ async function cancelRequest(r){
   try{await db.doc("requests/"+r.id).delete();toast("Demande annulée");audit("Demande de formation annulée",agentName(r.agentId)+" : "+fLabel(r.formation))}catch(e){fail(e)}
 }
 async function handleRequest(r,ok){
-  if(!canFormation())return;
+  if(!canTrain())return;
   const a=agents.find(x=>x.id===r.agentId);
   try{
     if(ok&&a&&!(a.formations||{})[r.formation])await enroll(a,r.formation,null);
@@ -1170,9 +1173,9 @@ function renderFcOnly(root){
   });
 }
 function renderFormations(){
-  const root=$("#v-formations");const can=canFormation();
+  const root=$("#v-formations");const can=canTrain();
   if(!root)return;
-  if(!perm("viewAll")&&!perm("edit")){renderFcOnly(root);return}
+  if(!perm("viewAll")&&!perm("edit")&&!can){renderFcOnly(root);return}
   // à la première visite, un agent non formateur arrive directement sur une formation dont il a le salon
   if(!can&&!fViewPicked){const mine=fcMine();if(mine.length&&!mine.some(f=>f.id===fView)){fView=mine[0].id}if(loaded.ag&&loaded.cfg)fViewPicked=true}
   const fd=FORMATIONS.find(x=>x.id===fView)||FORMATIONS[0];if(loaded.cfg)fView=fd.id;
@@ -1190,10 +1193,10 @@ function renderFormations(){
     root.append(el("div",{class:"filters",role:"group","aria-label":"Choisir la formation",style:"margin:0 0 16px"},
       FORMATIONS.map(x=>el("button",{class:"chip",type:"button","aria-pressed":String(x.id===fd.id),onclick:()=>{fView=x.id;fViewPicked=true;renderFormations()}},x.label+" · "+agents.filter(a=>(a.formations||{})[x.id]).length,!can&&fcMine().some(f=>f.id===x.id)?el("span",{"aria-hidden":"true",title:"Tu as accès au salon"}," 💬"):null,fcUnread(x.id)?el("span",{class:"fc-dot",title:plural(fcUnread(x.id),"message")+" non lu"},String(fcUnread(x.id))):null))));
     {const fc=fcArea(fd);if(fc)root.append(fc)}
-    if(can){const rp=requestsPanel();if(rp)root.append(rp);root.append(fReqPanel())}
-    if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter les formations. Seuls les administrateurs et le propriétaire peuvent inscrire, cocher les modules et valider."));
+    if(can){const rp=requestsPanel();if(rp)root.append(rp);if(canFormation())root.append(fReqPanel())}
+    if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter les formations. Seuls les formateurs, les administrateurs et le propriétaire peuvent inscrire, cocher les modules et valider."));
     root.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation."},false));
-    if(can)root.append(el("p",{class:"sup-line",style:"margin:-6px 0 16px"},"Pour créer une formation ou modifier ses modules : Administration › Questions et formations."));
+    if(canFormation())root.append(el("p",{class:"sup-line",style:"margin:-6px 0 16px"},"Pour créer une formation ou modifier ses modules : Administration › Questions et formations."));
     if(can){
       const notIn=agents.filter(a=>!(a.formations||{})[fd.id]).sort((x,y)=>String(x.name).localeCompare(y.name));
       const sa=el("select",{id:"fe-agent","aria-label":"Agent à inscrire"},el("option",{value:""},"— Choisir un agent —"),agentOpts(notIn,null));
@@ -2630,9 +2633,9 @@ function renderAccueil(){
   const myReq=a?requests.filter(x=>x.agentId===a.id&&x.status==="pending"):[];
   if(myReq.length)cards.push(card("📝","Mes demandes en attente",rows(myReq.map(x=>el("div",{class:"hc-row"},el("span",{},"Formation "+fLabel(x.formation)),el("small",{},relTime(x.createdAt)))),""),["#fiche","Ma fiche"]));
   // à traiter (responsables)
-  if(canFormation()||fbAdmin()||perm("edit")){
+  if(canTrain()||fbAdmin()||perm("edit")){
     const todo=[];
-    const nReq=canFormation()?requests.filter(x=>x.status==="pending").length:0;
+    const nReq=canTrain()?requests.filter(x=>x.status==="pending").length:0;
     if(nReq)todo.push(el("a",{class:"hc-row",href:"#formations"},el("span",{},"Demandes de formation à traiter"),el("b",{class:"hc-n"},String(nReq))));
     const nFb=fbAdmin()?feedback.filter(x=>(x.status||"new")==="new").length:0;
     if(nFb)todo.push(el("a",{class:"hc-row",href:"#suggestions"},el("span",{},"Suggestions et bugs nouveaux"),el("b",{class:"hc-n"},String(nFb))));

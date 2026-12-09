@@ -134,6 +134,8 @@ service cloud.firestore {
         (!changed().hasAny(['matricule']) || request.resource.data.matricule == null || str(request.resource.data.matricule, 20)) &&
         okDate(request.resource.data) &&
         (can('admin') || promotes(id) ||
+          // rôle « Formateur » : inscriptions et progression en formation de n'importe quel agent
+          (can('formateur') && changed().hasOnly(['formations'])) ||
           (can('edit') && !changed().hasAny(['grade', 'lastPromotion', 'formations'])) ||
           (supervises(id) && changed().hasOnly(['acquired', 'status', 'matricule'])) ||
           // rôle « Organigramme » : seulement le superviseur
@@ -149,11 +151,11 @@ service cloud.firestore {
         (isOwner() || request.resource.data.by == myLogin()) &&
         (request.resource.data.get('formation', null) == null
           ? (can('edit') || supervises(request.resource.data.agentId))
-          : can('admin'));
+          : can('formateur'));
       allow update: if can('admin') && str(request.resource.data.note, 1000);
       allow delete: if resource.data.get('formation', null) == null
         ? (can('edit') || supervises(resource.data.agentId))
-        : can('admin');
+        : can('formateur');
     }
 
     // ---------- blâmes : rôle « Blâmes » ----------
@@ -222,9 +224,9 @@ service cloud.firestore {
         request.resource.data.createdAt is number;
       // import d'une sauvegarde par un propriétaire
       allow create, update: if isOwner() && str(request.resource.data.agentId, 150) && str(request.resource.data.formation, 40);
-      allow update: if can('admin') && changed().hasOnly(['status', 'handledBy', 'handledAt']) &&
+      allow update: if can('formateur') && changed().hasOnly(['status', 'handledBy', 'handledAt']) &&
         request.resource.data.status in ['accepted', 'refused'];
-      allow delete: if can('admin') || (active() && resource.data.agentId == myAgent() && resource.data.status == 'pending');
+      allow delete: if can('formateur') || (active() && resource.data.agentId == myAgent() && resource.data.status == 'pending');
     }
 
     // ---------- sessions d'examen en cours (enregistrées jusqu'à la validation) ----------
