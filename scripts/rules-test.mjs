@@ -3,14 +3,21 @@
 import fs from "node:fs";
 import admin from "firebase-admin";
 import { initializeTestEnvironment, assertSucceeds } from "@firebase/rules-unit-testing";
-admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
-const prod = admin.firestore();
 const login = process.env.LOGIN || "liamcarter";
-const acc = (await prod.doc("accounts/" + login).get()).data();
-if (!acc) { console.log("Compte introuvable"); process.exit(0); }
-const userDoc = (await prod.doc("users/" + acc.uid).get()).data();
-const agents = (await prod.collection("agents").get()).docs.map(d => ({ id: d.id, data: d.data() }));
-const formations = ((await prod.doc("config/formations").get()).data() || {}).items || [];
+const FILE = "/tmp/rules-data.json";
+if (process.argv[2] === "export") {
+  admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
+  const prod = admin.firestore();
+  const acc = (await prod.doc("accounts/" + login).get()).data();
+  if (!acc) { console.log("Compte introuvable"); process.exit(0); }
+  const userDoc = (await prod.doc("users/" + acc.uid).get()).data();
+  const agents = (await prod.collection("agents").get()).docs.map(d => ({ id: d.id, data: d.data() }));
+  const formations = ((await prod.doc("config/formations").get()).data() || {}).items || [];
+  fs.writeFileSync(FILE, JSON.stringify({ acc, userDoc, agents, formations }));
+  console.log("Copie prête : " + agents.length + " fiches");
+  process.exit(0);
+}
+const { acc, userDoc, agents, formations } = JSON.parse(fs.readFileSync(FILE, "utf8"));
 const env = await initializeTestEnvironment({ projectId: "demo-lspd", firestore: { rules: fs.readFileSync("firestore.rules", "utf8"), host: "127.0.0.1", port: 8080 } });
 await env.withSecurityRulesDisabled(async ctx => {
   const db = ctx.firestore();

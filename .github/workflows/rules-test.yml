@@ -22,8 +22,12 @@ jobs:
           distribution: temurin
           java-version: "21"
       - run: npm install --no-save --no-audit --no-fund firebase-admin@12 firebase-tools@13 @firebase/rules-unit-testing@3 firebase@10
-      - name: Copier quelques documents (lecture seule) puis tester dans l'émulateur
+      - name: Copier quelques documents de la base (lecture seule)
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           LOGIN: ${{ github.event.inputs.login }}
-        run: npx firebase emulators:exec --only firestore --project demo-lspd "node scripts/rules-test.mjs"
+        run: node scripts/rules-test.mjs export
+      - name: Rejouer les écritures dans l'émulateur
+        env:
+          LOGIN: ${{ github.event.inputs.login }}
+        run: npx firebase emulators:exec --only firestore --project demo-lspd "node scripts/rules-test.mjs test"
