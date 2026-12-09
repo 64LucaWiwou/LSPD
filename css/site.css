@@ -1297,3 +1297,6 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
 .manual ul{margin:0 0 12px;padding-left:22px}
 .manual li{margin:2px 0}
 .manual hr{border:0;border-top:1px solid rgba(255,255,255,.1);margin:14px 0}
+.ok-line{color:#8fe3bb}.warn-line{color:#f3cf7a}
+#ppal-person{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+#ppal-person select{width:100%}

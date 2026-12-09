@@ -234,6 +234,25 @@ service cloud.firestore {
       allow read, delete: if can('ppa');
       allow create, update: if can('ppa') && okSession();
     }
+    match /sessions-ppal/{id} {
+      allow read, delete: if can('ppa');
+      allow create, update: if can('ppa') && okSession();
+    }
+
+    // ---------- historique du PPA armes lourdes ----------
+    match /ppal/{id} {
+      allow read: if active() || isOwner();
+      allow create: if can('ppa') &&
+        request.resource.data.keys().hasOnly(['name', 'agentId', 'job', 'examiner', 'date', 'score', 'max', 'result', 'elim', 'noPpa', 'answers', 'createdAt', 'by', 'byName']) &&
+        str(request.resource.data.name, 60) && request.resource.data.name.size() > 0 &&
+        (request.resource.data.agentId == null || request.resource.data.agentId is string) &&
+        request.resource.data.score is number && request.resource.data.max is number &&
+        request.resource.data.result in ['ok', 'ko'] && request.resource.data.answers is list && request.resource.data.answers.size() <= 60 &&
+        str(request.resource.data.get('job', ''), 80) && str(request.resource.data.get('examiner', ''), 60) &&
+        (isOwner() || request.resource.data.by == myLogin()) && request.resource.data.createdAt is number;
+      allow update: if false;
+      allow delete: if can('admin');
+    }
     match /sessions-rookie/{id} {
       allow read, delete: if can('rookie');
       allow create, update: if can('rookie') && okSession();

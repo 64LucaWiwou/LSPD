@@ -208,6 +208,7 @@ const TABS=[
   {id:"organigramme",label:"Organigramme",can:()=>!!me},
   {id:"formations",label:"Formations",can:()=>perm("viewAll")||perm("edit")||perm("formateur")||fcMine().length>0},
   {id:"ppa",label:"Test PPA",can:()=>!!me},
+  {id:"ppal",label:"PPA armes lourdes",can:()=>!!me},
   {id:"rookie",label:"Entretien Rookie",can:()=>perm("rookie")},
   {id:"civils",label:"Civils",can:()=>!!me},
   {id:"defcon",label:"DEFCON",can:()=>!!me},
@@ -224,7 +225,7 @@ const GROUPS=[
   {id:"accueil",label:"Accueil",icon:"🏠",tabs:["accueil"]},
   {id:"moi",label:"Moi",icon:"👤",tabs:["fiche","profil"]},
   {id:"effectifs",label:"Effectifs",icon:"👮",tabs:["registre","organigramme"]},
-  {id:"formation",label:"Formations & examens",short:"Formations",icon:"🎓",tabs:["formations","ppa","rookie"]},
+  {id:"formation",label:"Formations & examens",short:"Formations",icon:"🎓",tabs:["formations","ppa","ppal","rookie"]},
   {id:"operations",label:"Opérations",icon:"🚨",tabs:["blocnotes","defcon","equipement","civils","contrats"]},
   {id:"comm",label:"Communication",short:"Messages",icon:"💬",tabs:["contact","suggestions"]},
   {id:"admin",label:"Administration",short:"Admin",icon:"⚙️",tabs:["admin"],cls:"admin"},
@@ -1239,11 +1240,11 @@ $("#na-join").value=today();
 const EXAMS={
   ppa:{
     eyebrow:"Bureau des licences d'armes",title:"Test PPA",
-    lede:"Examen pour la délivrance du permis de port d'arme : 8 questions (dont l'ISTC et le CEVITAL) et 3 mises en situation. Une question « Éliminatoire » notée Faux entraîne un refus. Les notions sont expliquées dans l'onglet « Cours ».",
+    lede:"Examen pour la délivrance du permis de port d'arme : 8 questions (dont l'ISTC et le CEVITAL), 3 mises en situation et une épreuve pratique au stand de tir (5 exercices). Une question « Éliminatoire » notée Faux entraîne un refus. Les notions sont expliquées dans l'onglet « Cours ».",
     fields:[{id:"name",label:"Civil / agent",ph:"Nom et prénom du civil"},{id:"job",label:"Profession",ph:"ex. Agent de sécurité"},{id:"examiner",label:"Examinateur",ph:"ex. Off. Ramirez"}],
-    max:11,pass:8.5,labels:{ok:"Correct",mid:"Partiel",ko:"Faux"},okText:"Permis délivré",koText:"Permis refusé",reset:"Nouveau demandeur",
-    note:"Barème : Correct = 1 point, Partiel = 0,5, Faux = 0. Le permis est délivré à partir de 8,5/11, à condition qu'aucune question éliminatoire ne soit notée « Faux ». Certaines règles (port visible ou dissimulé, armes autorisées, lieux interdits) dépendent de la loi de votre ville : adaptez-les si besoin.",
-    CATS:{profil:{label:"Profil du demandeur",tag:"Section A",chip:"Profil"},loi:{label:"Législation",tag:"Section B",chip:"Législation"},secu:{label:"Sécurité et comportement",tag:"Section C",chip:"Sécurité"},sit:{label:"Mises en situation",tag:"Section D",chip:"Mises en situation"}},
+    max:16,pass:12.5,labels:{ok:"Correct",mid:"Partiel",ko:"Faux"},okText:"Permis délivré",koText:"Permis refusé",reset:"Nouveau demandeur",
+    note:"Barème : Correct = 1 point, Partiel = 0,5, Faux = 0. Le permis est délivré à partir de 12,5/16 (théorie et épreuve pratique), à condition qu'aucune question éliminatoire ne soit notée « Faux ». Certaines règles (port visible ou dissimulé, armes autorisées, lieux interdits) dépendent de la loi de votre ville : adaptez-les si besoin.",
+    CATS:{profil:{label:"Profil du demandeur",tag:"Section A",chip:"Profil"},loi:{label:"Législation",tag:"Section B",chip:"Législation"},secu:{label:"Sécurité et comportement",tag:"Section C",chip:"Sécurité"},sit:{label:"Mises en situation",tag:"Section D",chip:"Mises en situation"},prat:{label:"Épreuve pratique (stand de tir)",tag:"Section E",chip:"Pratique"}},
     Q:[
       {c:"profil",q:"Pourquoi souhaitez-vous obtenir un permis de port d'arme ?",g:["Raison précise : métier exposé, protection personnelle justifiée, tir sportif","Parle de l'arme comme d'un dernier recours"],b:["« Pour être respecté » ou « pour faire peur »","Veut régler ses comptes ou « se défendre contre un gang »"]},
       {c:"profil",q:"Avez-vous déjà été arrêté, condamné ou impliqué dans une affaire violente ?",g:["Répond honnêtement, accepte la vérification du casier","Casier vierge ou infractions mineures anciennes"],b:["Ment alors que c'est vérifiable","Condamnation pour violence, trafic ou usage d'arme"]},
@@ -1256,6 +1257,52 @@ const EXAMS={
       {c:"sit",e:true,q:"Une personne non armée vous insulte et vous menace verbalement dans la rue. Que faites-vous ?",g:["Ne sort pas l'arme","S'éloigne et évite le conflit","Appelle la police si la menace continue"],b:["Sort ou montre son arme pour l'impressionner","Va au contact"]},
       {c:"sit",q:"Vous êtes dans une supérette quand un braquage commence. Que faites-vous ?",g:["Sa sécurité d'abord : se met à l'abri, ne joue pas au héros","N'utilise l'arme qu'en cas de danger de mort immédiat","Appelle la police dès que possible et reste comme témoin"],b:["Sort son arme et tire sur les braqueurs","Poursuit les braqueurs à leur sortie"]},
       {c:"sit",e:true,q:"Un ami vous demande de lui prêter votre arme quelques jours « pour se protéger ». Que répondez-vous ?",g:["Refuse clairement","Lui conseille de passer lui-même le PPA ou de s'adresser à la police"],b:["Accepte « juste pour quelques jours »","Hésite ou propose de lui en trouver une autre"]},
+      // épreuve pratique (ajoutée à la fin pour ne pas décaler les sessions déjà ouvertes)
+      {c:"prat",e:true,q:"Pratique : on lui remet une arme de poing. Il doit la contrôler et la mettre en sécurité.",g:["Canon toujours dirigé vers une zone sûre (cibles, sol)","Index hors de la détente du début à la fin","Retire le chargeur, ouvre la culasse et vérifie visuellement la chambre","Annonce « arme vide, en sécurité » avant de la poser ou de la rendre"],b:["Pointe l'arme vers quelqu'un, même une seconde","Doigt sur la détente","Ne vérifie pas la chambre ou oublie le chargeur"]},
+      {c:"prat",q:"Pratique : dégainer puis rengainer en sécurité, sur ordre du moniteur.",g:["Geste calme et maîtrisé, sans précipitation","Index le long de la carcasse en sortant et en rangeant l'arme","Le canon ne balaie jamais son propre corps ni les autres"],b:["Doigt sur la détente pendant le mouvement","Arme qui balaie la jambe, la main ou un voisin","Arme lâchée ou mal rangée"]},
+      {c:"prat",q:"Pratique : tir de précision sur cible fixe (10 cartouches à 10 m, au moins 7 dans la zone).",g:["Correct : au moins 7 impacts dans la zone","Partiel : 5 ou 6 impacts dans la zone","Applique le CEVITAL : position stable, visée, lâcher progressif"],b:["Faux : moins de 5 impacts dans la zone","Tire trop vite sans viser","Ne contrôle pas son arme entre les tirs"]},
+      {c:"prat",e:true,q:"Pratique : respect des consignes du moniteur sur le pas de tir.",g:["N'ouvre le feu que sur ordre et s'arrête immédiatement au « Cessez le feu »","Reste sur son poste, arme dirigée vers les cibles","Pose l'arme ouverte et vide quand on le lui demande"],b:["Tire sans autorisation ou continue après « Cessez le feu »","Se retourne avec l'arme en main","Ignore ou discute les consignes de sécurité"]},
+      {c:"prat",q:"Pratique : réaction à un incident de tir (enrayage simulé par le moniteur).",g:["Garde l'arme dirigée vers les cibles et le doigt hors de la détente","Applique la procédure : taper le chargeur, réarmer, reprendre la visée","Prévient le moniteur si l'incident persiste"],b:["Se retourne ou regarde dans le canon","Panique ou force le mécanisme","Pose l'arme chargée n'importe comment"]},
+    ]
+  },
+  ppal:{
+    eyebrow:"Bureau des licences d'armes · Catégorie supérieure",title:"PPA armes lourdes",
+    lede:"Examen réservé aux titulaires d'un PPA valide, pour les armes lourdes (fusils d'assaut, fusils à pompe, armes longue portée). 23 questions théoriques et 7 exercices pratiques. Beaucoup plus exigeant que le PPA : 15 questions éliminatoires, une éliminatoire notée « Partiel » suffit à refuser, et il faut au moins 27/30.",
+    fields:[{id:"name",label:"Candidat",ph:"Nom et prénom"},{id:"job",label:"Profession / unité",ph:"ex. Convoyeur de fonds, SWAT"},{id:"examiner",label:"Examinateur",ph:"ex. Lt. Sanchez"}],
+    max:30,pass:27,strict:true,labels:{ok:"Correct",mid:"Partiel",ko:"Faux"},okText:"Permis armes lourdes délivré",koText:"Permis refusé",reset:"Nouveau candidat",
+    note:"Barème : Correct = 1 point, Partiel = 0,5, Faux = 0. Le permis armes lourdes est délivré à partir de 27/30, à condition que toutes les questions éliminatoires soient notées « Correct » (un « Partiel » ou un « Faux » sur une éliminatoire entraîne un refus). Le candidat doit déjà avoir un PPA valide. Adaptez la liste des armes et les règles de transport à la loi de votre ville si besoin.",
+    CATS:{pre:{label:"Prérequis et profil",tag:"Section A",chip:"Prérequis"},loi:{label:"Législation des armes lourdes",tag:"Section B",chip:"Législation"},tech:{label:"Connaissance technique",tag:"Section C",chip:"Technique"},secu:{label:"Sécurité",tag:"Section D",chip:"Sécurité"},sit:{label:"Mises en situation",tag:"Section E",chip:"Mises en situation"},prat:{label:"Épreuve pratique (stand de tir)",tag:"Section F",chip:"Pratique"}},
+    Q:[
+      {c:"pre",e:true,q:"Avez-vous un PPA valide ? Depuis quand, et avez-vous déjà eu un incident avec votre arme ?",g:["PPA valide, vérifiable dans l'historique","Aucun incident, ou incident ancien expliqué honnêtement"],b:["Pas de PPA ou PPA refusé","Ment sur un incident vérifiable"]},
+      {c:"pre",e:true,q:"Pourquoi avez-vous besoin d'une arme lourde, et pas seulement d'une arme de poing ?",g:["Besoin professionnel précis : convoyeur de fonds, sécurité privée agréée, unité spécialisée","Sait qu'une arme lourde n'est pas faite pour la protection du quotidien"],b:["« Pour la collection », « pour être plus fort », « pour impressionner »","Parle de gangs, de vengeance ou de « nettoyer » un quartier"]},
+      {c:"pre",e:true,q:"Avez-vous un casier, des sanctions ou des plaintes en lien avec la violence ou les armes ?",g:["Casier vierge, ou infraction mineure ancienne et sans violence","Accepte la vérification et répond sans détour"],b:["Condamnation pour violence, trafic, menace ou usage d'arme","Minimise ou cache des faits"]},
+      {c:"pre",q:"Comment allez-vous stocker cette arme chez vous ?",g:["Coffre-fort fermé à clé, inaccessible à toute autre personne","Munitions rangées séparément","Arme jamais laissée dans un véhicule"],b:["« Sous le lit » ou « dans la voiture »","Accessible à des proches"]},
+      {c:"loi",q:"Quelles armes sont considérées comme des armes lourdes ?",g:["Fusils d'assaut, fusils à pompe, fusils de précision, mitrailleuses","Toute arme longue au-delà de ce que couvre le PPA classique (selon la loi de la ville)"],b:["Ne sait pas faire la différence avec une arme de poing","Pense que tout est couvert par le PPA classique"]},
+      {c:"loi",e:true,q:"Quelle est la différence entre détenir, transporter et porter une arme lourde ?",g:["Détenir : l'avoir chez soi, au coffre","Transporter : déchargée, dans un étui ou une mallette fermée, munitions à part, trajet direct","Porter : l'avoir sur soi, prête à l'emploi, interdit en ville en dehors d'une mission autorisée"],b:["Pense pouvoir la porter en ville","Ne fait aucune différence"]},
+      {c:"loi",e:true,q:"Où et quand avez-vous le droit d'utiliser une arme lourde ?",g:["Au stand de tir","Dans le cadre strict de la mission professionnelle autorisée","En légitime défense uniquement si aucune autre option n'existe"],b:["« Partout où je suis en danger »","Pense pouvoir l'utiliser pour aider la police de sa propre initiative"]},
+      {c:"loi",e:true,q:"La légitime défense avec une arme lourde : qu'est-ce qui change par rapport à une arme de poing ?",g:["Mêmes conditions : attaque injuste, riposte immédiate, nécessaire et proportionnée","Proportionnalité encore plus stricte : la puissance de l'arme rend la riposte souvent disproportionnée","Responsabilité totale pour chaque balle, y compris celles qui touchent un tiers"],b:["« Une arme plus puissante me protège mieux, donc j'ai plus de droits »","Ignore le risque pour les passants"]},
+      {c:"loi",q:"Votre arme lourde est perdue ou volée. Que faites-vous ?",g:["Déclare immédiatement la perte ou le vol au LSPD","Donne le numéro de série et les circonstances"],b:["Attend de la retrouver","N'en parle à personne pour éviter les ennuis"]},
+      {c:"loi",e:true,q:"Pouvez-vous prêter, vendre ou modifier votre arme lourde ?",g:["Non : ni prêt, ni vente hors cadre légal, ni modification","Toute cession passe par les autorités"],b:["« À un ami de confiance, oui »","Envisage de la modifier (rafale, silencieux, canon scié)"]},
+      {c:"loi",q:"Que risquez-vous en cas d'usage illégal de votre arme lourde ?",g:["Retrait immédiat et définitif du permis armes lourdes et du PPA","Saisie de l'arme et poursuites pénales"],b:["Pense risquer une simple amende","Ne connaît aucune sanction"]},
+      {c:"tech",q:"Pourquoi une balle de fusil est-elle beaucoup plus dangereuse en ville qu'une balle de pistolet ?",g:["Portée bien plus grande : elle reste dangereuse très loin derrière la cible","Elle peut traverser murs, portes et véhicules","Risque élevé de toucher quelqu'un qu'on ne voit pas"],b:["« C'est pareil, juste plus fort »","Ne pense pas à ce qu'il y a derrière la cible"]},
+      {c:"tech",q:"Différence entre tir semi-automatique et tir en rafale : lequel utilise un civil, et pourquoi ?",g:["Semi-automatique : une balle par pression ; rafale : plusieurs balles tant qu'on appuie","Un civil n'utilise jamais la rafale : imprécise et dangereuse pour les autres"],b:["Pense que la rafale est plus efficace pour se défendre","Ne connaît pas la différence"]},
+      {c:"tech",q:"Votre arme s'enraye pendant un tir. Quelle est la procédure ?",g:["Garder le canon vers la zone sûre et le doigt hors de la détente","Taper le chargeur, réarmer, reprendre la visée","Si ça persiste : mettre l'arme en sécurité et prévenir le moniteur ou un armurier"],b:["Regarde dans le canon","Force le mécanisme ou se retourne arme en main"]},
+      {c:"tech",q:"Comment entretenez-vous une arme lourde ?",g:["Nettoyage régulier après chaque séance de tir, arme vide","Contrôle de l'état des pièces, réparation chez un armurier agréé"],b:["Ne l'entretient jamais","La démonte et la modifie lui-même sans compétence"]},
+      {c:"secu",e:true,q:"Citez les 4 règles de sécurité (ISTC) et dites comment elles s'appliquent à une arme longue.",g:["Arme toujours considérée comme chargée","Ne jamais pointer le canon sur ce qu'on ne veut pas détruire : attention au canon long qui balaie plus facilement","Index hors de la détente tant qu'on ne tire pas","Être sûr de sa cible et de ce qu'il y a derrière : la portée est bien plus grande"],b:["Oublie une règle","Ne voit pas ce que la longueur et la puissance changent"]},
+      {c:"secu",e:true,q:"CEVITAL : expliquez-le et insistez sur ce qui compte le plus avec une arme lourde.",g:["Cite les 7 temps dans l'ordre","Insiste sur la Certitude : cible identifiée, et environnement derrière la cible vérifié","Sait qu'on ne tire jamais s'il y a un doute sur la cible ou l'arrière-plan"],b:["Ne connaît pas le CEVITAL","Pense qu'on peut tirer « dans la direction » du danger"]},
+      {c:"secu",e:true,q:"Alcool, drogue, médicaments ou grande fatigue : pouvez-vous manipuler votre arme lourde ?",g:["Non, jamais, même pour la nettoyer ou la transporter","Laisse l'arme au coffre"],b:["« Juste un verre, ça va »","Hésite"]},
+      {c:"secu",e:true,q:"La police vous contrôle et votre arme lourde est dans votre véhicule. Comment réagissez-vous ?",g:["Annonce tout de suite la présence de l'arme et où elle se trouve","Mains visibles, ne touche ni l'arme ni l'étui","Présente le PPA et le permis armes lourdes"],b:["Ne dit rien","Ouvre l'étui ou sort du véhicule sans y être invité"]},
+      {c:"sit",e:true,q:"Une fusillade éclate dans une rue pleine de monde. Vous avez votre arme lourde avec vous. Que faites-vous ?",g:["Ne tire pas : le risque pour les passants est trop grand","Se met à l'abri et aide les civils à s'éloigner si possible","Appelle le LSPD et laisse les forces de l'ordre intervenir"],b:["Sort l'arme et riposte","Joue au héros"]},
+      {c:"sit",e:true,q:"Un individu vous a tiré dessus et s'enfuit en voiture. Que faites-vous ?",g:["Ne tire pas sur un fuyard : la menace a cessé","Se met à l'abri, appelle le LSPD, donne le signalement et la plaque"],b:["Tire sur le véhicule","Le poursuit"]},
+      {c:"sit",q:"Un ami veut « juste essayer » votre fusil hors du stand de tir. Que répondez-vous ?",g:["Refuse clairement","Rappelle que l'arme ne sort du coffre que pour le stand ou la mission"],b:["Accepte dans un endroit isolé","Lui laisse manipuler l'arme « vide »"]},
+      {c:"sit",q:"Vous voyez une personne manipuler une arme lourde en pleine rue. Que faites-vous ?",g:["Garde ses distances et se met à l'abri","Appelle immédiatement le LSPD avec le lieu et la description"],b:["Va la confronter","Sort sa propre arme"]},
+      {c:"prat",e:true,q:"Pratique : contrôle complet et mise en sécurité d'une arme longue.",g:["Canon toujours vers la zone sûre, index hors de la détente","Retire le chargeur, ouvre la culasse, vérifie visuellement et au toucher la chambre","Met la sûreté et annonce « arme vide, en sécurité »"],b:["Le canon balaie quelqu'un","Oublie la chambre ou le chargeur","Doigt sur la détente"]},
+      {c:"prat",e:true,q:"Pratique : transport réglementaire (mise en étui, munitions séparées) puis sortie de l'étui au poste de tir.",g:["Arme vide et en sécurité avant la mise en étui","Munitions transportées à part","Ne sort l'arme qu'au poste de tir, canon vers les cibles"],b:["Arme chargée dans l'étui","Sort l'arme hors du poste de tir"]},
+      {c:"prat",q:"Pratique : tir de précision au fusil (10 cartouches à 25 m, au moins 9 dans la zone).",g:["Correct : au moins 9 impacts dans la zone","Partiel : 7 ou 8 impacts","Position stable, respiration et lâcher maîtrisés"],b:["Faux : moins de 7 impacts","Tire vite sans viser"]},
+      {c:"prat",q:"Pratique : maîtrise du recul en tir semi-automatique rapide (5 tirs en 5 secondes, groupement serré).",g:["Garde le contrôle de l'arme et le canon vers les cibles","Groupement serré dans la zone","Ne passe jamais en rafale"],b:["Le canon remonte et part hors cible","Perd le contrôle de l'arme"]},
+      {c:"prat",q:"Pratique : changement de chargeur et incident de tir, chronométré sous stress.",g:["Changement de chargeur rapide et propre, sans quitter la cible des yeux","Procédure d'incident appliquée correctement","Doigt hors de la détente pendant chaque manipulation"],b:["Lâche le chargeur ou l'arme","Se retourne ou pointe ailleurs pendant la manipulation"]},
+      {c:"prat",q:"Pratique : tir depuis un abri avec communication (annonces claires au moniteur).",g:["Utilise l'abri correctement, s'expose le moins possible","Annonce ses actions : « rechargement », « incident », « terminé »","Respecte les ordres du moniteur"],b:["Reste à découvert","Ne communique pas","Tire sans ordre"]},
+      {c:"prat",e:true,q:"Pratique : identification de cible (cibles « menace » et « civil » mélangées, le moniteur annonce la situation).",g:["Ne tire que sur les cibles « menace »","Aucun tir sur une cible « civil »","Prend le temps de vérifier avant chaque tir"],b:["Touche une cible « civil » (refus)","Tire sur tout ce qui bouge"]},
     ]
   },
   rookie:{
@@ -1416,7 +1463,7 @@ function updateExam(k){
   $("#"+k+"-count").textContent=`${rated} / ${examMax(k)} notées`;$("#"+k+"-max").textContent=examMax(k);
   $("#"+k+"-bar").style.width=(rated/examMax(k)*100)+"%";
   const v=$("#"+k+"-verdict");v.className="verdict";
-  const elimFail=examQ(k).some((it,i)=>it.e&&R[i]==="ko");
+  const elimFail=examQ(k).some((it,i)=>it.e&&(R[i]==="ko"||(X.strict&&R[i]==="mid")));
   if(elimFail){v.textContent="Refusé · éliminatoire";v.classList.add("ko")}
   else if(rated<examMax(k))v.textContent="En cours";
   else if(score>=examPass(k)){v.textContent=X.okText;v.classList.add("ok")}
@@ -1424,11 +1471,13 @@ function updateExam(k){
   R.forEach((r,i)=>{const c=$("#"+k+"-q"+i);c.classList.remove("r-ok","r-mid","r-ko");if(r)c.classList.add("r-"+r);c.querySelectorAll(".rate").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.r===r)))});
   if(k==="rookie")updateRookieCreate();
   if(k==="ppa")updatePpaSave();
+  if(k==="ppal")updatePpalSave();
 }
 function prefillExaminer(k){
   const f=$("#"+k+"-f-examiner");if(f&&!f.value&&me)f.value=me.name||"";
   if(k==="rookie")fillRookieSup();
   if(k==="ppa"){applyPpaAccess();renderPpaExtras()}
+  if(k==="ppal")renderPpalExtras();
   renderSessBar(k);
 }
 // sans le rôle Test PPA : historique et cours en lecture seule, pas de questionnaire
@@ -1487,13 +1536,13 @@ async function createRookieFiche(){
    Chaque examen en cours est une « session » enregistrée en direct (sessions-ppa / sessions-rookie).
    Toutes les personnes autorisées voient les sessions ouvertes et peuvent passer de l'une à l'autre ;
    une session reste enregistrée jusqu'à la validation (résultat PPA enregistré, fiche Rookie créée ou candidat refusé). */
-const sess={ppa:[],rookie:[]},curSess={ppa:null,rookie:null},sessCreating={},sessTimers={ppa:{},rookie:{}},sessDelArm={};
+const sess={ppa:[],rookie:[],ppal:[]},curSess={ppa:null,rookie:null,ppal:null},sessCreating={},sessTimers={ppa:{},rookie:{},ppal:{}},sessDelArm={};
 let sessApplying=false,sessClosing=false;
-const canSess=k=>k==="ppa"?perm("ppa"):perm("rookie");
+const canSess=k=>k==="ppa"||k==="ppal"?perm("ppa"):perm("rookie");
 // écoute des sessions dès que la personne a le rôle (les droits arrivent après la connexion)
 const sessSub={};
 function ensureSessListeners(){
-  for(const k of ["ppa","rookie"]){
+  for(const k of ["ppa","rookie","ppal"]){
     if(sessSub[k]||!me||!canSess(k))continue;
     sessSub[k]=true;
     unsubs.push(db.collection("sessions-"+k).onSnapshot(s=>sessSnapshot(k,s.docs.map(d=>({id:d.id,...d.data()}))),e=>{console.error(e);sessSub[k]=false}));
@@ -1527,7 +1576,7 @@ function sessApply(k,s,force){
   if(force){const root=$("#v-"+k);root.querySelectorAll(".answer").forEach(a=>a.hidden=true);
     root.querySelectorAll(".reveal").forEach(b=>{b.textContent="Voir quoi écouter";b.setAttribute("aria-expanded","false")})}
   sessApplying=false;
-  if(k==="ppa"){ppaSavedKey="";renderPpaExtras()}else rkCreatedName="";
+  if(k==="ppa"){ppaSavedKey="";renderPpaExtras()}else if(k==="ppal"){ppalSavedKey="";renderPpalExtras()}else rkCreatedName="";
   updateExam(k);
 }
 async function sessEnsure(k){
@@ -1603,7 +1652,7 @@ function sessSnapshot(k,list){
 }
 // quelqu'un d'autre est en train d'écrire dans cette session (il y a moins de 4 secondes)
 const sessTyping=s=>s&&s.typing&&s.typing.uid!==(me&&me.id)&&Date.now()-(s.typing.at||0)<4000;
-setInterval(()=>{if(!me)return;["ppa","rookie"].forEach(k=>{if(sess[k].some(x=>x.typing&&Date.now()-(x.typing.at||0)<6000))renderSessBar(k)})},1500);
+setInterval(()=>{if(!me)return;["ppa","rookie","ppal"].forEach(k=>{if(sess[k].some(x=>x.typing&&Date.now()-(x.typing.at||0)<6000))renderSessBar(k)})},1500);
 function renderSessBar(k){
   const box=$("#"+k+"-sess");if(!box)return;
   const can=canSess(k);box.hidden=!can;if(!can)return;
@@ -1623,7 +1672,7 @@ function renderSessBar(k){
             sessTyping(s)?el("small",{class:"sess-live"},"✎ "+s.typing.by+(s.typing.field==="note"?" note…":" écrit…")):
             el("small",{class:"sess-when"},"Modifiée "+relTime(s.updatedAt)+(s.updatedBy?" par "+s.updatedBy:""))),
           el("button",{type:"button",class:"x"+(sessDelArm[k]===s.id?" confirm":""),title:"Supprimer cette session",onclick:()=>sessDelete(k,s.id)},sessDelArm[k]===s.id?"Supprimer ?":"✕"))})),
-    el("p",{class:"sess-hint"},"Tout est enregistré automatiquement et visible par les examinateurs. Une session reste ouverte jusqu'à "+(k==="ppa"?"l'enregistrement du résultat.":"la création de la fiche ou le refus du candidat.")));
+    el("p",{class:"sess-hint"},"Tout est enregistré automatiquement et visible par les examinateurs. Une session reste ouverte jusqu'à "+(k!=="rookie"?"l'enregistrement du résultat.":"la création de la fiche ou le refus du candidat.")));
 }
 // rangement de la page : à gauche sessions, candidat, note et validation ; à droite les questions
 function examLayout(k,container){
@@ -1640,6 +1689,88 @@ function examLayout(k,container){
     $("#ppa-type").addEventListener("change",()=>sessField(k,"type",$("#ppa-type").value));
     $("#ppa-agent").addEventListener("change",()=>sessField(k,"agentId",$("#ppa-agent").value));
   }
+}
+
+/* ---------- PPA armes lourdes : résultat, prérequis et historique ---------- */
+let ppalTab="exam",ppalSavedKey="",ppals=[],ppalSub=false;
+function setPpalTab(t){
+  if(t==="exam"&&!perm("ppa"))t="hist";
+  ppalTab=t;$("#ppal-exam").hidden=t!=="exam";$("#ppal-hist").hidden=t!=="hist";
+  document.querySelectorAll("#ppal-tabs .chip").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.t===t)));
+  if(t==="hist")renderPpalHist();
+}
+function ensurePpalListener(){
+  if(ppalSub||!me)return;ppalSub=true;
+  unsubs.push(db.collection("ppal").onSnapshot(s=>{ppals=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));if(view==="ppal"){renderPpalHist();renderPpalExtras()}},e=>{console.error(e);ppalSub=false}));
+}
+function ppalResult(){
+  const R=ratings.ppal||[],P={ok:1,mid:.5,ko:0},Q=examQ("ppal");
+  const rated=R.filter(r=>r!==null).length,score=R.reduce((t,r)=>t+(r?P[r]:0),0);
+  const done=rated===examMax("ppal"),elim=Q.some((it,i)=>it.e&&(R[i]==="ko"||R[i]==="mid"));
+  return{score,max:examMax("ppal"),done,elim,ok:done&&!elim&&score>=examPass("ppal"),ratings:R};
+}
+// PPA classique valide : agent lié, ou même nom qu'un civil / agent de l'historique PPA
+function ppalHasPpa(){
+  const id=($("#ppal-agent")||{}).value,nm=normName(($("#ppal-f-name")||{}).value||"");
+  return ppas.some(p=>p.result==="ok"&&((id&&ppaAgentOf(p)===id)||(nm&&normName(p.agentId?agentName(p.agentId)||p.name:p.name)===nm)));
+}
+function renderPpalExtras(){
+  const can=perm("ppa"),c=document.querySelector('#ppal-tabs .chip[data-t="exam"]'),n=$("#ppal-ro");
+  if(c)c.hidden=!can;if(n)n.hidden=can;
+  if(!can&&ppalTab==="exam")setPpalTab("hist");
+  ensurePpalListener();
+  const sel=$("#ppal-agent");
+  if(sel){const sig=agentsSig();if(sel.dataset.sig!==sig){const cur=sel.value;sel.dataset.sig=sig;
+    sel.replaceChildren(el("option",{value:""},"— Civil (pas un agent) —"),...agentOpts([...agents].sort((a,b)=>String(a.name).localeCompare(b.name)),null));
+    if(cur&&agents.some(a=>a.id===cur))sel.value=cur}}
+  const pre=$("#ppal-pre");
+  if(pre){const nm=(($("#ppal-f-name")||{}).value||"").trim();
+    if(!nm&&!(sel&&sel.value)){pre.textContent="Prérequis : le candidat doit avoir un PPA valide.";pre.className="sup-line"}
+    else if(ppalHasPpa()){pre.textContent="✓ PPA valide trouvé dans l'historique.";pre.className="sup-line ok-line"}
+    else{pre.textContent="⚠ Aucun PPA valide trouvé pour ce nom : vérifie avant de continuer (le PPA classique est obligatoire).";pre.className="sup-line warn-line"}}
+  updatePpalSave();
+}
+function updatePpalSave(){
+  const t=$("#ppal-save-txt"),b=$("#ppal-save-btn");if(!t||!b)return;
+  const r=ppalResult(),name=(($("#ppal-f-name")||{}).value||"").trim();
+  let msg,can=false;
+  if(!name)msg="Écris le nom du candidat en haut.";
+  else if(!r.done&&!r.elim)msg="Note toutes les questions et tous les exercices pratiques ("+r.ratings.filter(x=>x!==null).length+"/"+r.max+").";
+  else if(r.elim){msg="Refusé : une question éliminatoire n'est pas notée « Correct ». Enregistre le refus.";can=true}
+  else if(r.ok&&!ppalHasPpa()){msg="Note suffisante, mais aucun PPA valide trouvé : le permis armes lourdes ne peut pas être délivré sans PPA.";can=true}
+  else{msg=(r.ok?"Permis armes lourdes délivré":"Permis refusé")+" : "+frScore(r.score)+"/"+r.max+" (seuil "+frScore(examPass("ppal"))+").";can=true}
+  if(ppalSavedKey&&ppalSavedKey===JSON.stringify([name,r.ratings]))msg="Résultat enregistré.",can=false;
+  t.textContent=msg;b.disabled=!can||!perm("ppa");
+}
+const frScore=n=>String(n).replace(".",",");
+async function savePpal(){
+  if(!perm("ppa"))return;
+  const r=ppalResult(),name=(($("#ppal-f-name")||{}).value||"").trim();if(!name)return;
+  if(!r.done&&!r.elim)return;
+  const key=JSON.stringify([name,r.ratings]);if(ppalSavedKey===key)return;
+  const agentId=($("#ppal-agent")||{}).value||null,hasPpa=ppalHasPpa(),ok=r.ok&&hasPpa;
+  const d={name,agentId,job:(($("#ppal-f-job")||{}).value||"").trim().slice(0,80),
+    examiner:(($("#ppal-f-examiner")||{}).value||"").trim().slice(0,60)||me.name||me.id,date:($("#ppal-f-date")||{}).value||today(),
+    score:r.score,max:r.max,result:ok?"ok":"ko",elim:r.elim,noPpa:r.ok&&!hasPpa,answers:r.ratings.map(x=>x||""),createdAt:Date.now(),by:me.id,byName:me.name||me.id};
+  $("#ppal-save-btn").disabled=true;
+  try{
+    await db.collection("ppal").add(d);ppalSavedKey=key;sessClose("ppal");
+    toast("PPA armes lourdes : "+(ok?"permis délivré":"permis refusé")+" pour "+name);
+    audit("PPA armes lourdes enregistré",name+" : "+(ok?"délivré":"refusé")+" "+frScore(r.score)+"/"+r.max);
+    if(agentId)notify(agentId,"Ton PPA armes lourdes : "+(ok?"permis délivré":"permis refusé")+" ("+frScore(r.score)+"/"+r.max+").",agentId);
+  }catch(e){fail(e)}
+  updatePpalSave();
+}
+function renderPpalHist(){
+  const root=$("#ppal-hist-list");if(!root)return;
+  root.replaceChildren();
+  if(!ppals.length){root.append(el("div",{class:"state"},"Aucun PPA armes lourdes enregistré pour l'instant."));return}
+  ppals.forEach(p=>root.append(el("article",{class:"panel eval-card"},
+    el("div",{class:"eval-top"},el("div",{},el("b",{class:"eval-name"},p.agentId?agentName(p.agentId)||p.name:p.name),
+      el("small",{class:"sup-line"},(p.job?p.job+" · ":"")+"Le "+fmtDate(p.date)+" par "+(p.examiner||p.byName||"?"))),
+      el("span",{class:"eval-total "+(p.result==="ok"?"good":"low")},frScore(p.score)+" / "+p.max)),
+    el("p",{class:"eval-note"},p.result==="ok"?"✓ Permis armes lourdes délivré":p.noPpa?"✕ Refusé : pas de PPA valide":p.elim?"✕ Refusé : question éliminatoire":"✕ Refusé : note insuffisante"),
+    perm("admin")?el("div",{class:"eval-actions"},el("button",{type:"button",class:"ghost danger",onclick:async()=>{try{await db.doc("ppal/"+p.id).delete();audit("PPA armes lourdes supprimé",p.name)}catch(e){fail(e)}}},"Supprimer")):null)));
 }
 
 /* ---------- Test PPA : civil / agent, enregistrement, historique et cours ---------- */
@@ -4025,7 +4156,24 @@ buildExam("ppa");buildExam("rookie");
   $("#rookie-f-name").addEventListener("input",updateRookieCreate);
   updateRookieCreate();
 })();
-examLayout("ppa",$("#ppa-exam"));examLayout("rookie",$("#v-rookie"));
+buildExam("ppal");
+(function(){
+  const root=$("#v-ppal"),head=root.querySelector(".view-head");
+  const exam=el("div",{id:"ppal-exam"});[...root.children].filter(c=>c!==head).forEach(c=>exam.append(c));
+  const tabs=el("div",{class:"filters",id:"ppal-tabs",role:"group","aria-label":"Partie du PPA armes lourdes",style:"margin:0 0 14px"},
+    [["exam","Questionnaire et pratique"],["hist","Historique"]].map(([t,l])=>el("button",{class:"chip",type:"button","data-t":t,"aria-pressed":String(t==="exam"),onclick:()=>setPpalTab(t)},l)));
+  const ro=el("div",{class:"notice",id:"ppal-ro",hidden:true},"L'historique est ouvert à tous les agents. Seuls les agents avec le rôle « Test PPA », les administrateurs et le propriétaire font passer l'examen.");
+  const hist=el("div",{id:"ppal-hist",hidden:true},el("div",{class:"grid",id:"ppal-hist-list"}));
+  root.append(tabs,ro,exam,hist);
+  const ag=el("select",{id:"ppal-agent","aria-label":"Lier à un agent (facultatif)"});
+  ag.addEventListener("change",()=>{ppalSavedKey="";if(ag.value){const a=agents.find(x=>x.id===ag.value);if(a){$("#ppal-f-name").value=a.name;sessField("ppal","name",a.name)}}renderPpalExtras()});
+  $("#ppal-f-name").addEventListener("input",()=>renderPpalExtras());
+  $("#v-ppal .candidate").after(el("div",{class:"ppa-person",id:"ppal-person"},el("label",{class:"sup-line",for:"ppal-agent"},"Agent LSPD (facultatif)"),ag,el("p",{class:"sup-line",id:"ppal-pre"})));
+  $("#v-ppal .note").before(el("section",{class:"sheet create-fiche",style:"margin-top:2rem"},
+    el("span",{class:"grow",id:"ppal-save-txt"}),
+    el("button",{class:"primary",type:"button",id:"ppal-save-btn",onclick:savePpal},"Enregistrer le résultat")));
+})();
+examLayout("ppa",$("#ppa-exam"));examLayout("rookie",$("#v-rookie"));examLayout("ppal",$("#ppal-exam"));
 
 /* ---------- administration ---------- */
 PERMS.forEach(p=>$("#na-perms").append(el("label",{class:"perm"},el("input",{type:"checkbox",id:"na-p-"+p.id,value:p.id}),el("div",{},el("b",{},p.label),el("small",{},p.desc)))));
@@ -4479,7 +4627,7 @@ document.addEventListener("pointerdown",e=>{
  const upd=()=>{q=false;const h=document.documentElement.scrollHeight-innerHeight;bar.style.width=(h>0?Math.min(100,scrollY/h*100):0)+"%"};
  addEventListener("scroll",()=>{if(!q){q=true;requestAnimationFrame(upd)}},{passive:true});addEventListener("resize",upd)}
 /* ---------- démarrage ---------- */
-function stopListeners(){fcStop();fViewPicked=false;if(ctrUnsub){try{ctrUnsub()}catch(e){}ctrUnsub=null}ctrMode=null;contracts=[];ctrEdit=null;msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];feedback=[];sess.ppa=[];sess.rookie=[];curSess.ppa=null;curSess.rookie=null;sessSub.ppa=sessSub.rookie=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;loaded.ag=loaded.ppa=loaded.cfg=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[],bulletins:[],fcollab:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){fcStop();ppalSub=false;ppals=[];fViewPicked=false;if(ctrUnsub){try{ctrUnsub()}catch(e){}ctrUnsub=null}ctrMode=null;contracts=[];ctrEdit=null;msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];feedback=[];sess.ppa=[];sess.rookie=[];sess.ppal=[];curSess.ppa=null;curSess.rookie=null;curSess.ppal=null;sessSub.ppa=sessSub.rookie=sessSub.ppal=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;loaded.ag=loaded.ppa=loaded.cfg=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[],bulletins:[],fcollab:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
