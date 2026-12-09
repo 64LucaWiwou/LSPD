@@ -3322,12 +3322,14 @@ let contracts=[],ctrMode=null,ctrUnsub=null,ctrEdit=null,ctrOpen={},ctrDelArm=nu
 const ctrAdmin=()=>!!me&&(isOwner||perm("admin"));
 const CTR_STATUS={actif:"Actif",attente:"En préparation",suspendu:"Suspendu",termine:"Terminé"};
 /* ---------- fiches d'évaluation (SWAT) : théorique, physique, sur terrain ---------- */
+const SWAT_QCM=[{"id": "q1", "part": "Connaissances générales", "label": "Quel est le rôle principal du SWAT ?", "answer": "Intervenir dans des situations particulières ou sensibles nécessitant une unité spécialisée et une coordination renforcée."}, {"id": "q2", "part": "Connaissances générales", "label": "Le SWAT remplace-t-il les patrouilles classiques ?", "answer": "Non. Il intervient en complément des autres unités."}, {"id": "q3", "part": "Connaissances générales", "label": "Quel est le responsable actuel du SWAT ?", "answer": "Lieutenant Call Sanchez."}, {"id": "q4", "part": "Connaissances générales", "label": "Qui seconde le directeur du SWAT ?", "answer": "Emilio Reyes, Co-Lead."}, {"id": "q5", "part": "Connaissances générales", "label": "Quel est le rôle de l'instructeur Anibal Juarez ?", "answer": "Former les candidats, transmettre les connaissances et participer à leur évaluation."}, {"id": "q6", "part": "Hiérarchie et discipline", "label": "Pourquoi le respect de la hiérarchie est-il important ?", "answer": "Pour assurer une organisation claire, éviter les conflits de commandement et garantir la coordination."}, {"id": "q7", "part": "Hiérarchie et discipline", "label": "Un membre du SWAT peut-il ignorer un ordre parce qu'il pense avoir une meilleure idée ?", "answer": "Non. Il doit respecter la chaîne de commandement et signaler ses éventuelles préoccupations de manière appropriée."}, {"id": "q8", "part": "Hiérarchie et discipline", "label": "Que doit faire un agent s'il constate un comportement inapproprié d'un collègue ?", "answer": "Signaler les faits à un supérieur et respecter les procédures internes."}, {"id": "q9", "part": "Hiérarchie et discipline", "label": "Peut-on utiliser son statut SWAT pour intimider un citoyen ?", "answer": "Non. Le statut impose davantage de responsabilités et de professionnalisme."}, {"id": "q10", "part": "Hiérarchie et discipline", "label": "Que risque un membre qui ne respecte pas les règles de l'unité ?", "answer": "Un rappel à l'ordre, une sanction ou une exclusion selon la gravité des faits."}, {"id": "q11", "part": "Communication et opérations", "label": "Pourquoi la communication radio est-elle essentielle ?", "answer": "Pour transmettre les informations, coordonner les agents et éviter les erreurs."}, {"id": "q12", "part": "Communication et opérations", "label": "Que doit faire un agent lorsqu'il ne comprend pas une consigne ?", "answer": "Demander une clarification avant d'agir, lorsque la situation le permet."}, {"id": "q13", "part": "Communication et opérations", "label": "Un agent doit-il informer son équipe lorsqu'il rencontre une difficulté ?", "answer": "Oui, afin que les autres membres puissent adapter leur intervention."}, {"id": "q14", "part": "Communication et opérations", "label": "Quels sont les trois principes essentiels à respecter lors d'une intervention ?", "answer": "La nécessité, la proportionnalité et le respect des règles d'engagement."}, {"id": "q15", "part": "Communication et opérations", "label": "Pourquoi le travail d'équipe est-il plus important que la performance individuelle ?", "answer": "Parce que la réussite d'une opération dépend de la coordination, de la confiance et de la sécurité collective."}, {"id": "q16", "part": "Mises en situation", "label": "Votre supérieur vous donne une consigne que vous ne comprenez pas. Que faites-vous ?", "answer": "Je demande une clarification et je ne prends pas d'initiative injustifiée."}, {"id": "q17", "part": "Mises en situation", "label": "Un collègue perd son calme pendant une intervention. Quelle est votre réaction ?", "answer": "Je garde mon calme, je veille à la sécurité de l'équipe et je signale la situation au responsable."}, {"id": "q18", "part": "Mises en situation", "label": "Vous constatez qu'un membre divulgue des informations confidentielles du SWAT. Que faites-vous ?", "answer": "Je signale immédiatement les faits à la hiérarchie."}, {"id": "q19", "part": "Mises en situation", "label": "Vous échouez à un entraînement physique. Comment réagissez-vous ?", "answer": "J'accepte le résultat, je travaille mes lacunes et je demande à repasser l'évaluation selon les règles prévues."}, {"id": "q20", "part": "Mises en situation", "label": "Pourquoi souhaitez-vous rejoindre le SWAT et qu'avez-vous à apporter à l'unité ?", "answer": "Réponse personnelle. L'instructeur doit évaluer la motivation, la maturité, le sens des responsabilités et l'esprit d'équipe du candidat."}];
 const EVAL_KINDS=[
   {id:"theorique",label:"Théorique",title:"Fiche d'évaluation théorique",crit:[
     {id:"missions",label:"Connaissance des missions du SWAT"},
     {id:"hierarchie",label:"Compréhension de la hiérarchie"},
     {id:"procedures",label:"Connaissance des procédures"},
     {id:"comportement",label:"Raisonnement et comportement"}]},
+  {id:"questionnaire",label:"Questionnaire",title:"Questionnaire SWAT (20 questions)",qcm:true,crit:SWAT_QCM},
   {id:"physique",label:"Physique",title:"Fiche d'évaluation du test physique",crit:[
     {id:"endurance",label:"Endurance"},
     {id:"agilite",label:"Rapidité et agilité"},
@@ -3366,7 +3368,7 @@ async function saveEval(fd){
   const a=agents.find(x=>x.id===evalDraft.agent);
   if(!a){toast("Choisis l'agent évalué.");return}
   const miss=EVAL_CRIT.filter(c=>typeof evalDraft.scores[c.id]!=="number");
-  if(miss.length){toast("Note encore : "+miss.map(c=>c.label.toLowerCase()).join(", ")+".");return}
+  if(miss.length){toast(evalKind(evalTab).qcm?"Il reste "+plural(miss.length,"question")+" sans note (question "+miss.map(c=>c.id.slice(1)).join(", ")+").":"Note encore : "+miss.map(c=>c.label.toLowerCase()).join(", ")+".");return}
   const scores={};EVAL_CRIT.forEach(c=>scores[c.id]=evalDraft.scores[c.id]);
   const total=evalTotal(scores),note=String(evalDraft.note||"").trim().slice(0,1000);
   evalBusy=true;renderShell();
@@ -3374,11 +3376,22 @@ async function saveEval(fd){
     const K=evalKind(evalTab);
     await db.collection("evals").add({formation:fd.id,kind:K.id,agentId:a.id,agentName:a.name,scores,total,note,by:me.id,byName:me.name||me.id,createdAt:Date.now()});
     audit("Évaluation "+K.label.toLowerCase(),a.name+" · "+fd.label+" · "+total+"/"+EVAL_TOTAL);
-    notify(a.id,"Nouvelle évaluation ("+K.label.toLowerCase()+") "+fd.label+" : "+total+"/"+EVAL_TOTAL+".",a.id);
-    toast("Évaluation enregistrée : "+a.name+" — "+total+"/"+EVAL_TOTAL);
+    notify(a.id,"Nouvelle évaluation ("+K.label.toLowerCase()+") "+fd.label+" : "+frNum(total)+"/"+EVAL_TOTAL+".",a.id);
+    toast("Évaluation enregistrée : "+a.name+" — "+frNum(total)+"/"+EVAL_TOTAL);
     evalDraft=evalDrafts[evalTab]={agent:"",scores:{},note:""};evalFilter=a.id;
   }catch(e){fail(e)}
   evalBusy=false;renderShell();
+}
+const frNum=n=>String(n).replace(".",",");
+const QCM_MARKS=[[1,"Correct"],[0.5,"Partiel"],[0,"Faux"]];
+const qcmMark=v=>v===1?"Correct":v===0.5?"Partiel":v===0?"Faux":"—";
+function qcmSummary(ev){
+  const sc=ev.scores||{},parts=[...new Set(SWAT_QCM.map(q=>q.part))];
+  return el("div",{class:"qcm-sum"},
+    el("ul",{class:"eval-lines"},parts.map(p=>{const qs=SWAT_QCM.filter(q=>q.part===p),v=qs.reduce((t,q)=>t+(Number(sc[q.id])||0),0);
+      return el("li",{},el("span",{},p),el("span",{class:"eval-bar","aria-hidden":"true"},el("i",{style:"width:"+(v/qs.length*100)+"%"})),el("b",{},frNum(v)+" / "+qs.length))})),
+    el("details",{class:"qcm-detail"},el("summary",{},"Détail des 20 réponses"),
+      el("ol",{},SWAT_QCM.map(q=>el("li",{},el("span",{},q.label),el("b",{class:"qcm-m m"+String(sc[q.id]).replace(".","")},qcmMark(sc[q.id])))))));
 }
 function evalCard(ev,canDel){
   const t=Number(ev.total)||0;const EVAL_CRIT=evalKind(ev.kind).crit;
@@ -3386,7 +3399,8 @@ function evalCard(ev,canDel){
     el("div",{class:"eval-top"},
       el("div",{},el("b",{class:"eval-name"},ev.agentName||"Agent"),el("span",{class:"eval-kind"},evalKind(ev.kind).label),
         el("small",{class:"sup-line"},"Évalué le "+new Date(ev.createdAt||0).toLocaleDateString("fr-BE")+" par "+(ev.byName||ev.by||"?"))),
-      el("span",{class:"eval-total"+(t>=EVAL_TOTAL*.75?" good":t>=EVAL_TOTAL/2?" mid":" low")},t+" / "+EVAL_TOTAL)),
+      el("span",{class:"eval-total"+(t>=EVAL_TOTAL*.75?" good":t>=EVAL_TOTAL/2?" mid":" low")},frNum(t)+" / "+EVAL_TOTAL)),
+    evalKind(ev.kind).qcm?qcmSummary(ev):
     el("ul",{class:"eval-lines"},EVAL_CRIT.map(c=>{const v=Number((ev.scores||{})[c.id])||0;
       return el("li",{},el("span",{},c.label),el("span",{class:"eval-bar","aria-hidden":"true"},el("i",{style:"width:"+(v/EVAL_MAX*100)+"%"})),el("b",{},v+" / "+EVAL_MAX))})),
     ev.note?el("p",{class:"eval-note"},ev.note):null,
@@ -3405,12 +3419,19 @@ function evalPanel(fd){
     el("h3",{},mineOnly?"Mes évaluations":"Fiches d'évaluation"),
     el("div",{class:"filters",role:"group","aria-label":"Type d'évaluation",style:"margin:8px 0"},EVAL_KINDS.map(k=>{const n=all.filter(e=>(e.kind||"theorique")===k.id).length;
       return el("button",{type:"button",class:"chip","aria-pressed":String(k.id===K.id),onclick:()=>{evalTab=k.id;renderShell()}},k.label+(n?" · "+n:""))})),
-    el("p",{class:"sup-line"},K.title+" : "+EVAL_CRIT.length+" critères notés sur "+EVAL_MAX+" points, total sur "+EVAL_TOTAL+"."+(ok?" Réservé aux formateurs et au Lead / Co-Lead "+fd.label+" ; l'agent évalué voit ses résultats.":"")));
+    el("p",{class:"sup-line"},K.title+" : "+(K.qcm?"chaque réponse est notée Correct (1 point), Partiel (0,5) ou Faux (0), total sur "+EVAL_TOTAL+".":EVAL_CRIT.length+" critères notés sur "+EVAL_MAX+" points, total sur "+EVAL_TOTAL+".")+(ok?" Réservé aux formateurs et au Lead / Co-Lead "+fd.label+" ; l'agent évalué voit ses résultats.":"")));
   if(ok){
     const inF=agents.filter(a=>(a.formations||{})[fd.id]).sort((x,y)=>String(x.name).localeCompare(y.name));
     const sa=el("select",{id:"ev-agent","aria-label":"Agent évalué"},el("option",{value:""},"— Agent évalué —"),inF.map(a=>el("option",{value:a.id,selected:a.id===evalDraft.agent},a.name)));
     sa.addEventListener("change",()=>{evalDraft.agent=sa.value;renderShell()});
-    const rows=EVAL_CRIT.map(c=>el("div",{class:"eval-row"},el("span",{class:"eval-lbl"},c.label),
+    let lastPart=null;
+    const rows=K.qcm?EVAL_CRIT.map((c,i)=>{const head=c.part!==lastPart?el("h4",{class:"qcm-part"},c.part):null;lastPart=c.part;
+      return[head,el("div",{class:"qcm-q"},
+        el("p",{class:"qcm-text"},el("b",{},"Question "+(i+1)+" : "),c.label),
+        el("p",{class:"qcm-ans"},el("span",{},"Réponse attendue : "),c.answer),
+        el("div",{class:"eval-pts",role:"group","aria-label":"Question "+(i+1)},QCM_MARKS.map(([v,l])=>el("button",{type:"button",class:"chip qcm-"+String(v).replace(".",""),"aria-pressed":String(evalDraft.scores[c.id]===v),
+          onclick:()=>{evalDraft.scores[c.id]=v;renderShell()}},l))))]}).flat().filter(Boolean)
+    :EVAL_CRIT.map(c=>el("div",{class:"eval-row"},el("span",{class:"eval-lbl"},c.label),
       el("div",{class:"eval-pts",role:"group","aria-label":c.label},Array.from({length:EVAL_MAX+1},(_,i)=>el("button",{type:"button",class:"chip","aria-pressed":String(evalDraft.scores[c.id]===i),
         onclick:()=>{evalDraft.scores[c.id]=i;renderShell()}},String(i))))));
     const tot=evalTotal(evalDraft.scores),done=EVAL_CRIT.every(c=>typeof evalDraft.scores[c.id]==="number");
@@ -3418,7 +3439,7 @@ function evalPanel(fd){
     ta.addEventListener("input",()=>{evalDraft.note=ta.value});
     box.append(el("form",{class:"eval-form",onsubmit:ev=>{ev.preventDefault();saveEval(fd)}},
       sa,...rows,ta,
-      el("div",{class:"eval-foot"},el("span",{class:"eval-sum"},"Total : ",el("b",{},(done?tot:tot+" (incomplet)")+" / "+EVAL_TOTAL)),
+      el("div",{class:"eval-foot"},el("span",{class:"eval-sum"},"Total : ",el("b",{},(done?frNum(tot):frNum(tot)+" (incomplet)")+" / "+EVAL_TOTAL)),
         el("button",{type:"submit",class:"primary",disabled:evalBusy},evalBusy?"Enregistrement…":"Enregistrer l'évaluation "+K.label.toLowerCase()))));
     const fs=el("select",{"aria-label":"Filtrer les évaluations"},el("option",{value:""},"Tous les agents"),
       inF.filter(a=>all.some(e=>e.agentId===a.id)).map(a=>el("option",{value:a.id,selected:a.id===evalFilter},a.name)));

@@ -367,7 +367,7 @@ service cloud.firestore {
       allow delete: if can('edit') || can('admin') || (active() && resource.data.by == myLogin());
     }
 
-    // ---------- fiches d'évaluation SWAT (théorique, physique, sur terrain) : formateurs, Lead et Co-Lead de l'unité ; l'agent voit les siennes ----------
+    // ---------- fiches d'évaluation SWAT (théorique, questionnaire, physique, sur terrain) : formateurs, Lead et Co-Lead de l'unité ; l'agent voit les siennes ----------
     function evaluator(f) {
       return can('formateur') || (active() && myAgent() != null && exists(/databases/$(database)/documents/agents/$(myAgent())) &&
         get(/databases/$(database)/documents/agents/$(myAgent())).data.get('formations', {}).get(f, {}).get('role', '') in ['lead', 'colead']);
@@ -385,14 +385,21 @@ service cloud.firestore {
         okScore(d.scores[k[0]]) && okScore(d.scores[k[1]]) && okScore(d.scores[k[2]]) && okScore(d.scores[k[3]]) &&
         d.total == d.scores[k[0]] + d.scores[k[1]] + d.scores[k[2]] + d.scores[k[3]];
     }
+    // questionnaire : 20 questions notées Correct (1), Partiel (0,5) ou Faux (0)
+    function okQcm(d) {
+      return d.scores is map && d.scores.size() == 20 &&
+        d.scores.keys().hasOnly(['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11', 'q12', 'q13', 'q14', 'q15', 'q16', 'q17', 'q18', 'q19', 'q20']) &&
+        d.scores.values().hasOnly([0, 0.5, 1]) && d.total is number && d.total >= 0 && d.total <= 20;
+    }
     match /evals/{id} {
       allow read: if can('formateur') || evaluator(resource.data.formation) || (active() && resource.data.agentId == myAgent());
       allow create: if evaluator(request.resource.data.formation) &&
         request.resource.data.keys().hasOnly(['formation', 'kind', 'agentId', 'agentName', 'scores', 'total', 'note', 'by', 'byName', 'createdAt']) &&
-        request.resource.data.get('kind', 'theorique') in ['theorique', 'physique', 'terrain'] &&
+        request.resource.data.get('kind', 'theorique') in ['theorique', 'questionnaire', 'physique', 'terrain'] &&
         str(request.resource.data.formation, 40) && request.resource.data.agentId is string &&
         exists(/databases/$(database)/documents/agents/$(request.resource.data.agentId)) &&
-        str(request.resource.data.agentName, 60) && okScores(request.resource.data) &&
+        str(request.resource.data.agentName, 60) &&
+        (request.resource.data.get('kind', 'theorique') == 'questionnaire' ? okQcm(request.resource.data) : okScores(request.resource.data)) &&
         str(request.resource.data.get('note', ''), 1000) && str(request.resource.data.byName, 60) &&
         (isOwner() || request.resource.data.by == myLogin()) && request.resource.data.createdAt is number;
       allow update: if false;
