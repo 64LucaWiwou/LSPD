@@ -1300,3 +1300,20 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
 .ok-line{color:#8fe3bb}.warn-line{color:#f3cf7a}
 #ppal-person{display:flex;flex-direction:column;gap:6px;margin:10px 0}
 #ppal-person select{width:100%}
+/* bulletins : sous-parties et personnes */
+.bul-extra{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1px dashed rgba(255,255,255,.12);border-bottom:1px dashed rgba(255,255,255,.12)}
+.bul-extra-h{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px}
+.bul-sec-edit{display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:10px;background:rgba(255,255,255,.03)}
+.bul-sec-edit .acc-row input{flex:1}
+.bul-mem-row{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;align-items:center;padding:6px;border-radius:10px;background:rgba(255,255,255,.03)}
+.bul-mem-row input{min-width:0}
+.bul-mem-row input:first-child{grid-column:1/3}
+.bul-mem-row .x{grid-column:3;grid-row:1}
+.bul-sec{margin-top:6px;padding:0 12px}
+.bul-sec .bul-body{padding:0 0 6px}
+.bul-sec h4{margin:0 0 4px;color:var(--gold,#e0b44a);font-size:.95em}
+.bul-grp{margin:8px 0}
+.bul-grp-t{display:flex;gap:6px;align-items:center;margin-bottom:4px}
+.bul-mem{width:100%;border-collapse:collapse;font-size:.9em}
+.bul-mem th,.bul-mem td{text-align:left;padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.07)}
+.bul-mem th{font-weight:600;opacity:.7;font-size:.85em}

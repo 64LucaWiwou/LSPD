@@ -2917,7 +2917,21 @@ const fcSeen=f=>{try{return Number(localStorage.getItem(fcSeenKey(f)))||0}catch(
 function fcMarkSeen(f){const l=(fcMsgs[f]||[]).at(-1);if(!l)return;if(fcSeen(f)<l.createdAt){try{localStorage.setItem(fcSeenKey(f),String(l.createdAt))}catch(e){}}}
 const fcUnread=f=>fcSubs[f]?(fcMsgs[f]||[]).filter(m=>m.from!==(me&&me.agentId)&&(m.createdAt||0)>fcSeen(f)).length:0;
 const fcUnreadAll=()=>Object.keys(fcSubs).reduce((n,f)=>n+fcUnread(f),0);
-const bulItems={},bulSubs={};let bulEdit=null,bulOpen=null,bulDelArm=null,bulSaving=false;const BUL_IMG_MAX=8;
+const bulItems={},bulSubs={};let bulEdit=null,bulOpen=null,bulDelArm=null,bulSaving=false;const BUL_IMG_MAX=8,BUL_SEC_MAX=12,BUL_MEM_MAX=80;
+// affichage des sous-parties et des personnes d'un bulletin (personnes rangées par groupe)
+function bulExtras(b){
+  const out=[];
+  (b.sections||[]).forEach(x=>out.push(el("div",{class:"bul-sec"},x.t?el("h4",{},x.t):null,x.b?el("div",{class:"bul-body"},x.b):null)));
+  const mem=(b.members||[]).filter(m=>m&&m.n);
+  if(mem.length){
+    const groups=[];mem.forEach(m=>{const k=m.grp||"";let g=groups.find(x=>x.k===k);if(!g){g={k,l:[]};groups.push(g)}g.l.push(m)});
+    out.push(el("div",{class:"bul-sec"},el("h4",{},"Personnes ("+mem.length+")"),
+      groups.map(g=>el("div",{class:"bul-grp"},el("b",{class:"bul-grp-t"},g.k||"Sans groupe",el("span",{class:"count"},String(g.l.length))),
+        el("table",{class:"bul-mem"},el("thead",{},el("tr",{},el("th",{},"Nom"),el("th",{},"Grade / rang"))),
+          el("tbody",{},g.l.map(m=>el("tr",{},el("td",{},m.n),el("td",{},m.g||"—")))))))));
+  }
+  return out;
+}
 function syncFchat(){
   if(!loaded.ag||!loaded.cfg)return;
   gndAutoCollab();gndAutoRoles();
@@ -3168,9 +3182,12 @@ async function bulSave(f){
     while((pendImg[key]||[]).length&&ed.imgs.length<BUL_IMG_MAX){ed.imgs.push(await uploadImage(pendImg[key][0]));pendImg[key].shift()}
     if(pendImg[key]&&!pendImg[key].length)delete pendImg[key];
     const imgs=[...ed.imgs];
-    if(bulEdit.id){await db.doc("bulletins/"+f+"/items/"+bulEdit.id).update({title,body,imgs,updatedAt:Date.now(),updatedBy:by});
+    // sous-parties et liste de personnes (nom, grade, groupe) : les lignes vides sont ignorées
+    const sections=(ed.sections||[]).map(x=>({t:String(x.t||"").trim().slice(0,80),b:String(x.b||"").trim().slice(0,2000)})).filter(x=>x.t||x.b).slice(0,BUL_SEC_MAX);
+    const members=(ed.members||[]).map(x=>({n:String(x.n||"").trim().slice(0,60),g:String(x.g||"").trim().slice(0,40),grp:String(x.grp||"").trim().slice(0,40)})).filter(x=>x.n).slice(0,BUL_MEM_MAX);
+    if(bulEdit.id){await db.doc("bulletins/"+f+"/items/"+bulEdit.id).update({title,body,imgs,sections,members,updatedAt:Date.now(),updatedBy:by});
       (bulEdit.removed||[]).forEach(id=>db.doc("images/"+id).delete().catch(()=>{}));toast("Bulletin enregistré");audit("Bulletin modifié",fLabel(f)+" : "+title)}
-    else{const r=await db.collection("bulletins/"+f+"/items").add({title,body,imgs,createdAt:Date.now(),by});bulOpen=r.id;toast("Bulletin publié");audit("Bulletin publié",fLabel(f)+" : "+title);
+    else{const r=await db.collection("bulletins/"+f+"/items").add({title,body,imgs,sections,members,createdAt:Date.now(),by});bulOpen=r.id;toast("Bulletin publié");audit("Bulletin publié",fLabel(f)+" : "+title);
       agents.filter(a=>(a.formations||{})[f]).forEach(a=>notify(a.id,"Nouveau bulletin dans la formation "+fLabel(f)+" : "+title,"formations"))}
     bulEdit=null;delete pendImg[key];
   }catch(e){
@@ -3192,7 +3209,7 @@ function bulletinPanel(fd){
   const list=(bulItems[f]||[]).filter(notDel);
   const head=el("div",{class:"ct-head"},el("span",{class:"mono-ini","aria-hidden":"true"},"📌"),
     el("div",{},el("b",{},"Bulletins",el("span",{class:"count"},String(list.length))),el("span",{class:"sup-line"},fcEnabled(f)?"Cite-les dans le salon avec #":"Informations de la formation")),
-    admin&&!(bulEdit&&bulEdit.f===f&&!bulEdit.id)?el("button",{type:"button",class:"small primary",style:"margin-left:auto",onclick:()=>{delete pendImg["bul-"+f];bulEdit={f,id:null,title:"",body:"",imgs:[]};renderFormations();setTimeout(()=>{const t=$("#bul-title");if(t)t.focus()},0)}},"+ Nouveau"):null);
+    admin&&!(bulEdit&&bulEdit.f===f&&!bulEdit.id)?el("button",{type:"button",class:"small primary",style:"margin-left:auto",onclick:()=>{delete pendImg["bul-"+f];bulEdit={f,id:null,title:"",body:"",imgs:[],sections:[],members:[]};renderFormations();setTimeout(()=>{const t=$("#bul-title");if(t)t.focus()},0)}},"+ Nouveau"):null);
   const editor=id=>{
     const ti=el("input",{id:"bul-title",maxlength:"80",placeholder:"Titre (ex. Procédure radio)","aria-label":"Titre du bulletin"});ti.value=bulEdit.title;ti.addEventListener("input",()=>{bulEdit.title=ti.value});
     const bo=el("textarea",{id:"bul-body",maxlength:"4000",placeholder:"Contenu du bulletin…","aria-label":"Contenu du bulletin",rows:"6"});bo.value=bulEdit.body;bo.addEventListener("input",()=>{bulEdit.body=bo.value});
@@ -3201,7 +3218,27 @@ function bulletinPanel(fd){
     const kept=bulEdit.imgs||[],room=BUL_IMG_MAX-kept.length-(pendImg[key]||[]).length;IMG_LIMIT[key]=BUL_IMG_MAX-kept.length;
     const keptRow=kept.length?el("div",{class:"img-pend-row bul-kept"},kept.map((id,i)=>el("div",{class:"img-pend"},imgEl(id),
       el("button",{type:"button",class:"x","aria-label":"Retirer cette image",onclick:()=>{bulEdit.removed=[...(bulEdit.removed||[]),id];bulEdit.imgs=kept.filter((_,j)=>j!==i);rer()}},"✕")))):null;
-    return el("div",{class:"bul-edit"},ti,bo,keptRow,tools.prev,
+    bulEdit.sections=bulEdit.sections||[];bulEdit.members=bulEdit.members||[];
+    const secs=bulEdit.sections.map((x,i)=>{
+      const st=el("input",{id:"bul-st-"+i,maxlength:"80",placeholder:"Titre de la sous-partie (ex. Lieux connus)","aria-label":"Titre de la sous-partie "+(i+1)});st.value=x.t||"";st.addEventListener("input",()=>{x.t=st.value});
+      const sb=el("textarea",{id:"bul-sb-"+i,maxlength:"2000",rows:"3",placeholder:"Contenu de la sous-partie…","aria-label":"Contenu de la sous-partie "+(i+1)});sb.value=x.b||"";sb.addEventListener("input",()=>{x.b=sb.value});
+      return el("div",{class:"bul-sec-edit"},el("div",{class:"acc-row"},st,el("button",{type:"button",class:"x","aria-label":"Retirer cette sous-partie",onclick:()=>{bulEdit.sections.splice(i,1);rer()}},"✕")),sb);
+    });
+    const grpList=[...new Set(bulEdit.members.map(m=>(m.grp||"").trim()).filter(Boolean))];
+    const dl=el("datalist",{id:"bul-grp-list"},grpList.map(g=>el("option",{value:g})));
+    const mems=bulEdit.members.map((m,i)=>{
+      const mk=(k,ph,max,lab,extra)=>{const inp=el("input",{id:"bul-m"+k+"-"+i,maxlength:String(max),placeholder:ph,"aria-label":lab+" (ligne "+(i+1)+")",...(extra||{})});inp.value=m[k]||"";inp.addEventListener("input",()=>{m[k]=inp.value});return inp};
+      return el("div",{class:"bul-mem-row"},mk("n","Nom",60,"Nom"),mk("g","Grade / rang",40,"Grade"),mk("grp","Groupe",40,"Groupe",{list:"bul-grp-list"}),
+        el("button",{type:"button",class:"x","aria-label":"Retirer cette personne",onclick:()=>{bulEdit.members.splice(i,1);rer()}},"✕"));
+    });
+    const extra=el("div",{class:"bul-extra"},
+      el("div",{class:"bul-extra-h"},el("b",{},"Sous-parties"),el("span",{class:"sup-line"},bulEdit.sections.length+" / "+BUL_SEC_MAX)),
+      secs,
+      el("button",{type:"button",class:"small",disabled:bulEdit.sections.length>=BUL_SEC_MAX,onclick:()=>{bulEdit.sections.push({t:"",b:""});rer();setTimeout(()=>{const x=$("#bul-st-"+(bulEdit.sections.length-1));if(x)x.focus()},0)}},"+ Ajouter une sous-partie"),
+      el("div",{class:"bul-extra-h"},el("b",{},"Personnes (nom, grade, groupe)"),el("span",{class:"sup-line"},bulEdit.members.length+" / "+BUL_MEM_MAX)),
+      dl,mems,
+      el("button",{type:"button",class:"small",disabled:bulEdit.members.length>=BUL_MEM_MAX,onclick:()=>{const last=bulEdit.members[bulEdit.members.length-1];bulEdit.members.push({n:"",g:"",grp:last?last.grp||"":""});rer();setTimeout(()=>{const x=$("#bul-mn-"+(bulEdit.members.length-1));if(x)x.focus()},0)}},"+ Ajouter une personne"));
+    return el("div",{class:"bul-edit"},ti,bo,extra,keptRow,tools.prev,
       el("div",{class:"acc-row"},tools.inp,el("button",{type:"button",class:"small",disabled:room<=0||imgBusy===key,onclick:()=>tools.inp.click()},imgBusy===key?"Préparation…":"📷 Ajouter des images"),
         el("span",{class:"sup-line"},(kept.length+(pendImg[key]||[]).length)+" / "+BUL_IMG_MAX+" images")),
       el("div",{class:"acc-row"},
@@ -3214,11 +3251,12 @@ function bulletinPanel(fd){
       editing?editor(b.id):[
         el("button",{type:"button",class:"bul-title","aria-expanded":String(open),onclick:()=>{bulOpen=open?null:b.id;renderFormations()}},
           el("b",{},b.title),el("small",{},fmtDateTime(b.updatedAt||b.createdAt).split(" ")[0]+(b.by?" · "+b.by:""))),
-        open?el("div",{class:"bul-body"},b.body||((b.imgs||[]).length?"":"(Pas de contenu)")):null,
+        open?el("div",{class:"bul-body"},b.body||((b.imgs||[]).length||(b.sections||[]).length||(b.members||[]).length?"":"(Pas de contenu)")):null,
+        ...(open?bulExtras(b):[]),
         open&&(b.imgs||[]).length?el("div",{class:"bul-imgs"},b.imgs.map(id=>imgEl(id))):null,
         !open&&(b.imgs||[]).length?el("span",{class:"bul-nimg"},"🖼 "+b.imgs.length):null,
         open&&admin?el("div",{class:"acc-row bul-act"},
-          el("button",{type:"button",class:"small",onclick:()=>{delete pendImg["bul-"+f];bulEdit={f,id:b.id,title:b.title||"",body:b.body||"",imgs:[...(b.imgs||[])]};renderFormations()}},"Modifier"),
+          el("button",{type:"button",class:"small",onclick:()=>{delete pendImg["bul-"+f];bulEdit={f,id:b.id,title:b.title||"",body:b.body||"",imgs:[...(b.imgs||[])],sections:(b.sections||[]).map(x=>({...x})),members:(b.members||[]).map(x=>({...x}))};renderFormations()}},"Modifier"),
           el("button",{type:"button",class:"small danger",onclick:()=>bulDelete(f,b)},"Supprimer")):null]);
   });
   return el("section",{class:"panel bul-panel"},head,
