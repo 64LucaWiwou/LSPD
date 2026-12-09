@@ -2953,8 +2953,18 @@ const fcEnabled=f=>!(cfg.fchat||[]).includes(f);
 const bulEnabled=f=>(cfg.bulletins||[]).includes(f)||isGnd(f);
 // gestion partagée : tous les inscrits de la formation gèrent les bulletins et la modération du salon
 // la formation Gang and Narcotics Division est toujours en gestion partagée
-// unités en gestion partagée permanente (salon, bulletins, tout le monde gère) : GND et SWAT
-const SHARED_RX=/gang.*narcotic|\bgnd\b|\bswat\b/;
+// unités en gestion partagée permanente (salon, bulletins, tout le monde gère) : DOA (ex-GND) et SWAT
+const DOA_RX=/gang.*narcotic|\bgnd\b|\bdoa\b/;
+const SHARED_RX=/gang.*narcotic|\bgnd\b|\bdoa\b|\bswat\b/;
+// la GND devient la DOA : renommée une seule fois, depuis le navigateur d'un administrateur
+async function doaRename(){
+  if(!canFormation()||!loaded.cfg||lsGet("lspd-doa-renamed")==="done")return;
+  const g=FORMATIONS.find(f=>/gang.*narcotic|\bgnd\b/.test(normName(f.label)));
+  lsSet("lspd-doa-renamed","done");
+  if(!g||FORMATIONS.some(f=>normName(f.label)==="doa"))return;
+  try{await db.doc("config/formations").set({items:cfg.formations.map(f=>f.id===g.id?{...f,label:"DOA"}:f)});audit("Formation renommée",g.label+" → DOA")}
+  catch(e){console.error(e);lsSet("lspd-doa-renamed","")}
+}
 const isGnd=f=>{const x=FORMATIONS.find(y=>y.id===f);return!!x&&SHARED_RX.test(normName(x.label))};
 const fcCollab=f=>(cfg.fcollab||[]).includes(f)||isGnd(f);
 const bulCan=f=>canFormation()||(fcCollab(f)&&!!me&&!!me.agentId&&fcMember(f));
@@ -2983,7 +2993,7 @@ function bulExtras(b){
 }
 function syncFchat(){
   if(!loaded.ag||!loaded.cfg)return;
-  gndAutoCollab();gndAutoRoles();
+  doaRename();gndAutoCollab();gndAutoRoles();
   const want=new Set(FORMATIONS.filter(f=>fcEnabled(f.id)&&fcMember(f.id)).map(f=>f.id));
   Object.keys(fcSubs).filter(f=>!want.has(f)).forEach(f=>{try{fcSubs[f]()}catch(e){}delete fcSubs[f];delete fcMsgs[f]});
   want.forEach(f=>{if(fcSubs[f])return;fcMsgs[f]=[];
@@ -3032,13 +3042,13 @@ async function gndAutoCollab(){
     if(missC.length)await db.doc("config/fcollab").set({items:[...keep(cfg.fcollab),...missC.map(g=>g.id)]});
     if(missB.length)await db.doc("config/bulletins").set({items:[...keep(cfg.bulletins),...missB.map(g=>g.id)]});
     [...new Set([...missC,...missB])].forEach(g=>audit("Gestion partagée activée",g.label+" (automatique)"));
-  }catch(e){console.error(e);toast("Activation automatique de la gestion partagée (GND / SWAT) refusée par Firebase : publie les dernières règles Firebase, puis recharge la page.")}
+  }catch(e){console.error(e);toast("Activation automatique de la gestion partagée (DOA / SWAT) refusée par Firebase : publie les dernières règles Firebase, puis recharge la page.")}
   gndAutoBusy=false;
 }
 let gndRolesTry=0;
 async function gndAutoRoles(){
   if(!canFormation()||!loaded.ag||!loaded.cfg||lsGet("lspd-gnd-roles")==="done"||Date.now()-gndRolesTry<300000)return;
-  const g=FORMATIONS.find(f=>/gang.*narcotic|\bgnd\b/.test(normName(f.label)));if(!g)return;
+  const g=FORMATIONS.find(f=>DOA_RX.test(normName(f.label)));if(!g)return;
   gndRolesTry=Date.now();
   const find=n=>agents.find(a=>normName(a.name)===normName(n));
   const want=[["Luca Wiwou","lead"],["Alexandre Atar","colead"]];
@@ -3250,7 +3260,7 @@ async function bulSave(f){
   }catch(e){
     console.error(e);
     const code=String(e&&(e.code||e.message)||e);
-    toast(/permission/i.test(code)&&isGnd(f)&&!(cfg.fcollab||[]).includes(f)&&!canFormation()?"Firebase a refusé : la gestion partagée de GND n'est pas encore enregistrée. Un administrateur doit publier les dernières règles Firebase puis ouvrir le site (ou Administration › Questions et formations › GND › « Inscrits : tout gérer »). Ton texte et tes photos sont gardés."
+    toast(/permission/i.test(code)&&isGnd(f)&&!(cfg.fcollab||[]).includes(f)&&!canFormation()?"Firebase a refusé : la gestion partagée de la DOA n'est pas encore enregistrée. Un administrateur doit publier les dernières règles Firebase puis ouvrir le site (ou Administration › Questions et formations › GND › « Inscrits : tout gérer »). Ton texte et tes photos sont gardés."
       :/permission/i.test(code)?"Firebase a refusé l'enregistrement : les règles Firebase ne sont pas à jour, ou la gestion partagée n'est pas encore activée (un administrateur doit ouvrir le site une fois). Ton texte et tes photos sont gardés : réessaie ensuite."
       :/quota|resource-exhausted/i.test(code)?"Quota Firebase épuisé pour aujourd'hui : réessaie demain matin. Ton texte et tes photos sont gardés.":"Enregistrement impossible ("+code+"). Ton texte et tes photos sont gardés : réessaie.");
   }
@@ -4319,7 +4329,7 @@ function renderFAdmin(){
     box.append(el("div",{class:"panel f-min"},el("h3",{},"Qui peut demander la formation "+fd.label+" ?"),
       el("div",{class:"acc-row"},mn,el("span",{class:"sup-line"},"Les agents de ce grade et au-dessus voient un bouton « Demander » sur leur fiche.")),
       el("p",{class:"sup-line",style:"margin-top:8px"},FORMATIONS.map(x=>x.label+" : "+fMinLabel(x.id).replace("À partir de ","dès ")).join(" · "))));
-    const sw=(on,label,fn,lock)=>el("button",{type:"button",class:"freq-sw",role:"switch","aria-checked":String(on),"aria-label":label,disabled:!!lock,title:lock?"Toujours activé pour GND et SWAT":"",onclick:fn},el("span",{class:"knob"}),el("span",{},on?"Activé":"Désactivé"));
+    const sw=(on,label,fn,lock)=>el("button",{type:"button",class:"freq-sw",role:"switch","aria-checked":String(on),"aria-label":label,disabled:!!lock,title:lock?"Toujours activé pour la DOA et le SWAT":"",onclick:fn},el("span",{class:"knob"}),el("span",{},on?"Activé":"Désactivé"));
     box.append(el("div",{class:"panel f-min fc-admin"},el("h3",{},"Salons et bulletins des formations"),
       el("p",{class:"sup-line",style:"margin:-4px 0 10px"},"Visibles dans l'onglet Formations par les agents inscrits (et par les administrateurs). Salon : discussion avec texte, images, réactions et mentions @. Bulletins : informations à garder, que les formateurs publient et que l'on cite dans le salon avec #. « Inscrits : tout gérer » : chaque inscrit peut aussi écrire, modifier et supprimer les bulletins et supprimer les messages du salon. Désactiver cache l'élément sans effacer son contenu."),
       el("div",{class:"fc-adm-list"},FORMATIONS.map(x=>{const on=fcEnabled(x.id),bon=bulEnabled(x.id);
@@ -4332,7 +4342,7 @@ function renderFAdmin(){
       rn.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();renameFormation(fd.id,rn.value)}});
       box.append(el("div",{class:"panel f-min"},el("h3",{},"Renommer la formation "+fd.label),
         el("div",{class:"acc-row"},rn,el("button",{type:"button",class:"primary small",onclick:()=>renameFormation(fd.id,rn.value)},"Renommer")),
-        el("p",{class:"sup-line",style:"margin-top:8px"},"Les inscriptions, modules, salon et bulletins sont gardés."+(isGnd(fd.id)?" Garde « GND », « Gang » + « Narcotics » ou « SWAT » dans le nom pour conserver la gestion partagée automatique.":""))))}
+        el("p",{class:"sup-line",style:"margin-top:8px"},"Les inscriptions, modules, salon et bulletins sont gardés."+(isGnd(fd.id)?" Garde « DOA » ou « SWAT » dans le nom pour conserver la gestion partagée automatique.":""))))}
     box.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation.",ph:"Ajouter un module…"},true));
     if(isCustomF(fd.id))box.append(el("div",{class:"acc-row"},el("span",{class:"sup-line"},"Formation créée par l'administration · "+plural(agents.filter(a=>(a.formations||{})[fd.id]).length,"inscrit")),el("span",{class:"grow"}),
       el("button",{type:"button",class:"x"+(fDelArmed===fd.id?" confirm":""),onclick:()=>delFormation(fd.id)},fDelArmed===fd.id?"Confirmer : supprimer « "+fd.label+" » et ses inscriptions":"Supprimer la formation "+fd.label)));
