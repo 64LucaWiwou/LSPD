@@ -301,8 +301,9 @@ function renderShellCore(){
   if(me&&pendingLoginAudit){pendingLoginAudit=false;audit("Connexion","")}
   $("#v-login").hidden=logged;$("#app").hidden=!logged;$("#who").hidden=!logged;
   if(!logged){lastView=null;$("#force-pw").hidden=true;if(detail)closeAgent();return}
-  // première connexion (ou mot de passe réinitialisé) : changement obligatoire avant tout le reste
-  const lockPw=!!me.mustChange&&!isMainOwner;
+  // plus de changement obligatoire à la première connexion : l'agent garde le mot de passe donné par l'administration
+  // (il peut toujours en choisir un autre dans Mon profil)
+  const lockPw=false;
   $("#force-pw").hidden=!lockPw;$("#app").hidden=lockPw;
   if(lockPw){$("#who-name").textContent=me.name||me.id;$("#who-id").textContent="@"+me.id;if(detail)closeAgent();lastView=null;
     if(!$("#force-pw").dataset.on){$("#force-pw").dataset.on="1";fpwCheck();setTimeout(()=>$("#fpw-new").focus(),50)}return}
@@ -313,7 +314,7 @@ function renderShellCore(){
   view=hashView();
   if(!tabs.some(t=>t.id===view))view="accueil";
   renderNav(tabs);scrollView=view;
-  $("#who-me").setAttribute("aria-current",view==="profil"?"page":"false");$("#who-me").classList.toggle("warn",!!me.mustChange);
+  $("#who-me").setAttribute("aria-current",view==="profil"?"page":"false");$("#who-me").classList.remove("warn");
   TABS.forEach(t=>$("#v-"+t.id).hidden=t.id!==view);
   if(view==="accueil")renderAccueil();
   else if(view==="fiche")renderFiche();
@@ -407,7 +408,7 @@ let fViewPicked=false,fView=(()=>{try{return localStorage.getItem("lspd-fview")|
 function renderFiche(){
   const editable=perm("edit");
   $("#fiche-ro").hidden=editable;
-  $("#pw-notice").hidden=!(me.mustChange);
+  $("#pw-notice").hidden=true;
   const a=agents.find(x=>x.id===me.agentId);
   $("#fiche-lede").textContent=editable?"Tu as la permission de modifier les fiches, la tienne comprise.":"Ta fiche est consultable ici. Seuls les membres autorisés peuvent la modifier.";
   keepFocus(()=>{
