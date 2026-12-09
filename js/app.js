@@ -366,7 +366,7 @@ $("#login-form").addEventListener("submit",async ev=>{
       "Identifiant ou mot de passe incorrect. Si tu l'as oublié, demande à un administrateur de le réinitialiser.";
   }finally{$("#l-btn").disabled=false}
 });
-$("#logout").addEventListener("click",async()=>{await pushForget();await signOut(auth);history.replaceState(null,"",location.pathname+location.search);
+$("#logout").addEventListener("click",async()=>{wantLogout=true;await pushForget();await signOut(auth);history.replaceState(null,"",location.pathname+location.search);
   // on efface le cache local de cet appareil (fiches, messages…) puis on recharge proprement
   try{await terminate(fs);await clearIndexedDbPersistence(fs)}catch(e){console.warn(e)}
   location.reload()});
@@ -527,7 +527,7 @@ function fpwCheck(){
 }
 ["#fpw-new","#fpw-new2"].forEach(x=>$(x).addEventListener("input",fpwCheck));
 {const up=()=>pwRulesList($("#pw-rules"),$("#pw-new").value,$("#pw-new2").value);["#pw-new","#pw-new2"].forEach(x=>$(x).addEventListener("input",up));up()}
-$("#fpw-out").addEventListener("click",()=>signOut(auth));
+$("#fpw-out").addEventListener("click",()=>{wantLogout=true;signOut(auth)});
 $("#fpw-form").addEventListener("submit",async ev=>{
   ev.preventDefault();const err=$("#fpw-err");err.className="form-err";err.textContent="";
   const n=$("#fpw-new").value,n2=$("#fpw-new2").value;
@@ -4845,9 +4845,10 @@ function noIdle(u){
   if(loaded.acc&&authUser&&u.uid===authUser.uid){try{if(localStorage.getItem(NOIDLE_KEY)===u.uid)localStorage.removeItem(NOIDLE_KEY)}catch(e){}return false}
   try{return localStorage.getItem(NOIDLE_KEY)===u.uid}catch(e){return false}
 }
+let wantLogout=false;
 function idleLogout(){
   if(!authUser||noIdle())return;
-  signOut(auth);history.replaceState(null,"",location.pathname+location.search);
+  wantLogout=true;signOut(auth);history.replaceState(null,"",location.pathname+location.search);
   $("#l-err").textContent="Tu as été déconnecté après 10 minutes d'inactivité. Reconnecte-toi.";
 }
 setInterval(()=>{if(authUser&&Date.now()-lastAct>IDLE_MS)idleLogout()},15000);
@@ -4865,6 +4866,11 @@ if(!configured){
     stopListeners();
     if(u&&!authUser&&!noIdle(u)){const last=idleStore.get();if(last&&Date.now()-last>IDLE_MS){idleStore.set(Date.now());authUser=u;idleLogout();authUser=null;return}}
     if(u){lastAct=Date.now();idleStore.set(lastAct)}
+    // session fermée sans clic sur « Déconnexion » : pour le propriétaire, c'est le changement automatique de mot de passe
+    if(!u&&authUser&&!wantLogout){const err=$("#l-err");if(err&&!err.textContent)err.textContent=authUser.uid===OWNER_UID
+      ?"Session fermée : le mot de passe propriétaire vient d'être changé automatiquement. Reconnecte-toi avec le nouveau, envoyé sur Discord."
+      :"Session fermée (mot de passe modifié ou session expirée). Reconnecte-toi."}
+    wantLogout=false;
     authUser=u;isMainOwner=!!u&&u.uid===OWNER_UID;isOwner=isMainOwner;
     if(u)startListeners();
     renderShell();
