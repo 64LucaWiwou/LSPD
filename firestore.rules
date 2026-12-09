@@ -118,9 +118,10 @@ service cloud.firestore {
           (isOwner() || !changed().hasAny(['uid']) || !privileged(resource.data)) &&
           (!changed().hasAny(['name']) || str(request.resource.data.name, 60))
         ) || (
-          // l'agent lui-même : seulement passer « mot de passe provisoire » à non
-          active() && myLogin() == login &&
-          changed().hasOnly(['mustChange']) && request.resource.data.mustChange == false);
+          // l'agent lui-même : passer « mot de passe provisoire » à non, ou noter sa dernière activité
+          active() && myLogin() == login && (
+            (changed().hasOnly(['mustChange']) && request.resource.data.mustChange == false) ||
+            (changed().hasOnly(['lastSeen']) && request.resource.data.lastSeen is number)));
     }
 
     // ---------- fiches agents ----------
@@ -353,13 +354,18 @@ service cloud.firestore {
     match /bulletins/{f}/items/{id} {
       allow read: if can('admin') || inFormation(f);
       allow create, update: if (can('admin') || collab(f)) &&
-        request.resource.data.keys().hasOnly(['title', 'body', 'imgs', 'sections', 'members', 'by', 'createdAt', 'updatedAt', 'updatedBy']) &&
+        request.resource.data.keys().hasOnly(['title', 'body', 'imgs', 'sections', 'members', 'views', 'by', 'createdAt', 'updatedAt', 'updatedBy']) &&
         (request.resource.data.get('imgs', null) == null || (request.resource.data.imgs is list && request.resource.data.imgs.size() <= 8)) &&
         (request.resource.data.get('sections', null) == null || (request.resource.data.sections is list && request.resource.data.sections.size() <= 12)) &&
         (request.resource.data.get('members', null) == null || (request.resource.data.members is list && request.resource.data.members.size() <= 80)) &&
         str(request.resource.data.title, 80) && request.resource.data.title.size() > 0 &&
         str(request.resource.data.get('body', ''), 4000) && str(request.resource.data.get('by', ''), 60) &&
         str(request.resource.data.get('updatedBy', ''), 60);
+      // « Vu par » : chaque inscrit ajoute seulement sa propre lecture
+      allow update: if (can('admin') || inFormation(f)) && myAgent() != null && changed().hasOnly(['views']) &&
+        request.resource.data.views is map && request.resource.data.views.size() <= 300 &&
+        request.resource.data.views.diff(resource.data.get('views', {})).affectedKeys().hasOnly([myAgent()]) &&
+        request.resource.data.views[myAgent()] is number;
       allow delete: if can('admin') || collab(f);
     }
 
@@ -494,8 +500,11 @@ service cloud.firestore {
         (request.resource.data.get('until', null) == null || request.resource.data.until is number);
       // réservé au propriétaire et aux copropriétaires
       allow create, update: if isOwner() && id == 'flash' &&
-        request.resource.data.keys().hasOnly(['text', 'at', 'by', 'active']) &&
+        request.resource.data.keys().hasOnly(['text', 'at', 'by', 'active', 'until', 'lock', 'codeHash']) &&
         str(request.resource.data.text, 1000) && request.resource.data.at is number &&
+        (request.resource.data.get('until', null) == null || request.resource.data.until is number) &&
+        (request.resource.data.get('lock', null) == null || request.resource.data.lock is bool) &&
+        (request.resource.data.get('codeHash', null) == null || str(request.resource.data.codeHash, 64)) &&
         str(request.resource.data.by, 60) && request.resource.data.active is bool;
       allow delete: if false;
     }

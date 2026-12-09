@@ -292,7 +292,7 @@ function renderShellCore(){
   isMainOwner=!!authUser&&authUser.uid===OWNER_UID;
   isOwner=isMainOwner||(!!authUser&&accounts.some(a=>a.uid===authUser.uid&&a.coowner===true&&!a.disabled));
   me=currentAccount();
-  if(authUser&&me){ensureSessListeners();schedulePpaSync();syncFchat()}
+  if(authUser&&me){ensureSessListeners();schedulePpaSync();syncFchat();touchLastSeen();inactiveSweep()}
   if(authUser&&!isMainOwner&&loaded.acc&&!me){
     $("#l-err").textContent="Ce compte est désactivé ou n'existe plus. Contacte un administrateur.";
     signOut(auth);
@@ -376,7 +376,21 @@ const BASE_FORMATIONS=[{id:"marie",label:"Marie"},{id:"henri",label:"Henri"},{id
 // formations créées par les admins (Firestore config/formations), ajoutées aux trois de base
 let FORMATIONS=[...BASE_FORMATIONS];
 let cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[],bulletins:[],fcollab:[]};
-const isCustomF=id=>cfg.formations.some(f=>f.id===id);
+const isBaseF=id=>BASE_FORMATIONS.some(b=>b.id===id);
+const isCustomF=id=>!isBaseF(id)&&cfg.formations.some(f=>f.id===id);
+// formations de base renommées : leur nouveau nom est rangé dans la même liste que les formations ajoutées
+const buildFormations=()=>[...BASE_FORMATIONS.map(b=>{const o=cfg.formations.find(f=>f&&f.id===b.id&&f.label);return o?{id:b.id,label:o.label}:b}),
+  ...cfg.formations.filter(f=>f&&f.id&&f.label&&!isBaseF(f.id))];
+async function renameFormation(id,name){
+  if(!canFormation())return;
+  name=String(name||"").trim().replace(/\s+/g," ").slice(0,40);
+  const old=fLabel(id);
+  if(!name){toast("Écris le nouveau nom.");return}
+  if(name===old){toast("C'est déjà le nom de cette formation.");return}
+  if(FORMATIONS.some(f=>f.id!==id&&normName(f.label)===normName(name))){toast("Une formation s'appelle déjà "+name+".");return}
+  const items=cfg.formations.some(f=>f.id===id)?cfg.formations.map(f=>f.id===id?{...f,label:name}:f):[...cfg.formations,{id,label:name}];
+  try{await db.doc("config/formations").set({items});toast("« "+old+" » renommée en « "+name+" »");audit("Formation renommée",old+" → "+name)}catch(e){fail(e)}
+}
 const FSTATUS=[{id:"encours",label:"En formation"},{id:"valide",label:"Validée"},{id:"echec",label:"Échouée"}];
 const fLabel=id=>(FORMATIONS.find(f=>f.id===id)||{label:id}).label;
 const fsLabel=id=>(FSTATUS.find(s=>s.id===id)||{label:id}).label;
@@ -1027,7 +1041,7 @@ async function delBlame(ctx,a,bid){
 /* formation « PPA » : validée automatiquement pour chaque agent qui a réussi son PPA.
    Fait par le navigateur d'un administrateur connecté (les seuls à pouvoir modifier les formations). */
 let ppaSyncT=null,ppaSyncBusy=false;
-const ppaFormationId=()=>{const f=FORMATIONS.find(x=>normName(x.label)==="ppa");return f?f.id:null};
+const ppaFormationId=()=>{const f=FORMATIONS.find(x=>x.id==="ppa")||FORMATIONS.find(x=>normName(x.label)==="ppa");return f?f.id:null};
 function schedulePpaSync(){
   if(!me||!canFormation()||!loaded.ag||!loaded.ppa||!loaded.cfg||ppaSyncBusy)return;
   clearTimeout(ppaSyncT);ppaSyncT=setTimeout(syncPpaFormation,2500);
@@ -1055,7 +1069,7 @@ async function addFormation(){
   const name=fNewName.trim().slice(0,40);
   if(!name){toast("Écris le nom de la nouvelle formation.");return}
   if(FORMATIONS.some(f=>normName(f.label)===normName(name))){toast("La formation "+name+" existe déjà.");return}
-  if(cfg.formations.length>=30){toast("30 formations ajoutées au maximum.");return}
+  if(cfg.formations.filter(f=>!isBaseF(f.id)).length>=30){toast("30 formations ajoutées au maximum.");return}
   const id="x"+Date.now().toString(36);
   try{await db.doc("config/formations").set({items:[...cfg.formations,{id,label:name}]});fNewName="";fView=id;admF=id;toast("Formation "+name+" créée");audit("Formation créée",name)}catch(e){fail(e)}
 }
@@ -2566,20 +2580,41 @@ function renderPushPanel(){
 
 
 /* ---------- affichage réservé ---------- */
-let flash=null,flashTimer=null;
+let flash=null,flashTimer=null,flashTick=null;
 function setInert(on){[...document.body.children].forEach(n=>{if(n.id!=="flash"&&n.id!=="flash-edit")n.inert=on})}
+async function sha256(t){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+const flashLive=()=>!!(flash&&(!flash.until||Date.now()<flash.until));
+const flashLocked=()=>flashLive()&&flash.lock===true&&!isOwner&&lsGet("lspd-flash-unlock")!==String(flash.at);
+const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return(h?h+" h ":"")+String(m).padStart(h?2:1,"0")+" min "+String(x).padStart(2,"0")+" s"};
 function renderFlash(){
   let o=$("#flash");
-  const show=!!(me&&flash&&String(flash.at)!==lsGet("lspd-flash-seen"));
-  if(!show){if(o){o.remove();setInert(false)}clearInterval(flashTimer);return}
-  if(o&&o.dataset.at===String(flash.at))return;
-  if(o)o.remove();clearInterval(flashTimer);
-  let left=10;
-  const btn=el("button",{type:"button",class:"flash-skip",disabled:true,onclick:()=>{lsSet("lspd-flash-seen",String(flash.at));clearInterval(flashTimer);$("#flash")?.remove();setInert(false)}},"Passer ("+left+")");
-  o=el("div",{class:"flash",id:"flash",role:"alertdialog","aria-modal":"true","aria-label":"Message important",tabindex:"-1","data-at":String(flash.at)},
-    el("div",{class:"flash-in"},el("img",{src:"logo.png",alt:"",class:"flash-logo"}),el("p",{class:"flash-txt"},flash.text),flash.by?el("p",{class:"flash-by"},"— "+flash.by):null),btn);
+  const locked=!!me&&flashLocked();
+  const show=!!(me&&flashLive()&&(locked||String(flash.at)!==lsGet("lspd-flash-seen")));
+  if(!show){if(o){o.remove();setInert(false)}clearInterval(flashTimer);clearInterval(flashTick);return}
+  const sig=String(flash.at)+(locked?"L":"");
+  if(o&&o.dataset.sig===sig)return;
+  if(o)o.remove();clearInterval(flashTimer);clearInterval(flashTick);
+  const close=()=>{clearInterval(flashTimer);clearInterval(flashTick);$("#flash")?.remove();setInert(false)};
+  const left0=flash.until?el("p",{class:"flash-left",id:"flash-left"},"Fin dans "+mmss(flash.until-Date.now())):null;
+  let foot;
+  if(locked){
+    const inp=el("input",{type:"password",id:"flash-code",autocomplete:"off",placeholder:"Code d'accès","aria-label":"Code d'accès"});
+    const err=el("p",{class:"flash-err",id:"flash-err"});
+    const go=async()=>{const v=inp.value.trim();if(!v)return;
+      if(await sha256(v)===flash.codeHash){lsSet("lspd-flash-unlock",String(flash.at));lsSet("lspd-flash-seen",String(flash.at));close();toast("Accès autorisé")}
+      else{err.textContent="Code incorrect.";inp.value="";inp.focus()}};
+    inp.addEventListener("keydown",ev=>{if(ev.key==="Enter")go()});
+    foot=el("div",{class:"flash-lock"},el("p",{class:"flash-lock-t"},"🔒 Le site est bloqué. Entre le code pour continuer."),el("div",{class:"acc-row",style:"justify-content:center"},inp,el("button",{type:"button",class:"primary",onclick:go},"Déverrouiller")),err);
+  }else{
+    let left=10;
+    foot=el("button",{type:"button",class:"flash-skip",disabled:true,onclick:()=>{lsSet("lspd-flash-seen",String(flash.at));close()}},"Passer ("+left+")");
+    flashTimer=setInterval(()=>{left--;if(left>0){foot.textContent="Passer ("+left+")"}else{clearInterval(flashTimer);foot.disabled=false;foot.textContent="Passer";foot.focus()}},1000);
+  }
+  o=el("div",{class:"flash"+(locked?" locked":""),id:"flash",role:"alertdialog","aria-modal":"true","aria-label":"Message important",tabindex:"-1","data-sig":sig},
+    el("div",{class:"flash-in"},el("img",{src:"logo.png",alt:"",class:"flash-logo"}),el("p",{class:"flash-txt"},flash.text),flash.by?el("p",{class:"flash-by"},"— "+flash.by):null,left0),foot);
   document.body.append(o);setInert(true);o.focus();
-  flashTimer=setInterval(()=>{left--;if(left>0){btn.textContent="Passer ("+left+")"}else{clearInterval(flashTimer);btn.disabled=false;btn.textContent="Passer";btn.focus()}},1000);
+  if(locked)setTimeout(()=>$("#flash-code")?.focus(),50);
+  if(flash.until)flashTick=setInterval(()=>{const l=flash&&flash.until?flash.until-Date.now():0;const n=$("#flash-left");if(n)n.textContent="Fin dans "+mmss(l);if(l<=0){close();renderShell()}},1000);
 }
 let logoTaps=[];
 document.querySelector("header img.badge")?.addEventListener("click",()=>{
@@ -2589,18 +2624,32 @@ document.querySelector("header img.badge")?.addEventListener("click",()=>{
 function openFlashEditor(){
   if($("#flash-edit"))return;
   const ta=el("textarea",{id:"flash-text",maxlength:"1000",rows:"5",placeholder:"Message affiché en grand sur l'écran de tout le monde…","aria-label":"Message"});
+  const dur=el("select",{id:"flash-dur","aria-label":"Durée d'affichage"},[["0","Sans limite de temps"],["5","5 minutes"],["15","15 minutes"],["30","30 minutes"],["60","1 heure"],["120","2 heures"],["360","6 heures"],["1440","24 heures"]].map(([v,l])=>el("option",{value:v},l)));
+  const lock=el("input",{type:"checkbox",id:"flash-lock"});
+  const code=el("input",{type:"text",id:"flash-codeset",maxlength:"40",autocomplete:"off",placeholder:"Code d'accès (4 caractères min.)","aria-label":"Code d'accès",disabled:true});
+  lock.addEventListener("change",()=>{code.disabled=!lock.checked;if(lock.checked)code.focus()});
   const close=()=>{box.remove();setInert(!!$("#flash"))};
   const send=async on=>{
     const text=ta.value.trim().slice(0,1000);
     if(on&&!text){ta.focus();return}
-    try{await db.doc("config/flash").set({text:on?text:"",at:Date.now(),by:on?(agentName(me.agentId)||me.name||me.id).slice(0,60):"",active:on});
-      toast(on?"Message affiché à tout le monde":"Message retiré");close()}catch(e){fail(e)}
+    const locked=on&&lock.checked,c=code.value.trim();
+    if(locked&&c.length<4){toast("Choisis un code d'au moins 4 caractères pour bloquer le site.");code.focus();return}
+    const now=Date.now(),mins=+dur.value||0;
+    const d={text:on?text:"",at:now,by:on?(agentName(me.agentId)||me.name||me.id).slice(0,60):"",active:on};
+    if(on&&mins)d.until=now+mins*60000;
+    if(locked){d.lock=true;d.codeHash=await sha256(c)}
+    try{await db.doc("config/flash").set(d);
+      toast(!on?"Message retiré":locked?"Site bloqué : seuls ceux qui ont le code peuvent entrer"+(mins?" (pendant "+dur.selectedOptions[0].textContent+")":""):"Message affiché à tout le monde"+(mins?" pendant "+dur.selectedOptions[0].textContent:""));close()}catch(e){fail(e)}
   };
   const box=el("div",{class:"lightbox flash-edit",id:"flash-edit",role:"dialog","aria-modal":"true","aria-label":"Message plein écran",tabindex:"-1",onclick:ev=>{if(ev.target===box)close()}},
     el("div",{class:"ih-card"},el("h3",{},"Message plein écran"),ta,
+      el("div",{class:"flash-opts"},
+        el("label",{},"Durée ",dur),
+        el("label",{class:"flash-lockopt"},lock," Bloquer tout le site (sauf propriétaires et personnes qui ont le code)"),
+        code),
       el("div",{class:"acc-row",style:"justify-content:center"},
         el("button",{type:"button",class:"primary",onclick:()=>send(true)},"Afficher à tout le monde"),
-        flash?el("button",{type:"button",class:"small danger",onclick:()=>send(false)},"Retirer le message en cours"):null,
+        flashLive()?el("button",{type:"button",class:"small danger",onclick:()=>send(false)},flash.lock?"Débloquer le site et retirer le message":"Retirer le message en cours"):null,
         el("button",{type:"button",class:"small",onclick:close},"Annuler"))));
   box.addEventListener("keydown",ev=>{if(ev.key==="Escape")close()});
   document.body.append(box);setInert(true);box.inert=false;ta.focus();
@@ -2927,8 +2976,8 @@ function bulExtras(b){
     const groups=[];mem.forEach(m=>{const k=m.grp||"";let g=groups.find(x=>x.k===k);if(!g){g={k,l:[]};groups.push(g)}g.l.push(m)});
     out.push(el("div",{class:"bul-sec"},el("h4",{},"Personnes ("+mem.length+")"),
       groups.map(g=>el("div",{class:"bul-grp"},el("b",{class:"bul-grp-t"},g.k||"Sans groupe",el("span",{class:"count"},String(g.l.length))),
-        el("table",{class:"bul-mem"},el("thead",{},el("tr",{},el("th",{},"Nom"),el("th",{},"Grade / rang"))),
-          el("tbody",{},g.l.map(m=>el("tr",{},el("td",{},m.n),el("td",{},m.g||"—")))))))));
+        el("table",{class:"bul-mem"},el("thead",{},el("tr",{},el("th",{},"Nom"),el("th",{},"Matricule"),el("th",{},"Grade / rang"))),
+          el("tbody",{},g.l.map(m=>el("tr",{},el("td",{},m.n),el("td",{class:"mono"},m.m||"—"),el("td",{},m.g||"—")))))))));
   }
   return out;
 }
@@ -3079,11 +3128,19 @@ async function fcReact(f,m,e){
   try{await db.doc("fchat/"+f+"/msgs/"+m.id).update({reactions:{[me.agentId]:cur===e?deleteField():e}})}catch(err){fail(err)}
   renderFormations();
 }
+// « Qui ? » : affiche le nom de ceux qui ont réagi (utile sur téléphone, où l'infobulle n'existe pas)
+const whoOpen=new Set();
+function whoLine(id,who,rerender){
+  const open=whoOpen.has(id);
+  return[el("button",{type:"button",class:"ct-who-btn","aria-expanded":String(open),onclick:ev=>{ev.stopPropagation();open?whoOpen.delete(id):whoOpen.add(id);rerender()}},open?"Masquer":"Qui ?"),
+    open?el("div",{class:"ct-who"},Object.entries(who).map(([e,n])=>el("span",{},e+" "+n.join(", ")))):null];
+}
 function fcReactChips(f,m){
   const R=m.reactions||{},count={},who={};const myId=me&&me.agentId;
-  Object.entries(R).forEach(([id,e])=>{if(e){count[e]=(count[e]||0)+1;(who[e]=who[e]||[]).push(agentName(id)||"?")}});
+  Object.entries(R).forEach(([id,e])=>{if(e){count[e]=(count[e]||0)+1;(who[e]=who[e]||[]).push(id===myId?"toi":agentName(id)||"?")}});
   const list=Object.keys(count);if(!list.length)return null;
-  return el("div",{class:"ct-reacts"},list.map(e=>el("button",{type:"button",class:"ct-rc"+(R[myId]===e?" mine":""),title:who[e].join(", "),onclick:()=>fcReact(f,m,e)},e+(count[e]>1?" "+count[e]:""))));
+  return el("div",{class:"ct-reacts"},list.map(e=>el("button",{type:"button",class:"ct-rc"+(R[myId]===e?" mine":""),title:who[e].join(", "),onclick:()=>fcReact(f,m,e)},e+(count[e]>1?" "+count[e]:""))),
+    ...whoLine("f"+m.id,who,()=>renderFormations()));
 }
 /* autocomplétion @ (personnes) et # (bulletins) dans la zone de saisie du salon */
 let fcAc=null;
@@ -3184,7 +3241,7 @@ async function bulSave(f){
     const imgs=[...ed.imgs];
     // sous-parties et liste de personnes (nom, grade, groupe) : les lignes vides sont ignorées
     const sections=(ed.sections||[]).map(x=>({t:String(x.t||"").trim().slice(0,80),b:String(x.b||"").trim().slice(0,2000)})).filter(x=>x.t||x.b).slice(0,BUL_SEC_MAX);
-    const members=(ed.members||[]).map(x=>({n:String(x.n||"").trim().slice(0,60),g:String(x.g||"").trim().slice(0,40),grp:String(x.grp||"").trim().slice(0,40)})).filter(x=>x.n).slice(0,BUL_MEM_MAX);
+    const members=(ed.members||[]).map(x=>({n:String(x.n||"").trim().slice(0,60),m:String(x.m||"").trim().slice(0,20),g:String(x.g||"").trim().slice(0,40),grp:String(x.grp||"").trim().slice(0,40)})).filter(x=>x.n).slice(0,BUL_MEM_MAX);
     if(bulEdit.id){await db.doc("bulletins/"+f+"/items/"+bulEdit.id).update({title,body,imgs,sections,members,updatedAt:Date.now(),updatedBy:by});
       (bulEdit.removed||[]).forEach(id=>db.doc("images/"+id).delete().catch(()=>{}));toast("Bulletin enregistré");audit("Bulletin modifié",fLabel(f)+" : "+title)}
     else{const r=await db.collection("bulletins/"+f+"/items").add({title,body,imgs,sections,members,createdAt:Date.now(),by});bulOpen=r.id;toast("Bulletin publié");audit("Bulletin publié",fLabel(f)+" : "+title);
@@ -3202,6 +3259,22 @@ async function bulSave(f){
 async function bulDelete(f,b){
   if(!bulCan(f))return;
   undoable("Bulletin « "+b.title+" » supprimé",b.id,async()=>{await db.doc("bulletins/"+f+"/items/"+b.id).delete();(b.imgs||[]).forEach(id=>db.doc("images/"+id).delete().catch(()=>{}));audit("Bulletin supprimé",fLabel(f)+" : "+b.title)});
+}
+// « Vu par » : chaque inscrit qui ouvre un bulletin y laisse sa trace (une seule fois)
+const bulSeenSent=new Set();
+function bulMarkSeen(f,b){
+  const id=me&&me.agentId;if(!id||(b.views||{})[id]||bulSeenSent.has(b.id))return;
+  bulSeenSent.add(b.id);
+  db.doc("bulletins/"+f+"/items/"+b.id).update({views:{[id]:Date.now()}}).catch(e=>{console.error(e);bulSeenSent.delete(b.id)});
+}
+const agentWithMat=id=>{const a=agents.find(x=>x.id===id);return a?a.name+(a.matricule?" ("+a.matricule+")":""):"Agent supprimé"};
+function bulViews(b){
+  const v=Object.entries(b.views||{}).filter(([,t])=>t).sort((x,y)=>y[1]-x[1]);
+  if(!v.length)return null;
+  const k="v"+b.id,open=whoOpen.has(k);
+  return el("div",{class:"bul-views"},
+    el("button",{type:"button",class:"ct-who-btn","aria-expanded":String(open),onclick:()=>{open?whoOpen.delete(k):whoOpen.add(k);renderFormations()}},"👁 Vu par "+v.length+(open?" · masquer":"")),
+    open?el("ul",{},v.map(([id,t])=>el("li",{},el("span",{},agentWithMat(id)),el("small",{},fmtDateTime(t))))):null);
 }
 function bulletinPanel(fd){
   const f=fd.id,admin=bulCan(f);
@@ -3228,14 +3301,14 @@ function bulletinPanel(fd){
     const dl=el("datalist",{id:"bul-grp-list"},grpList.map(g=>el("option",{value:g})));
     const mems=bulEdit.members.map((m,i)=>{
       const mk=(k,ph,max,lab,extra)=>{const inp=el("input",{id:"bul-m"+k+"-"+i,maxlength:String(max),placeholder:ph,"aria-label":lab+" (ligne "+(i+1)+")",...(extra||{})});inp.value=m[k]||"";inp.addEventListener("input",()=>{m[k]=inp.value});return inp};
-      return el("div",{class:"bul-mem-row"},mk("n","Nom",60,"Nom"),mk("g","Grade / rang",40,"Grade"),mk("grp","Groupe",40,"Groupe",{list:"bul-grp-list"}),
+      return el("div",{class:"bul-mem-row"},mk("n","Nom",60,"Nom"),mk("m","Matricule",20,"Matricule"),mk("g","Grade / rang",40,"Grade"),mk("grp","Groupe",40,"Groupe",{list:"bul-grp-list"}),
         el("button",{type:"button",class:"x","aria-label":"Retirer cette personne",onclick:()=>{bulEdit.members.splice(i,1);rer()}},"✕"));
     });
     const extra=el("div",{class:"bul-extra"},
       el("div",{class:"bul-extra-h"},el("b",{},"Sous-parties"),el("span",{class:"sup-line"},bulEdit.sections.length+" / "+BUL_SEC_MAX)),
       secs,
       el("button",{type:"button",class:"small",disabled:bulEdit.sections.length>=BUL_SEC_MAX,onclick:()=>{bulEdit.sections.push({t:"",b:""});rer();setTimeout(()=>{const x=$("#bul-st-"+(bulEdit.sections.length-1));if(x)x.focus()},0)}},"+ Ajouter une sous-partie"),
-      el("div",{class:"bul-extra-h"},el("b",{},"Personnes (nom, grade, groupe)"),el("span",{class:"sup-line"},bulEdit.members.length+" / "+BUL_MEM_MAX)),
+      el("div",{class:"bul-extra-h"},el("b",{},"Personnes (nom, matricule, grade, groupe)"),el("span",{class:"sup-line"},bulEdit.members.length+" / "+BUL_MEM_MAX)),
       dl,mems,
       el("button",{type:"button",class:"small",disabled:bulEdit.members.length>=BUL_MEM_MAX,onclick:()=>{const last=bulEdit.members[bulEdit.members.length-1];bulEdit.members.push({n:"",g:"",grp:last?last.grp||"":""});rer();setTimeout(()=>{const x=$("#bul-mn-"+(bulEdit.members.length-1));if(x)x.focus()},0)}},"+ Ajouter une personne"));
     return el("div",{class:"bul-edit"},ti,bo,extra,keptRow,tools.prev,
@@ -3247,6 +3320,7 @@ function bulletinPanel(fd){
   };
   const items=list.map(b=>{
     const open=bulOpen===b.id,editing=bulEdit&&bulEdit.f===f&&bulEdit.id===b.id;
+    if(open&&!editing)bulMarkSeen(f,b);
     return el("article",{class:"bul-item"+(open?" open":""),"data-id":b.id},
       editing?editor(b.id):[
         el("button",{type:"button",class:"bul-title","aria-expanded":String(open),onclick:()=>{bulOpen=open?null:b.id;renderFormations()}},
@@ -3254,6 +3328,7 @@ function bulletinPanel(fd){
         open?el("div",{class:"bul-body"},b.body||((b.imgs||[]).length||(b.sections||[]).length||(b.members||[]).length?"":"(Pas de contenu)")):null,
         ...(open?bulExtras(b):[]),
         open&&(b.imgs||[]).length?el("div",{class:"bul-imgs"},b.imgs.map(id=>imgEl(id))):null,
+        open?bulViews(b):null,
         !open&&(b.imgs||[]).length?el("span",{class:"bul-nimg"},"🖼 "+b.imgs.length):null,
         open&&admin?el("div",{class:"acc-row bul-act"},
           el("button",{type:"button",class:"small",onclick:()=>{delete pendImg["bul-"+f];bulEdit={f,id:b.id,title:b.title||"",body:b.body||"",imgs:[...(b.imgs||[])],sections:(b.sections||[]).map(x=>({...x})),members:(b.members||[]).map(x=>({...x}))};renderFormations()}},"Modifier"),
@@ -3290,9 +3365,10 @@ async function reactMsg(m,e){
   renderContact();
 }
 function reactChips(m,myId){
-  const R=m.reactions||{},count={};Object.values(R).forEach(e=>{if(e)count[e]=(count[e]||0)+1});
+  const R=m.reactions||{},count={},who={};Object.entries(R).forEach(([id,e])=>{if(e){count[e]=(count[e]||0)+1;(who[e]=who[e]||[]).push(id===myId?"toi":agentName(id)||"?")}});
   const list=Object.keys(count);if(!list.length)return null;
-  return el("div",{class:"ct-reacts"},list.map(e=>el("button",{type:"button",class:"ct-rc"+(R[myId]===e?" mine":""),title:R[myId]===e?"Retirer ma réaction":"Réagir aussi",onclick:()=>reactMsg(m,e)},e+(count[e]>1?" "+count[e]:""))));
+  return el("div",{class:"ct-reacts"},list.map(e=>el("button",{type:"button",class:"ct-rc"+(R[myId]===e?" mine":""),title:who[e].join(", "),onclick:()=>reactMsg(m,e)},e+(count[e]>1?" "+count[e]:""))),
+    ...whoLine("c"+m.id,who,()=>renderContact()));
 }
 document.addEventListener("click",()=>{if(ctReactOpen||ctEmojiOpen){ctReactOpen=null;ctEmojiOpen=false;if(view==="contact")renderContact()}});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&(ctReactOpen||ctEmojiOpen)){ctReactOpen=null;ctEmojiOpen=false;if(view==="contact")renderContact()}});
@@ -4252,10 +4328,15 @@ function renderFAdmin(){
           el("span",{class:"fc-adm-sw"},el("small",{},"Bulletins"),sw((cfg.bulletins||[]).includes(x.id),"Bulletins de la formation "+x.label,()=>setBulEnabled(x.id,!(cfg.bulletins||[]).includes(x.id)))),
           el("span",{class:"fc-adm-sw",title:"Tous les inscrits peuvent écrire, modifier et supprimer les bulletins, et supprimer les messages du salon"},el("small",{},"Inscrits : tout gérer"),sw((cfg.fcollab||[]).includes(x.id),"Gestion partagée de la formation "+x.label,()=>setFcCollab(x.id,!(cfg.fcollab||[]).includes(x.id)))))}))));
     if(!FORMATIONS.some(f=>/\bswat\b/.test(normName(f.label))))box.append(el("div",{class:"acc-row"},el("span",{class:"sup-line"},"L'unité SWAT n'existe pas encore : un clic la crée avec son salon, ses bulletins et la gestion partagée (comme la GND)."),el("span",{class:"grow"}),el("button",{type:"button",class:"primary",onclick:createSwat},"Créer l'unité SWAT")));
+    {const rn=el("input",{id:"f-rename",maxlength:"40","aria-label":"Nouveau nom de la formation "+fd.label,placeholder:"Nouveau nom"});rn.value=fd.label;
+      rn.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();renameFormation(fd.id,rn.value)}});
+      box.append(el("div",{class:"panel f-min"},el("h3",{},"Renommer la formation "+fd.label),
+        el("div",{class:"acc-row"},rn,el("button",{type:"button",class:"primary small",onclick:()=>renameFormation(fd.id,rn.value)},"Renommer")),
+        el("p",{class:"sup-line",style:"margin-top:8px"},"Les inscriptions, modules, salon et bulletins sont gardés."+(isGnd(fd.id)?" Garde « GND », « Gang » + « Narcotics » ou « SWAT » dans le nom pour conserver la gestion partagée automatique.":""))))}
     box.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation.",ph:"Ajouter un module…"},true));
     if(isCustomF(fd.id))box.append(el("div",{class:"acc-row"},el("span",{class:"sup-line"},"Formation créée par l'administration · "+plural(agents.filter(a=>(a.formations||{})[fd.id]).length,"inscrit")),el("span",{class:"grow"}),
       el("button",{type:"button",class:"x"+(fDelArmed===fd.id?" confirm":""),onclick:()=>delFormation(fd.id)},fDelArmed===fd.id?"Confirmer : supprimer « "+fd.label+" » et ses inscriptions":"Supprimer la formation "+fd.label)));
-    else box.append(el("p",{class:"sup-line"},"Marie, Henri et Bravo sont les formations de base : leurs modules se modifient, mais elles ne peuvent pas être supprimées."));
+    else box.append(el("p",{class:"sup-line"},BASE_FORMATIONS.map(b=>fLabel(b.id)).join(", ")+" sont les formations de base : elles se renomment et leurs modules se modifient, mais elles ne peuvent pas être supprimées."));
   });
 }
 function renderAdmin(){
@@ -4303,7 +4384,8 @@ function accCard(a){
       ownerAcc?el("span",{class:"flag gold"},mainAcc?"Propriétaire":"Copropriétaire"):a.perms&&a.perms.admin?el("span",{class:"flag gold"},"Admin"):null,
       self?el("span",{class:"flag"},"Toi"):null,
       a.mustChange?el("span",{class:"flag"},"Mot de passe provisoire"):null,
-      a.disabled?el("span",{class:"flag bad"},"Désactivé"):null)));
+      a.disabled?el("span",{class:"flag bad"},a.disabledReason==="inactif"?"Désactivé (inactif)":"Désactivé"):null),
+    el("small",{class:"sup-line acc-seen"},accSeenText(a))));
   const selfLock=self&&!isOwner;
   const privAcc=!!(a.perms&&(a.perms.admin||a.perms.pwview||a.perms.blame));
   const sel=el("select",{id:"acc-ag-"+a.id,"aria-label":"Fiche agent de "+(a.name||a.id),disabled:selfLock,title:selfLock?"Seul un propriétaire peut modifier ton propre compte":false,onchange:ev=>saveAcc(a.id,{agentId:ev.target.value||null},"Fiche reliée")});
@@ -4352,9 +4434,51 @@ function accCard(a){
       el("button",{type:"button",class:u.confirmReset?"primary":"",disabled:!!u.resetting,onclick:()=>resetPw(a)},u.resetting?"Réinitialisation…":u.confirmReset?"Confirmer la réinitialisation":"Réinitialiser le mot de passe")));
   }
   if(manageable)c.append(el("div",{class:"acc-row"},
-    el("button",{type:"button",onclick:()=>saveAcc(a.id,{disabled:!a.disabled},a.disabled?"Compte réactivé":"Compte désactivé")},a.disabled?"Réactiver":"Désactiver"),
+    el("button",{type:"button",onclick:()=>saveAcc(a.id,a.disabled?{disabled:false,disabledReason:deleteField(),reactivatedAt:Date.now()}:{disabled:true},a.disabled?"Compte réactivé":"Compte désactivé")},a.disabled?"Réactiver":"Désactiver"),
     el("button",{type:"button",class:"x"+(u.confirmDel?" confirm":""),onclick:()=>delAcc(a)},u.confirmDel?"Confirmer la suppression":"Supprimer")));
   return c;
+}
+/* ---------- comptes inactifs : désactivés après 7 jours, supprimés après 14 jours ----------
+   Chaque agent connecté note sa dernière activité (lastSeen). Le contrôle est fait par le navigateur
+   d'un administrateur (au plus une fois par heure). Propriétaire et copropriétaires ne sont jamais concernés.
+   Les comptes jamais vus sont comptés à partir de la mise en place de ce contrôle. */
+const INACT_START=Date.UTC(2026,11,9,18,0),DAY=86400000,INACT_OFF=7*DAY,INACT_DEL=14*DAY;
+const accLast=a=>Math.max(a.lastSeen||0,a.createdAt||0,a.reactivatedAt||0,a.resetAt||0,INACT_START);
+function accSeenText(a){
+  if(a.uid===OWNER_UID||a.coowner)return a.lastSeen?"Dernière activité : "+relTime(a.lastSeen):"";
+  const left=accLast(a)+(a.disabled&&a.disabledReason==="inactif"?INACT_DEL:INACT_OFF)-Date.now();
+  return (a.lastSeen?"Dernière activité : "+relTime(a.lastSeen):"Jamais connecté depuis la mise en place du suivi")+
+    (a.disabled&&a.disabledReason!=="inactif"?"":" · "+(a.disabled?"suppression":"désactivation")+" automatique dans "+Math.max(0,Math.ceil(left/DAY))+" j sans connexion");
+}
+let lastSeenSent=0;
+function touchLastSeen(){
+  if(!me||!me.id||me.owner||Date.now()-lastSeenSent<6*3600000)return;
+  lastSeenSent=Date.now();
+  db.doc("accounts/"+me.id).update({lastSeen:Date.now()}).catch(e=>{console.error(e);lastSeenSent=0});
+}
+let inactBusy=false;
+async function inactiveSweep(){
+  if(inactBusy||!perm("admin")||!loaded.acc||!accounts.length)return;
+  const lastRun=+lsGet("lspd-inact-run")||0;if(Date.now()-lastRun<3600000)return;
+  inactBusy=true;lsSet("lspd-inact-run",String(Date.now()));
+  try{
+    const now=Date.now();
+    for(const a of accounts){
+      if(a.uid===OWNER_UID||a.owner||a.coowner||(me&&a.id===me.id))continue;
+      const idle=now-accLast(a);
+      if(idle>INACT_DEL){
+        await db.doc("accounts/"+a.id).delete();
+        if(a.uid){try{await db.doc("users/"+a.uid).delete()}catch(e){}queueAuthDelete(a.uid,a.id,"inactif depuis 14 jours")}
+        try{await db.doc("pwview/"+a.id).delete()}catch(e){}
+        try{await db.doc("logins/"+a.id).delete()}catch(e){}
+        audit("Compte supprimé (inactif 14 jours)","@"+a.id+" ("+(a.name||a.id)+")");
+      }else if(idle>INACT_OFF&&!a.disabled){
+        await db.doc("accounts/"+a.id).update({disabled:true,disabledReason:"inactif"});
+        audit("Compte désactivé (inactif 7 jours)","@"+a.id+" ("+(a.name||a.id)+")");
+      }
+    }
+  }catch(e){console.error(e)}
+  inactBusy=false;
 }
 async function saveAcc(id,patch,msg){if(!perm("admin"))return;try{await db.doc("accounts/"+id).update(patch);if(msg)toast(msg);audit(msg||"Compte modifié","@"+id)}catch(e){fail(e)}}
 /* ---------- création des comptes pour les agents déjà enregistrés ---------- */
@@ -4696,7 +4820,7 @@ function startListeners(){
     cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[],bulletins:[],fcollab:[]};defconCur=null;defconState={current:null,until:null};
     flash=null;
     s.docs.forEach(d=>{const x=d.data()||{};if(Array.isArray(x.items))cfg[d.id]=x.items;if(d.id==="flash"&&x.active===true&&typeof x.text==="string"&&x.text.trim())flash=x;if(d.id==="defcon")defconState={current:[1,2,3,4,5].includes(x.current)?x.current:null,until:typeof x.until==="number"?x.until:null}});
-    FORMATIONS=[...BASE_FORMATIONS,...cfg.formations.filter(f=>f&&f.id&&f.label)];
+    FORMATIONS=buildFormations();
     refreshExams();renderShell();
   },e=>console.error(e)));
   unsubs.push(db.latest("ops","createdAt",300).onSnapshot(s=>{ops=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));
