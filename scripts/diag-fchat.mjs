@@ -25,3 +25,21 @@ try {
   [["Formateur (agents)", "can('formateur') && changed().hasOnly(['formations'])"], ["Fiches d'évaluation SWAT", "match /evals/"], ["Questionnaire SWAT", "function okQcm"], ["PPA armes lourdes", "match /ppal/"]]
     .forEach(([l, k]) => console.log(" - " + l + " : " + (src.includes(k) ? "OK" : "ABSENT")));
 } catch (e) { console.log("Lecture des règles impossible : " + (e.code || e.message)); }
+// compte d'un agent (sans données sensibles) et fiches qui bloqueraient toute modification
+try {
+  const login = "liamcarter";
+  const acc = (await db.doc("accounts/" + login).get()).data();
+  if (!acc) console.log("Compte " + login + " introuvable");
+  else {
+    const u = acc.uid ? (await db.doc("users/" + acc.uid).get()).data() : null;
+    console.log("Compte " + login + " : perms = " + Object.keys(acc.perms || {}).filter(k => acc.perms[k] === true).join(", ") +
+      " · désactivé = " + !!acc.disabled + " · lien uid -> identifiant = " + (u ? (u.login === login ? "OK" : "pointe vers " + u.login) : "ABSENT") + " · fiche = " + (acc.agentId || "aucune"));
+  }
+  const ags = await db.collection("agents").get();
+  const bad = [];
+  ags.docs.forEach(d => { const a = d.data(); const pb = [];
+    if (a.joinedAt != null && !(typeof a.joinedAt === "string" && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(a.joinedAt))) pb.push("date d'entrée invalide (" + JSON.stringify(a.joinedAt) + ")");
+    if (typeof a.name !== "string" || !a.name || a.name.length > 60) pb.push("nom invalide");
+    if (pb.length) bad.push(" - " + (a.name || d.id) + " [" + a.grade + "] : " + pb.join(", ")); });
+  console.log("Fiches qui bloquent toute modification : " + (bad.length ? "\n" + bad.join("\n") : "aucune"));
+} catch (e) { console.log("Diagnostic compte impossible : " + (e.code || e.message)); }
