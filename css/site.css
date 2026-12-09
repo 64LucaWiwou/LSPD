@@ -1245,3 +1245,31 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
 .op-edit h3{margin:0}
 .op-edit textarea{min-height:200px;resize:vertical}
 .op-edit .img-pend-row{padding:0}
+
+/* fiche d'évaluation théorique */
+.eval-panel{margin-bottom:16px}
+.eval-panel h3{margin:0 0 4px}
+.eval-form{display:flex;flex-direction:column;gap:10px;margin:14px 0 6px}
+.eval-form select,.eval-form textarea{width:100%}
+.eval-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.eval-lbl{font-weight:600}
+.eval-pts{display:flex;gap:6px;flex-wrap:wrap}
+.eval-pts .chip{min-width:40px;justify-content:center}
+.eval-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.eval-sum b{font-size:1.15em;color:var(--gold,#e0b44a)}
+.eval-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:18px 0 10px}
+.eval-head h4{margin:0}
+.eval-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.eval-card{margin:0;display:flex;flex-direction:column;gap:10px}
+.eval-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.eval-name{display:block;font-size:1.05em}
+.eval-total{font-weight:800;font-size:1.2em;padding:4px 10px;border-radius:10px;white-space:nowrap;background:rgba(255,255,255,.06)}
+.eval-total.good{color:#8fe3bb;background:rgba(120,220,170,.12)}
+.eval-total.mid{color:#f3cf7a;background:rgba(224,180,74,.12)}
+.eval-total.low{color:#ff9d9d;background:rgba(255,120,120,.12)}
+.eval-lines{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.eval-lines li{display:grid;grid-template-columns:1fr 70px auto;gap:10px;align-items:center;font-size:.92em}
+.eval-bar{height:6px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.eval-bar i{display:block;height:100%;background:var(--gold,#e0b44a)}
+.eval-note{margin:0;white-space:pre-wrap;opacity:.9}
+.eval-actions{display:flex;justify-content:flex-end}

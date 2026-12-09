@@ -297,7 +297,7 @@ function renderShellCore(){
     signOut(auth);
   }
   const logged=!!me;
-  if(authUser){syncNotifListener();syncPwListener();syncAuditListener();syncMsgListener();syncContractListener()}
+  if(authUser){syncNotifListener();syncPwListener();syncAuditListener();syncMsgListener();syncContractListener();syncEvalListener()}
   if(me&&pendingLoginAudit){pendingLoginAudit=false;audit("Connexion","")}
   $("#v-login").hidden=logged;$("#app").hidden=!logged;$("#who").hidden=!logged;
   if(!logged){lastView=null;$("#force-pw").hidden=true;if(detail)closeAgent();return}
@@ -1171,6 +1171,7 @@ function renderFcOnly(root){
     if(mine.length>1)root.append(el("div",{class:"filters",role:"group","aria-label":"Choisir le salon",style:"margin:0 0 16px"},
       mine.map(x=>el("button",{class:"chip",type:"button","aria-pressed":String(x.id===fd.id),onclick:()=>{fView=x.id;renderFormations()}},x.label,fcUnread(x.id)?el("span",{class:"fc-dot",title:plural(fcUnread(x.id),"message")+" non lu"},String(fcUnread(x.id))):null))));
     const fc=fcArea(fd);if(fc)root.append(fc);
+    const ep=evalPanel(fd);if(ep)root.append(ep);
   });
 }
 function renderFormations(){
@@ -1194,6 +1195,7 @@ function renderFormations(){
     root.append(el("div",{class:"filters",role:"group","aria-label":"Choisir la formation",style:"margin:0 0 16px"},
       FORMATIONS.map(x=>el("button",{class:"chip",type:"button","aria-pressed":String(x.id===fd.id),onclick:()=>{fView=x.id;fViewPicked=true;renderFormations()}},x.label+" · "+agents.filter(a=>(a.formations||{})[x.id]).length,!can&&fcMine().some(f=>f.id===x.id)?el("span",{"aria-hidden":"true",title:"Tu as accès au salon"}," 💬"):null,fcUnread(x.id)?el("span",{class:"fc-dot",title:plural(fcUnread(x.id),"message")+" non lu"},String(fcUnread(x.id))):null))));
     {const fc=fcArea(fd);if(fc)root.append(fc)}
+    {const ep=evalPanel(fd);if(ep)root.append(ep)}
     if(can){const rp=requestsPanel();if(rp)root.append(rp);if(canFormation())root.append(fReqPanel())}
     if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter les formations. Seuls les formateurs, les administrateurs et le propriétaire peuvent inscrire, cocher les modules et valider."));
     root.append(critPanel({key:fKey(fd.id),title:"Modules de la formation "+fd.label,label:fd.label,unit:"module",empty:"Aucun module défini pour cette formation."},false));
@@ -3319,6 +3321,94 @@ function renderFeedback(){
 let contracts=[],ctrMode=null,ctrUnsub=null,ctrEdit=null,ctrOpen={},ctrDelArm=null,ctrQ="",ctrF="all";
 const ctrAdmin=()=>!!me&&(isOwner||perm("admin"));
 const CTR_STATUS={actif:"Actif",attente:"En préparation",suspendu:"Suspendu",termine:"Terminé"};
+/* ---------- fiche d'évaluation théorique (SWAT) ---------- */
+const EVAL_CRIT=[
+  {id:"missions",label:"Connaissance des missions du SWAT"},
+  {id:"hierarchie",label:"Compréhension de la hiérarchie"},
+  {id:"procedures",label:"Connaissance des procédures"},
+  {id:"comportement",label:"Raisonnement et comportement"},
+];
+const EVAL_MAX=5,EVAL_TOTAL=EVAL_CRIT.length*EVAL_MAX;
+let evals=[],evalMode=null,evalUnsub=null,evalDraft={agent:"",scores:{},note:""},evalBusy=false,evalFilter="";
+// évaluateurs : formateurs, administrateurs, et le Lead / Co-Lead de l'unité
+const evalLeadOf=f=>{if(!me||!me.agentId)return false;const a=agents.find(x=>x.id===me.agentId);return["lead","colead"].includes(fRoleOf(a,f))};
+const canEval=f=>canTrain()||evalLeadOf(f);
+function syncEvalListener(){
+  let want=null;
+  if(me){const sw=FORMATIONS.find(f=>isSwat(f.id));
+    want=canTrain()?"all":sw&&evalLeadOf(sw.id)?"f:"+sw.id:me.agentId?"a:"+me.agentId:null}
+  if(want===evalMode)return;
+  if(evalUnsub){try{evalUnsub()}catch(e){}evalUnsub=null}
+  evalMode=want;evals=[];if(!want)return;
+  const cb=s=>{evals=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));renderShell()};
+  // chacun ne lit que ce que les règles Firebase lui permettent : tout, son unité, ou ses propres évaluations
+  evalUnsub=want==="all"?db.collection("evals").onSnapshot(cb,e=>console.error(e))
+    :want.startsWith("f:")?db.where("evals","formation",want.slice(2)).onSnapshot(cb,e=>console.error(e))
+    :db.where("evals","agentId",want.slice(2)).onSnapshot(cb,e=>console.error(e));
+}
+const evalTotal=sc=>EVAL_CRIT.reduce((t,c)=>t+(Number(sc[c.id])||0),0);
+async function saveEval(fd){
+  if(evalBusy||!canEval(fd.id))return;
+  const a=agents.find(x=>x.id===evalDraft.agent);
+  if(!a){toast("Choisis l'agent évalué.");return}
+  const miss=EVAL_CRIT.filter(c=>typeof evalDraft.scores[c.id]!=="number");
+  if(miss.length){toast("Note encore : "+miss.map(c=>c.label.toLowerCase()).join(", ")+".");return}
+  const scores={};EVAL_CRIT.forEach(c=>scores[c.id]=evalDraft.scores[c.id]);
+  const total=evalTotal(scores),note=String(evalDraft.note||"").trim().slice(0,1000);
+  evalBusy=true;renderShell();
+  try{
+    await db.collection("evals").add({formation:fd.id,agentId:a.id,agentName:a.name,scores,total,note,by:me.id,byName:me.name||me.id,createdAt:Date.now()});
+    audit("Évaluation théorique",a.name+" · "+fd.label+" · "+total+"/"+EVAL_TOTAL);
+    notify(a.id,"Nouvelle évaluation théorique "+fd.label+" : "+total+"/"+EVAL_TOTAL+".",a.id);
+    toast("Évaluation enregistrée : "+a.name+" — "+total+"/"+EVAL_TOTAL);
+    evalDraft={agent:"",scores:{},note:""};evalFilter=a.id;
+  }catch(e){fail(e)}
+  evalBusy=false;renderShell();
+}
+function evalCard(ev,canDel){
+  const t=Number(ev.total)||0;
+  return el("article",{class:"panel eval-card"},
+    el("div",{class:"eval-top"},
+      el("div",{},el("b",{class:"eval-name"},ev.agentName||"Agent"),
+        el("small",{class:"sup-line"},"Évalué le "+new Date(ev.createdAt||0).toLocaleDateString("fr-BE")+" par "+(ev.byName||ev.by||"?"))),
+      el("span",{class:"eval-total"+(t>=EVAL_TOTAL*.75?" good":t>=EVAL_TOTAL/2?" mid":" low")},t+" / "+EVAL_TOTAL)),
+    el("ul",{class:"eval-lines"},EVAL_CRIT.map(c=>{const v=Number((ev.scores||{})[c.id])||0;
+      return el("li",{},el("span",{},c.label),el("span",{class:"eval-bar","aria-hidden":"true"},el("i",{style:"width:"+(v/EVAL_MAX*100)+"%"})),el("b",{},v+" / "+EVAL_MAX))})),
+    ev.note?el("p",{class:"eval-note"},ev.note):null,
+    canDel?el("div",{class:"eval-actions"},el("button",{type:"button",class:"ghost danger",onclick:()=>undoable("Évaluation supprimée",ev.id,async()=>{await db.doc("evals/"+ev.id).delete();audit("Évaluation théorique supprimée",(ev.agentName||"")+" · "+ev.total+"/"+EVAL_TOTAL)})},"Supprimer")):null);
+}
+function evalPanel(fd){
+  if(!fd||!isSwat(fd.id)||!me)return null;
+  const ok=canEval(fd.id);
+  const mineOnly=!ok;
+  const list=evals.filter(notDel).filter(e=>e.formation===fd.id&&(mineOnly?e.agentId===me.agentId:(!evalFilter||e.agentId===evalFilter)));
+  if(mineOnly&&!list.length)return null;
+  const box=el("section",{class:"panel eval-panel"},
+    el("h3",{},mineOnly?"Mes évaluations théoriques":"Fiche d'évaluation théorique"),
+    el("p",{class:"sup-line"},EVAL_CRIT.length+" critères notés sur "+EVAL_MAX+" points, total sur "+EVAL_TOTAL+"."+(ok?" Réservé aux formateurs et au Lead / Co-Lead "+fd.label+" ; l'agent évalué voit ses résultats.":"")));
+  if(ok){
+    const inF=agents.filter(a=>(a.formations||{})[fd.id]).sort((x,y)=>String(x.name).localeCompare(y.name));
+    const sa=el("select",{id:"ev-agent","aria-label":"Agent évalué"},el("option",{value:""},"— Agent évalué —"),inF.map(a=>el("option",{value:a.id,selected:a.id===evalDraft.agent},a.name)));
+    sa.addEventListener("change",()=>{evalDraft.agent=sa.value;renderShell()});
+    const rows=EVAL_CRIT.map(c=>el("div",{class:"eval-row"},el("span",{class:"eval-lbl"},c.label),
+      el("div",{class:"eval-pts",role:"group","aria-label":c.label},Array.from({length:EVAL_MAX+1},(_,i)=>el("button",{type:"button",class:"chip","aria-pressed":String(evalDraft.scores[c.id]===i),
+        onclick:()=>{evalDraft.scores[c.id]=i;renderShell()}},String(i))))));
+    const tot=evalTotal(evalDraft.scores),done=EVAL_CRIT.every(c=>typeof evalDraft.scores[c.id]==="number");
+    const ta=el("textarea",{id:"ev-note",rows:"3",maxlength:"1000",placeholder:"Remarques (facultatif) : points forts, points à revoir…"});ta.value=evalDraft.note;
+    ta.addEventListener("input",()=>{evalDraft.note=ta.value});
+    box.append(el("form",{class:"eval-form",onsubmit:ev=>{ev.preventDefault();saveEval(fd)}},
+      sa,...rows,ta,
+      el("div",{class:"eval-foot"},el("span",{class:"eval-sum"},"Total : ",el("b",{},(done?tot:tot+" (incomplet)")+" / "+EVAL_TOTAL)),
+        el("button",{type:"submit",class:"primary",disabled:evalBusy},evalBusy?"Enregistrement…":"Enregistrer l'évaluation"))));
+    const fs=el("select",{"aria-label":"Filtrer les évaluations"},el("option",{value:""},"Tous les agents"),
+      inF.filter(a=>evals.some(e=>e.formation===fd.id&&e.agentId===a.id)).map(a=>el("option",{value:a.id,selected:a.id===evalFilter},a.name)));
+    fs.addEventListener("change",()=>{evalFilter=fs.value;renderShell()});
+    box.append(el("div",{class:"eval-head"},el("h4",{},"Évaluations enregistrées"),fs));
+  }
+  box.append(list.length?el("div",{class:"eval-list"},list.slice(0,60).map(e=>evalCard(e,canTrain()||(e.by===me.id)))):el("p",{class:"sup-line"},"Aucune évaluation pour l'instant."));
+  return box;
+}
+
 function syncContractListener(){
   const want=!me?null:ctrAdmin()?"all":"visible";
   if(want===ctrMode)return;
