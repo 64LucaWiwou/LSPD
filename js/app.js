@@ -2859,7 +2859,11 @@ function opDelete(n){
    Un document par agent en service (duty/{agentId}) : { on, unit, at, by }.
    Une unité n'existe que par ses membres (même identifiant « unit »). Son indicatif = type + matricule du plus haut gradé. */
 let duty=[],dspPick=new Set(),dspQ="";
-const UNITS=[{id:"lincoln",label:"Lincoln",size:1,hint:"seul"},{id:"adam",label:"Adam",size:2,hint:"à 2"},{id:"tango",label:"Tango",size:3,hint:"à 3"},{id:"xray",label:"X-Ray",size:4,hint:"à 4"}];
+const UNITS=[{id:"lincoln",label:"Lincoln",size:1,hint:"seul"},{id:"adam",label:"Adam",size:2,hint:"à 2"},{id:"tango",label:"Tango",size:3,hint:"à 3"},{id:"xray",label:"X-Ray",size:4,hint:"à 4"},
+  // unités spécialisées : on y passe une unité entière (jusqu'à 4 agents)
+  {id:"mary",label:"Mary",size:4,hint:"spécialisée",spec:true},{id:"henry",label:"Henry",size:4,hint:"spécialisée",spec:true},
+  {id:"swat",label:"SWAT",size:4,hint:"spécialisée",spec:true},{id:"doa",label:"DOA",size:4,hint:"spécialisée",spec:true}];
+const BASE_UNITS=UNITS.filter(t=>!t.spec);
 const unitType=u=>UNITS.find(t=>String(u||"").startsWith(t.id+"_"));
 const canDispatch=()=>perm("dispatch")||perm("admin");
 const dutyOf=id=>duty.find(d=>d.id===id);
@@ -2947,10 +2951,34 @@ async function addOnDuty(){
   if(!ids.length){toast("Coche les agents présents.");return}
   try{for(const id of ids)await db.doc("duty/"+id).set({on:true,unit:null,at:Date.now(),by:me.name||me.id});dspPick.clear();toast(plural(ids.length,"agent")+" en service")}catch(e){fail(e)}
 }
+// changer le type de toute l'unité (ex. passer un Adam en SWAT) : même équipe, nouvel indicatif
+const canRetype=u=>canDispatch()||(u.mem.length===1&&me&&u.mem[0].id===me.agentId);
+async function retypeUnit(u,type){
+  const t=UNITS.find(x=>x.id===type);if(!t||t.id===u.t.id||!canRetype(u))return;
+  if(u.mem.length>t.size){toast(t.label+" : "+plural(t.size,"agent")+" maximum, l'unité en a "+u.mem.length+".");return}
+  const nu=newUnitId(t.id);
+  try{for(const a of u.mem)await db.doc("duty/"+a.id).set({on:true,unit:nu,at:(dutyOf(a.id)||{}).at||Date.now(),by:me.name||me.id});
+    toast(u.call+" devient "+t.label.toUpperCase()+"-"+(u.lead&&u.lead.matricule?u.lead.matricule:"??"));audit("Dispatch : unité changée",u.call+" → "+t.label)}catch(e){fail(e)}
+}
+// glisser-déposer : un agent vers une unité, vers « sans unité » ou vers une nouvelle unité
+let dspDrag=null;
+function dragSrc(node,id){
+  if(!canMove(id))return node;
+  node.setAttribute("draggable","true");node.classList.add("dsp-drag");
+  node.addEventListener("dragstart",ev=>{dspDrag=id;ev.dataTransfer.effectAllowed="move";try{ev.dataTransfer.setData("text/plain",id)}catch(e){}node.classList.add("dragging")});
+  node.addEventListener("dragend",()=>{dspDrag=null;node.classList.remove("dragging");document.querySelectorAll(".dsp-over").forEach(n=>n.classList.remove("dsp-over"))});
+  return node;
+}
+function dropZone(node,onDrop){
+  node.addEventListener("dragover",ev=>{if(!dspDrag)return;ev.preventDefault();ev.dataTransfer.dropEffect="move";node.classList.add("dsp-over")});
+  node.addEventListener("dragleave",ev=>{if(!node.contains(ev.relatedTarget))node.classList.remove("dsp-over")});
+  node.addEventListener("drop",ev=>{ev.preventDefault();node.classList.remove("dsp-over");const id=dspDrag;dspDrag=null;if(id)onDrop(id)});
+  return node;
+}
 function unitPicker(id,cur){
   const sel=el("select",{"aria-label":"Unité de "+agentName(id),onchange:ev=>{const v=ev.target.value;ev.target.value="";if(!v)return;if(v.startsWith("new:"))newUnit(id,v.slice(4));else if(v==="none")dutySet(id,{unit:null,at:(dutyOf(id)||{}).at||Date.now()});else joinUnit(id,v)}},
     el("option",{value:""},cur?"Changer d'unité…":"Choisir une unité…"),
-    UNITS.map(t=>el("option",{value:"new:"+t.id},"Nouvelle "+t.label+" ("+t.hint+")")),
+    BASE_UNITS.map(t=>el("option",{value:"new:"+t.id},"Nouvelle "+t.label+" ("+t.hint+")")),
     unitsNow().filter(u=>!u.full&&u.id!==cur).map(u=>el("option",{value:u.id},"Rejoindre "+u.call+" ("+u.mem.length+"/"+u.t.size+")")),
     cur?el("option",{value:"none"},"Quitter l'unité (rester en service)"):null);
   return sel;
@@ -2965,7 +2993,7 @@ function renderDispatch(){
   const free=duty.filter(d=>(!d.unit||!unitType(d.unit))).map(d=>agents.find(a=>a.id===d.id)).filter(Boolean);
   keepFocus(()=>{
     const head=el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Opérations"),el("h2",{},"Dispatch"),
-      el("p",{class:"lede"},"Les agents en service et leurs unités : Lincoln (seul), Adam (à 2), Tango (à 3), X-Ray (à 4). L'indicatif prend le matricule du plus haut gradé de l'unité. « Clear » termine le service.")),
+      el("p",{class:"lede"},"Les agents en service et leurs unités : Lincoln (seul), Adam (à 2), Tango (à 3), X-Ray (à 4), ou une unité spécialisée (Mary, Henry, SWAT, DOA). L'indicatif prend le matricule du plus haut gradé. Glisse un agent d'une unité à l'autre ; « Clear » termine le service.")),
       el("div",{class:"stats"},el("div",{class:"stat"},el("b",{},String(duty.length)),el("span",{},"En service")),el("div",{class:"stat good"},el("b",{},String(units.length)),el("span",{},"Unités")),el("div",{class:"stat warn"},el("b",{},String(free.length)),el("span",{},"Sans unité"))));
     // moi
     let meBox=null;
@@ -2975,20 +3003,27 @@ function renderDispatch(){
         !myDuty?el("div",{class:"acc-row"},el("span",{class:"sup-line"},"Tu n'es pas en service."),el("button",{type:"button",class:"primary",onclick:()=>dutySet(mine,{},"Tu es en service")},"Prendre mon service"))
         :el("div",{},
           el("p",{class:"dsp-state"},myUnit?["Tu es dans ",el("b",{class:"dsp-call"},myUnit.call)," ("+myUnit.mem.length+"/"+myUnit.t.size+")"]:"En service, sans unité. Choisis ton unité :"),
-          el("div",{class:"dsp-btns"},UNITS.map(t=>el("button",{type:"button",class:"chip",onclick:()=>newUnit(mine,t.id)},t.label+" · "+t.hint)),
+          el("div",{class:"dsp-btns"},BASE_UNITS.map(t=>el("button",{type:"button",class:"chip",onclick:()=>newUnit(mine,t.id)},t.label+" · "+t.hint)),
             units.filter(u=>!u.full&&u.id!==myDuty.unit).map(u=>el("button",{type:"button",class:"chip dsp-join",onclick:()=>joinUnit(mine,u.id)},"Rejoindre "+u.call+" ("+u.mem.length+"/"+u.t.size+")"))),
           el("div",{class:"acc-row",style:"margin-top:10px"},
             myUnit?el("button",{type:"button",class:"small",onclick:()=>dutySet(mine,{unit:null,at:myDuty.at||Date.now()},"Tu as quitté "+myUnit.call)},"Quitter l'unité"):null,
             el("button",{type:"button",class:"small danger",onclick:()=>dutyClear(mine)},"Clear (fin de service)"))));
     }
     // unités
-    const board=el("section",{class:"dsp-board"},units.length?units.map(u=>el("article",{class:"panel dsp-unit t-"+u.t.id+(u.full?" full":"")},
-      el("div",{class:"dsp-uhead"},el("b",{class:"dsp-call"},u.call),el("span",{class:"count"},u.mem.length+"/"+u.t.size)),
-      u.mem.map(a=>agentLine(a,canMove(a.id)?el("span",{class:"dsp-act"},cd?unitPicker(a.id,u.id):null,el("button",{type:"button",class:"x",title:"Clear : fin de service de "+a.name,onclick:()=>dutyClear(a.id)},"Clear")):null))))
+    const typeSel=u=>{const sel=el("select",{class:"dsp-type","aria-label":"Type de l'unité "+u.call,disabled:!canRetype(u),onchange:ev=>retypeUnit(u,ev.target.value)},
+      el("optgroup",{label:"Patrouille"},BASE_UNITS.map(t=>el("option",{value:t.id,selected:t.id===u.t.id,disabled:u.mem.length>t.size},t.label+" ("+t.hint+")"))),
+      el("optgroup",{label:"Unité spécialisée"},UNITS.filter(t=>t.spec).map(t=>el("option",{value:t.id,selected:t.id===u.t.id},t.label))));return sel};
+    const board=el("section",{class:"dsp-board"},units.length?units.map(u=>dropZone(el("article",{class:"panel dsp-unit t-"+u.t.id+(u.t.spec?" spec":"")+(u.full?" full":""),"data-unit":u.id},
+      el("div",{class:"dsp-uhead"},el("b",{class:"dsp-call"},u.call),el("span",{class:"dsp-uright"},typeSel(u),el("span",{class:"count"},u.mem.length+"/"+u.t.size))),
+      u.mem.map(a=>dragSrc(agentLine(a,canMove(a.id)?el("span",{class:"dsp-act"},cd?unitPicker(a.id,u.id):null,el("button",{type:"button",class:"x",title:"Clear : fin de service de "+a.name,onclick:()=>dutyClear(a.id)},"Clear")):null),a.id))),
+      id=>{if(!u.mem.some(a=>a.id===id))joinUnit(id,u.id)}))
       :el("p",{class:"state"},"Aucune unité pour l'instant."));
+    const newZones=duty.length?el("div",{class:"dsp-newzones"},el("span",{class:"sup-line"},"Glisse un agent ici pour créer une unité :"),
+      BASE_UNITS.map(t=>dropZone(el("span",{class:"dsp-nz t-"+t.id},"+ "+t.label),id=>newUnit(id,t.id))),
+      dropZone(el("span",{class:"dsp-nz none"},"Sans unité"),id=>dutySet(id,{unit:null,at:(dutyOf(id)||{}).at||Date.now()}))):null;
     // sans unité
     const freeBox=free.length?el("section",{class:"panel"},el("h3",{},"En service, sans unité"),
-      free.map(a=>agentLine(a,canMove(a.id)?el("span",{class:"dsp-act"},unitPicker(a.id,null),el("button",{type:"button",class:"x",onclick:()=>dutyClear(a.id)},"Clear")):null))):null;
+      free.map(a=>dragSrc(agentLine(a,canMove(a.id)?el("span",{class:"dsp-act"},unitPicker(a.id,null),el("button",{type:"button",class:"x",onclick:()=>dutyClear(a.id)},"Clear")):null),a.id))):null;
     // dispatcheur
     let disp=null;
     if(cd){
@@ -3003,7 +3038,7 @@ function renderDispatch(){
           el("button",{type:"button",class:"small",onclick:autoDispatch,disabled:!free.length},"Répartition automatique ("+free.length+" sans unité)"),
           el("button",{type:"button",class:"small danger",onclick:clearAll,disabled:!duty.length},dspPick.has("__all")?"Confirmer : tout le monde clear":"Tout clear (fin de service)")));
     }
-    root.replaceChildren(...[head,meBox,board,freeBox,disp].filter(Boolean));
+    root.replaceChildren(...[head,meBox,newZones,board,freeBox,disp].filter(Boolean));
   });
 }
 function renderOps(){
