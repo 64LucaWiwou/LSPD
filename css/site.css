@@ -1358,3 +1358,6 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
 .dsp-newzones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
 .dsp-nz{padding:6px 12px;border-radius:999px;border:1px dashed rgba(255,255,255,.25);font-size:.85rem;color:var(--muted,#9aa3b2)}
 @media (hover:none){.dsp-newzones{display:none}}
+.dsp-rk{margin-left:6px;font-size:.68rem;padding:1px 6px;border-radius:999px;background:rgba(143,199,255,.15);color:#a9d4ff;vertical-align:middle}
+.dsp-off{display:flex;gap:6px;align-items:center;font-size:.85rem;cursor:pointer}
+.dsp-offs{opacity:.9}

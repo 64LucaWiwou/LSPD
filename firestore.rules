@@ -383,9 +383,13 @@ service cloud.firestore {
     // ---------- dispatch : un document par agent en service ; l'agent lui-même ou un dispatcheur ----------
     match /duty/{agentId} {
       allow read: if active() || isOwner();
-      allow create, update: if (can('dispatch') || (active() && myAgent() == agentId)) &&
+      allow create, update: if (can('dispatch') || (active() && myAgent() == agentId) ||
+          // placement automatique : n'importe quel agent en service peut mettre dans son unité un agent qui attend sans unité
+          (active() && resource != null && resource.data.get('unit', null) == null && resource.data.get('off', false) != true &&
+            changed().hasOnly(['unit', 'by']))) &&
         exists(/databases/$(database)/documents/agents/$(agentId)) &&
-        request.resource.data.keys().hasOnly(['on', 'unit', 'at', 'by']) && request.resource.data.on == true &&
+        request.resource.data.keys().hasOnly(['on', 'unit', 'off', 'at', 'by']) && request.resource.data.on == true &&
+        (request.resource.data.get('off', false) is bool) &&
         (request.resource.data.unit == null || (request.resource.data.unit is string && request.resource.data.unit.matches('^(lincoln|adam|tango|xray|mary|henry|swat|doa)_[a-z0-9]{1,20}$'))) &&
         request.resource.data.at is number && str(request.resource.data.by, 60);
       allow delete: if can('dispatch') || (active() && myAgent() == agentId);
