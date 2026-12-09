@@ -1708,8 +1708,8 @@ function examLayout(k,container){
 /* ---------- PPA armes lourdes : résultat, prérequis et historique ---------- */
 let ppalTab="exam",ppalSavedKey="",ppals=[],ppalSub=false;
 function setPpalTab(t){
-  if(t==="exam"&&!perm("ppa"))t="hist";
-  ppalTab=t;$("#ppal-exam").hidden=t!=="exam";$("#ppal-hist").hidden=t!=="hist";
+  if(t==="exam"&&!perm("ppa"))t="cours";
+  ppalTab=t;$("#ppal-exam").hidden=t!=="exam";$("#ppal-cours").hidden=t!=="cours";$("#ppal-hist").hidden=t!=="hist";
   document.querySelectorAll("#ppal-tabs .chip").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.t===t)));
   if(t==="hist")renderPpalHist();
 }
@@ -1731,7 +1731,7 @@ function ppalHasPpa(){
 function renderPpalExtras(){
   const can=perm("ppa"),c=document.querySelector('#ppal-tabs .chip[data-t="exam"]'),n=$("#ppal-ro");
   if(c)c.hidden=!can;if(n)n.hidden=can;
-  if(!can&&ppalTab==="exam")setPpalTab("hist");
+  if(!can&&ppalTab==="exam")setPpalTab("cours");
   ensurePpalListener();
   const sel=$("#ppal-agent");
   if(sel){const sig=agentsSig();if(sel.dataset.sig!==sig){const cur=sel.value;sel.dataset.sig=sig;
@@ -1942,7 +1942,7 @@ const PPA_COURS=`
 <div class="cours">
   <section class="panel"><h3>Le permis de port d'arme (PPA)</h3>
     <p>Le PPA autorise un civil ou un agent à porter une arme en ville. Avant de le délivrer, l'examinateur vérifie trois choses : que la personne a une <b>raison sérieuse</b> d'en avoir besoin, qu'elle <b>connaît la loi</b> (légitime défense, lieux interdits) et qu'elle sait <b>manipuler une arme sans danger</b> (ISTC, CEVITAL).</p>
-    <p>Le questionnaire compte 11 questions notées Correct (1 point), Partiel (0,5) ou Faux (0). Le permis est délivré à partir de <b>8,5/11</b>, sauf si une question <span class="elim">Éliminatoire</span> est notée Faux : dans ce cas il est refusé, quelle que soit la note.</p></section>
+    <p>L'examen compte 16 points : 11 questions et 5 exercices pratiques au stand de tir, notés Correct (1 point), Partiel (0,5) ou Faux (0). Le permis est délivré à partir de <b>12,5/16</b>, sauf si une question <span class="elim">Éliminatoire</span> est notée Faux : dans ce cas il est refusé, quelle que soit la note.</p></section>
 
   <section class="panel"><h3>La légitime défense</h3>
     <p>On peut se défendre, soi-même ou quelqu'un d'autre, seulement si les quatre conditions sont réunies en même temps :</p>
@@ -1983,6 +1983,101 @@ const PPA_COURS=`
 
   <section class="panel"><h3>Pour un agent du LSPD</h3>
     <p>Après un tir, l'agent prévient immédiatement à la radio et son superviseur. Il fait ensuite un rapport. La légitime défense s'applique à lui comme à tout le monde : la riposte reste nécessaire et proportionnée.</p></section>
+
+  <section class="panel"><h3>L'épreuve pratique au stand de tir</h3>
+    <p>Elle se passe sous les ordres du moniteur. Les exercices marqués <span class="elim">Éliminatoire</span> doivent être réussis.</p>
+    <ol><li><b>Contrôle et mise en sécurité de l'arme</b> <span class="elim">Éliminatoire</span> : canon vers la zone sûre, index hors de la détente, retirer le chargeur, ouvrir la culasse, vérifier la chambre, annoncer « arme vide, en sécurité ».</li>
+    <li><b>Dégainer et rengainer</b> calmement, l'index le long de l'arme, sans que le canon balaie son corps ou ses voisins.</li>
+    <li><b>Tir de précision</b> : 10 cartouches à 10 m, au moins 7 dans la zone (5 ou 6 = Partiel).</li>
+    <li><b>Consignes du moniteur</b> <span class="elim">Éliminatoire</span> : on tire seulement sur ordre, on arrête tout de suite au « Cessez le feu », on ne se retourne jamais arme en main.</li>
+    <li><b>Incident de tir</b> (enrayage) : arme vers les cibles, index hors de la détente, taper le chargeur, réarmer, reprendre la visée ; si ça persiste, prévenir le moniteur.</li></ol></section>
+</div>`;
+
+/* ---------- cours du PPA armes lourdes ---------- */
+const PPAL_COURS=`
+<div class="cours">
+  <section class="panel"><h3>Le permis armes lourdes</h3>
+    <p>Ce permis complète le PPA. Il autorise à détenir et utiliser une <b>arme lourde</b> dans un cadre précis, le plus souvent professionnel. Il est beaucoup plus exigeant que le PPA, parce qu'une erreur avec ce type d'arme peut toucher plusieurs personnes, y compris très loin de la cible.</p>
+    <p><b>Condition obligatoire :</b> avoir déjà un <b>PPA valide</b>. Sans PPA, le permis armes lourdes ne peut pas être délivré, quelle que soit la note.</p>
+    <p>L'examen compte 30 points : 23 questions et 7 exercices pratiques, notés Correct (1), Partiel (0,5) ou Faux (0). Il y a <b>15 questions éliminatoires</b>, et sur une éliminatoire, un <b>Partiel suffit à refuser</b> le candidat. Le permis est délivré à partir de <b>27/30</b>.</p></section>
+
+  <section class="panel"><h3>Qu'est-ce qu'une arme lourde ?</h3>
+    <p>Toute arme d'épaule ou à forte puissance qui dépasse ce que couvre le PPA classique (arme de poing). Par exemple :</p>
+    <ul><li><b>Fusils d'assaut</b> : M4, G36C.</li>
+    <li><b>Pistolets-mitrailleurs</b> : MP5.</li>
+    <li><b>Fusils à pompe</b>.</li>
+    <li><b>Fusils de précision</b> et armes longue portée.</li></ul>
+    <p>La liste exacte dépend de la loi de la ville : l'examinateur l'adapte si besoin.</p></section>
+
+  <section class="panel"><h3>Qui peut l'obtenir ?</h3>
+    <p>Il faut un <b>besoin professionnel précis</b> : convoyeur de fonds, agent de sécurité privée agréé, membre d'une unité spécialisée (SWAT par exemple). Une arme lourde ne sert pas à se protéger au quotidien : pour ça, il y a le PPA.</p>
+    <p>Le candidat doit avoir un casier sans violence, sans trafic et sans usage d'arme, et répondre honnêtement : tout est vérifiable.</p>
+    <p class="cours-warn">Motifs refusés : « pour la collection », « pour être plus fort », « pour impressionner », se défendre contre un gang ou « nettoyer » un quartier.</p></section>
+
+  <section class="panel"><h3>Détenir, transporter, porter</h3>
+    <table class="bulk-table"><tbody>
+      <tr><td><b>Détenir</b></td><td>Avoir l'arme chez soi, rangée au coffre.</td><td>Autorisé avec le permis.</td></tr>
+      <tr><td><b>Transporter</b></td><td>Déplacer l'arme <b>déchargée</b>, dans un étui ou une mallette fermée, munitions à part, par le trajet le plus direct (domicile, stand, lieu de mission).</td><td>Autorisé avec le permis.</td></tr>
+      <tr><td><b>Porter</b></td><td>Avoir l'arme sur soi, prête à servir.</td><td><b>Interdit en ville</b>, sauf pendant une mission professionnelle autorisée.</td></tr>
+    </tbody></table></section>
+
+  <section class="panel"><h3>Le stockage</h3>
+    <ul><li>Dans un <b>coffre-fort fermé à clé</b>, que personne d'autre ne peut ouvrir, même un proche.</li>
+    <li><b>Munitions rangées séparément</b> de l'arme.</li>
+    <li>L'arme ne reste <b>jamais dans un véhicule</b>, même fermé à clé.</li></ul></section>
+
+  <section class="panel"><h3>Quand peut-on s'en servir ?</h3>
+    <ul><li>Au <b>stand de tir</b>.</li>
+    <li>Pendant la <b>mission professionnelle</b> pour laquelle le permis a été donné.</li>
+    <li>En <b>légitime défense</b>, seulement s'il n'existe aucune autre solution.</li></ul>
+    <p>La légitime défense a les mêmes quatre conditions que pour le PPA (attaque injuste, actuelle, riposte nécessaire et proportionnée), mais la <b>proportionnalité est bien plus stricte</b> : la puissance de l'arme rend souvent la riposte disproportionnée. Le porteur est responsable de <b>chaque balle tirée</b>, y compris celle qui touche un passant.</p>
+    <p class="cours-warn">Un civil n'aide pas la police de sa propre initiative avec une arme lourde, et ne tire jamais sur quelqu'un qui s'enfuit.</p></section>
+
+  <section class="panel"><h3>Pourquoi c'est si dangereux en ville</h3>
+    <ul><li><b>La portée</b> : une balle de fusil reste dangereuse bien au-delà de la cible, parfois à plus d'un kilomètre.</li>
+    <li><b>La pénétration</b> : elle traverse les murs, les portes et les carrosseries. On ne tire jamais à travers un obstacle sans savoir ce qu'il y a derrière.</li>
+    <li><b>L'arrière-plan</b> : avant chaque tir, on regarde ce qu'il y a derrière la cible. S'il y a le moindre doute, on ne tire pas.</li></ul></section>
+
+  <section class="panel"><h3>Semi-automatique ou rafale</h3>
+    <p>En <b>semi-automatique</b>, chaque pression sur la détente tire une seule balle. En <b>rafale</b>, l'arme tire tant qu'on appuie : le recul fait monter le canon et les balles partent hors de la cible.</p>
+    <p class="cours-warn">Un civil n'utilise jamais la rafale, et ne modifie jamais son arme pour la rendre possible.</p></section>
+
+  <section class="panel"><h3>Les règles de sécurité appliquées à l'arme longue</h3>
+    <ol><li><b>Toujours considérée comme chargée.</b></li>
+    <li><b>Ne jamais pointer le canon</b> sur ce qu'on ne veut pas détruire. Avec un canon long, on balaie plus facilement quelqu'un en se tournant ou en passant une porte : on garde le canon vers le haut ou vers le sol, selon la situation.</li>
+    <li><b>Index hors de la détente</b> tant qu'on n'est pas en visée.</li>
+    <li><b>Sûr de sa cible et de ce qu'il y a derrière</b>, encore plus important vu la portée.</li></ol>
+    <p>Le <b>CEVITAL</b> s'applique comme pour le PPA. Le temps le plus important est la <b>Certitude</b> : cible identifiée, distance, et arrière-plan vérifié. Le doute interdit le tir.</p></section>
+
+  <section class="panel"><h3>Incident de tir et entretien</h3>
+    <p><b>Si l'arme s'enraye :</b> le canon reste vers la zone sûre et l'index hors de la détente. On tape le chargeur, on réarme, on reprend la visée. Si l'incident continue, on met l'arme en sécurité et on prévient le moniteur ou un armurier. On ne regarde jamais dans le canon.</p>
+    <p><b>Entretien :</b> nettoyer l'arme, vide, après chaque séance de tir, et faire réparer les pièces usées chez un armurier agréé. On ne la démonte pas au-delà de ce qu'on sait faire.</p></section>
+
+  <section class="panel"><h3>Ce qui est interdit, et ce qu'on risque</h3>
+    <ul><li><b>Prêter, vendre ou céder</b> l'arme en dehors du cadre légal : toute cession passe par les autorités.</li>
+    <li><b>Modifier</b> l'arme : rafale, silencieux, canon scié…</li>
+    <li><b>Manipuler l'arme</b> après avoir bu, consommé de la drogue ou certains médicaments, ou en étant très fatigué, même pour la nettoyer ou la transporter.</li></ul>
+    <p><b>Perte ou vol :</b> déclaration immédiate au LSPD, avec le numéro de série et les circonstances.</p>
+    <p class="cours-warn">En cas d'usage illégal : retrait immédiat et définitif du permis armes lourdes <b>et</b> du PPA, saisie de l'arme et poursuites.</p></section>
+
+  <section class="panel"><h3>Contrôle de police</h3>
+    <p>Si l'arme est dans le véhicule : annoncer tout de suite sa présence et où elle se trouve, garder les mains visibles, ne toucher ni l'arme ni l'étui, ne pas sortir du véhicule sans y être invité, et présenter le PPA et le permis armes lourdes.</p></section>
+
+  <section class="panel"><h3>Les bons réflexes en situation</h3>
+    <ul><li><b>Fusillade dans une rue pleine de monde</b> : on ne tire pas, on se met à l'abri, on aide les civils à s'éloigner si possible et on appelle le LSPD.</li>
+    <li><b>Quelqu'un vous tire dessus puis s'enfuit en voiture</b> : on ne tire pas sur le véhicule et on ne le poursuit pas. On se met à l'abri et on donne au LSPD le signalement et la plaque.</li>
+    <li><b>Un ami veut « juste essayer »</b> le fusil hors du stand : on refuse, l'arme ne sort du coffre que pour le stand ou la mission.</li>
+    <li><b>Une personne manipule une arme lourde dans la rue</b> : on garde ses distances, on se met à l'abri et on appelle le LSPD. On ne va pas au contact et on ne sort pas sa propre arme.</li></ul></section>
+
+  <section class="panel"><h3>L'épreuve pratique au stand de tir</h3>
+    <p>Sept exercices, sous les ordres du moniteur :</p>
+    <ol><li><b>Contrôle et mise en sécurité d'une arme longue</b> <span class="elim">Éliminatoire</span> : chargeur retiré, culasse ouverte, chambre vérifiée à l'œil et au toucher, sûreté mise, « arme vide, en sécurité ».</li>
+    <li><b>Transport réglementaire</b> <span class="elim">Éliminatoire</span> : arme vide avant la mise en étui, munitions à part, sortie de l'étui seulement au poste de tir, canon vers les cibles.</li>
+    <li><b>Tir de précision au fusil</b> : 10 cartouches à 25 m, au moins 9 dans la zone (7 ou 8 = Partiel).</li>
+    <li><b>Maîtrise du recul</b> : 5 tirs en 5 secondes en semi-automatique, groupement serré, jamais en rafale.</li>
+    <li><b>Changement de chargeur et incident de tir</b>, chronométré, index toujours hors de la détente pendant les manipulations.</li>
+    <li><b>Tir depuis un abri</b>, en s'exposant le moins possible et en annonçant ses actions : « rechargement », « incident », « terminé ».</li>
+    <li><b>Identification de cible</b> <span class="elim">Éliminatoire</span> : cibles « menace » et « civil » mélangées. Toucher une seule cible « civil » entraîne le refus.</li></ol></section>
 </div>`;
 
 /* ---------- onglet Civils : réussites PPA et numéros de série ---------- */
@@ -4285,10 +4380,11 @@ buildExam("ppal");
   const root=$("#v-ppal"),head=root.querySelector(".view-head");
   const exam=el("div",{id:"ppal-exam"});[...root.children].filter(c=>c!==head).forEach(c=>exam.append(c));
   const tabs=el("div",{class:"filters",id:"ppal-tabs",role:"group","aria-label":"Partie du PPA armes lourdes",style:"margin:0 0 14px"},
-    [["exam","Questionnaire et pratique"],["hist","Historique"]].map(([t,l])=>el("button",{class:"chip",type:"button","data-t":t,"aria-pressed":String(t==="exam"),onclick:()=>setPpalTab(t)},l)));
-  const ro=el("div",{class:"notice",id:"ppal-ro",hidden:true},"L'historique est ouvert à tous les agents. Seuls les agents avec le rôle « Test PPA », les administrateurs et le propriétaire font passer l'examen.");
+    [["exam","Questionnaire et pratique"],["cours","Cours"],["hist","Historique"]].map(([t,l])=>el("button",{class:"chip",type:"button","data-t":t,"aria-pressed":String(t==="exam"),onclick:()=>setPpalTab(t)},l)));
+  const ro=el("div",{class:"notice",id:"ppal-ro",hidden:true},"Le cours et l'historique sont ouverts à tous les agents. Seuls les agents avec le rôle « Test PPA », les administrateurs et le propriétaire font passer l'examen.");
+  const cours=el("div",{id:"ppal-cours",hidden:true});cours.innerHTML=PPAL_COURS;
   const hist=el("div",{id:"ppal-hist",hidden:true},el("div",{class:"grid",id:"ppal-hist-list"}));
-  root.append(tabs,ro,exam,hist);
+  root.append(tabs,ro,exam,cours,hist);
   const ag=el("select",{id:"ppal-agent","aria-label":"Lier à un agent (facultatif)"});
   ag.addEventListener("change",()=>{ppalSavedKey="";if(ag.value){const a=agents.find(x=>x.id===ag.value);if(a){$("#ppal-f-name").value=a.name;sessField("ppal","name",a.name)}}renderPpalExtras()});
   $("#ppal-f-name").addEventListener("input",()=>renderPpalExtras());
