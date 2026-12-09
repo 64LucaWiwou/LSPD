@@ -134,8 +134,12 @@ service cloud.firestore {
         okDate(request.resource.data);
       allow update: if (!changed().hasAny(['name']) || (str(request.resource.data.name, 60) && request.resource.data.name.size() > 0)) &&
         (!changed().hasAny(['matricule']) || request.resource.data.matricule == null || str(request.resource.data.matricule, 20)) &&
+        (!changed().hasAny(['phone']) || str(request.resource.data.phone, 20)) &&
+        (!changed().hasAny(['dna']) || str(request.resource.data.dna, 40)) &&
         okDate(request.resource.data) &&
         (can('admin') ||
+          // l'agent lui-même : son téléphone et son ADN
+          (active() && myAgent() == id && changed().hasOnly(['phone', 'dna'])) ||
           // rôle « Formateur » : inscriptions et progression en formation de n'importe quel agent
           (can('formateur') && changed().hasOnly(['formations'])) ||
           (can('edit') && !changed().hasAny(['grade', 'lastPromotion', 'formations'])) ||
@@ -212,7 +216,8 @@ service cloud.firestore {
           // chaque agent peut déclarer ses propres armes (fiche « agent-<son id> »)
           (active() && myAgent() != null && id == 'agent-' + myAgent())) &&
         str(request.resource.data.name, 60) &&
-        request.resource.data.weapons is list && request.resource.data.weapons.size() <= 50;
+        request.resource.data.weapons is list && request.resource.data.weapons.size() <= 50 &&
+        str(request.resource.data.get('phone', ''), 20) && str(request.resource.data.get('dna', ''), 40);
       allow delete: if can('ppa');
     }
 

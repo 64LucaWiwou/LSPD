@@ -1361,3 +1361,10 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
 .dsp-rk{margin-left:6px;font-size:.68rem;padding:1px 6px;border-radius:999px;background:rgba(143,199,255,.15);color:#a9d4ff;vertical-align:middle}
 .dsp-off{display:flex;gap:6px;align-items:center;font-size:.85rem;cursor:pointer}
 .dsp-offs{opacity:.9}
+/* identité : téléphone et ADN */
+.id-box{display:flex;flex-direction:column;gap:6px;padding:8px 14px}
+.id-row{display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center}
+.id-l{font-size:.85rem;color:var(--muted,#9aa3b2)}
+.id-v{word-break:break-all}
+.id-box .small{align-self:flex-start}
+.dt-sec .id-box{padding:4px 0}

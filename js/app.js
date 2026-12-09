@@ -697,6 +697,36 @@ $("#dt-close").addEventListener("click",closeAgent);
 $("#detail").addEventListener("click",ev=>{if(ev.target===ev.currentTarget)closeAgent()});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&detail)closeAgent()});
 
+/* ---------- identité : téléphone et ADN (agents et civils) ---------- */
+// bloc réutilisable : affichage pour tous, champs modifiables pour ceux qui en ont le droit
+function idBox(cur,canEdit,save,key,state){
+  const ph=cur.phone||"",dn=cur.dna||"";
+  if(!canEdit)return el("div",{class:"id-box ro"},
+    el("div",{class:"id-row"},el("span",{class:"id-l"},"📞 Téléphone"),el("b",{class:"id-v"},ph||"—")),
+    el("div",{class:"id-row"},el("span",{class:"id-l"},"🧬 ADN"),el("code",{class:"id-v"},dn||"—")));
+  const ip=el("input",{id:"idp-"+key,type:"tel",maxlength:"20",placeholder:"ex. 555-0142",autocomplete:"off","aria-label":"Numéro de téléphone"});
+  ip.value=state.phone!=null?state.phone:ph;ip.addEventListener("input",()=>{state.phone=ip.value});
+  const idn=el("input",{id:"idd-"+key,maxlength:"40",placeholder:"Code ADN",autocomplete:"off","aria-label":"Code ADN",style:"font-family:var(--f-mono)"});
+  idn.value=state.dna!=null?state.dna:dn;idn.addEventListener("input",()=>{state.dna=idn.value});
+  const go=()=>{const np=(state.phone!=null?state.phone:ph).trim().slice(0,20),nd=(state.dna!=null?state.dna:dn).trim().slice(0,40);
+    if(np===ph&&nd===dn){toast("Aucun changement : téléphone et ADN déjà à jour.");return}
+    save(np,nd).then(ok=>{if(ok!==false){state.phone=null;state.dna=null}})};
+  [ip,idn].forEach(i=>i.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();go()}}));
+  return el("div",{class:"id-box"},
+    el("div",{class:"id-row"},el("label",{class:"id-l",for:ip.id},"📞 Téléphone"),ip),
+    el("div",{class:"id-row"},el("label",{class:"id-l",for:idn.id},"🧬 ADN"),idn),
+    el("button",{type:"button",class:"small",onclick:go},"Enregistrer"));
+}
+const canEditIdentity=a=>perm("edit")||(me&&me.agentId===a.id);
+async function setAgentIdentity(a,phone,dna){
+  if(!canEditIdentity(a))return false;
+  try{await db.doc("agents/"+a.id).update({phone,dna});toast("Téléphone et ADN enregistrés pour "+a.name);audit("Identité modifiée",a.name);return true}catch(e){fail(e);return false}
+}
+async function setCivilIdentity(r,phone,dna){
+  if(!perm("ppa"))return false;
+  const c=civils[r.doc]||{};
+  try{await db.doc("civils/"+r.doc).set({name:c.name||r.name,weapons:Array.isArray(c.weapons)?c.weapons:[],phone,dna});toast("Téléphone et ADN enregistrés pour "+r.name);audit("Identité modifiée",r.name+" (civil)");return true}catch(e){fail(e);return false}
+}
 function agentDetail(a,ctx,f){
   const full=perm("edit"),canWrite=full||supOf(a),s=st(ctx+a.id);
   const wrap=el("div",{class:"dt"});
@@ -718,6 +748,9 @@ function agentDetail(a,ctx,f){
   // deux colonnes sur grand écran : progression à gauche, historique à droite
   const colA=el("div",{class:"dt-col"}),colB=el("div",{class:"dt-col"});
   wrap.append(el("div",{class:"dt-cols"},colA,colB));
+  // identité
+  colA.append(el("section",{class:"dt-sec"},el("h4",{class:"dt-h"},"Identité"),
+    idBox(a,canEditIdentity(a),(p,d)=>setAgentIdentity(a,p,d),ctx+a.id,s.idn||(s.idn={phone:null,dna:null}))));
 
   // progression de grade
   const crits=critOf(a.grade);const acq=a.acquired||{};const g=GRADES[gIdx(a.grade)];
@@ -2109,6 +2142,8 @@ function weaponNameInput(id,state){
   if(state.model!==DOA_W)return null;
   const i=el("input",{id,placeholder:"Nom de l'arme",maxlength:"40",autocomplete:"off","aria-label":"Nom de l'arme DOA"});i.value=state.wname||"";i.addEventListener("input",()=>{state.wname=i.value});return i;
 }
+// garde le téléphone et l'ADN quand on réécrit la fiche d'armes
+const civKeep=k=>{const c=civils[k]||{},o={};if(c.phone)o.phone=c.phone;if(c.dna)o.dna=c.dna;return o};
 async function addCivilWeapon(name,serial,model,docId,wname){
   if(!CIV_WEAPONS.includes(model)&&model!==DOA_W){toast("Choisis le type d'arme dans la liste.");return false}
   wname=String(wname||"").trim().slice(0,40);
@@ -2116,12 +2151,12 @@ async function addCivilWeapon(name,serial,model,docId,wname){
   const k=docId||civKey(name),cur=civils[k]&&Array.isArray(civils[k].weapons)?civils[k].weapons:[];
   if(cur.some(x=>String(x.serial).toLowerCase()===serial.toLowerCase())){toast("Ce numéro de série est déjà enregistré pour "+name+".");return false}
   const w={id:"w"+Date.now().toString(36),serial,model:model||"",date:today(),by:me.name||me.id};if(model===DOA_W)w.wname=wname;
-  await db.doc("civils/"+k).set({name,weapons:[...cur,w]});
+  await db.doc("civils/"+k).set({...civKeep(k),name,weapons:[...cur,w]});
   toast("Arme enregistrée pour "+name);audit("Arme enregistrée",name+" · n° "+serial+" ("+wLabel(w)+")");return true;
 }
 async function delCivilWeapon(name,wid,docId){
   const k=docId||civKey(name),cur=(civils[k]&&civils[k].weapons)||[];
-  try{const w=cur.find(x=>x.id===wid);await db.doc("civils/"+k).set({name,weapons:cur.filter(x=>x.id!==wid)});toast("Numéro de série retiré");audit("Numéro de série retiré",name+(w?" · "+w.serial:""))}catch(e){fail(e)}
+  try{const w=cur.find(x=>x.id===wid);await db.doc("civils/"+k).set({...civKeep(k),name,weapons:cur.filter(x=>x.id!==wid)});toast("Numéro de série retiré");audit("Numéro de série retiré",name+(w?" · "+w.serial:""))}catch(e){fail(e)}
 }
 // une ligne = une personne dans une catégorie : « civil » (rangée par nom) ou « agent » du LSPD (rangée par fiche)
 const ppaCivil=p=>!p.agentId||p.alsoCivil===true;
@@ -2258,6 +2293,8 @@ function renderCivils(){
           u.ppaArm?el("span",{class:"sup-line"},"Enregistrer un PPA réussi pour "+r.name+" sans repasser le test ?"):null,
           el("button",{type:"button",class:"small"+(u.ppaArm?" primary":""),onclick:()=>addManualPpa(r,u)},u.ppaArm?"Oui, valider le PPA":"✓ Ajouter un PPA valide"),
           u.ppaArm?el("button",{type:"button",class:"small",onclick:()=>{u.ppaArm=false;renderCivils()}},"Annuler"):null):null,
+        isAg&&ag?idBox(ag,canEditIdentity(ag),(p,d)=>setAgentIdentity(ag,p,d),"cv"+ag.id,u.idn||(u.idn={phone:null,dna:null}))
+          :idBox(civils[r.doc]||{},perm("ppa"),(p,d)=>setCivilIdentity(r,p,d),"cc"+r.k.replace(/[^a-z0-9-]/gi,"_"),u.idn||(u.idn={phone:null,dna:null})),
         el("div",{class:"checks-head",style:"padding:4px 14px 0;margin:0"},"Armes ("+ws.length+")"));
       if(!ws.length)card.append(el("p",{class:"empty-entries"},"Aucun numéro de série enregistré."));
       else card.append(el("ul",{class:"entries"},ws.map(w=>el("li",{class:"entry serial"},el("span",{class:"tag"},"N° série"),
