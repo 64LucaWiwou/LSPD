@@ -43,3 +43,12 @@ try {
     if (pb.length) bad.push(" - " + (a.name || d.id) + " [" + a.grade + "] : " + pb.join(", ")); });
   console.log("Fiches qui bloquent toute modification : " + (bad.length ? "\n" + bad.join("\n") : "aucune"));
 } catch (e) { console.log("Diagnostic compte impossible : " + (e.code || e.message)); }
+
+// comptes propriétaire / copropriétaires (sans données sensibles)
+try {
+  const accs = (await db.collection("accounts").get()).docs.map(d => ({ id: d.id, ...d.data() }));
+  accs.filter(a => a.owner || a.coowner || a.uid === "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2" || /luca/i.test(a.id)).forEach(a =>
+    console.log("Compte " + a.id + " : owner=" + !!a.owner + " coowner=" + !!a.coowner + " uid propriétaire=" + (a.uid === "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2") + " désactivé=" + !!a.disabled));
+  const lg = (await db.doc("logins/lucawiwou64").get()).data();
+  console.log("Identifiant lucawiwou64 : " + (lg ? "existe" : "absent"));
+} catch (e) { console.log("Diag comptes impossible " + (e.code || e.message)); }
