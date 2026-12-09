@@ -3461,10 +3461,10 @@ function evalPanel(fd){
         el("p",{class:"qcm-text"},el("b",{},"Question "+(i+1)+" : "),c.label),
         el("p",{class:"qcm-ans"},el("span",{},"Réponse attendue : "),c.answer),
         el("div",{class:"eval-pts",role:"group","aria-label":"Question "+(i+1)},QCM_MARKS.map(([v,l])=>el("button",{type:"button",class:"chip qcm-"+String(v).replace(".",""),"aria-pressed":String(evalDraft.scores[c.id]===v),
-          onclick:()=>{evalDraft.scores[c.id]=v;renderShell()}},l))))]}).flat().filter(Boolean)
+          onclick:()=>{if(evalDraft.scores[c.id]===v)delete evalDraft.scores[c.id];else evalDraft.scores[c.id]=v;renderShell()}},l))))]}).flat().filter(Boolean)
     :EVAL_CRIT.map(c=>el("div",{class:"eval-row"},el("span",{class:"eval-lbl"},c.label),
       el("div",{class:"eval-pts",role:"group","aria-label":c.label},Array.from({length:EVAL_MAX+1},(_,i)=>el("button",{type:"button",class:"chip","aria-pressed":String(evalDraft.scores[c.id]===i),
-        onclick:()=>{evalDraft.scores[c.id]=i;renderShell()}},String(i))))));
+        onclick:()=>{if(evalDraft.scores[c.id]===i)delete evalDraft.scores[c.id];else evalDraft.scores[c.id]=i;renderShell()}},String(i))))));
     const tot=evalTotal(evalDraft.scores),done=EVAL_CRIT.every(c=>typeof evalDraft.scores[c.id]==="number");
     const ta=el("textarea",{id:"ev-note",rows:"3",maxlength:"1000",placeholder:"Remarques (facultatif) : points forts, points à revoir…"});ta.value=evalDraft.note;
     ta.addEventListener("input",()=>{evalDraft.note=ta.value});
