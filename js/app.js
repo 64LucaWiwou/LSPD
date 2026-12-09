@@ -3321,15 +3321,29 @@ function renderFeedback(){
 let contracts=[],ctrMode=null,ctrUnsub=null,ctrEdit=null,ctrOpen={},ctrDelArm=null,ctrQ="",ctrF="all";
 const ctrAdmin=()=>!!me&&(isOwner||perm("admin"));
 const CTR_STATUS={actif:"Actif",attente:"En préparation",suspendu:"Suspendu",termine:"Terminé"};
-/* ---------- fiche d'évaluation théorique (SWAT) ---------- */
-const EVAL_CRIT=[
-  {id:"missions",label:"Connaissance des missions du SWAT"},
-  {id:"hierarchie",label:"Compréhension de la hiérarchie"},
-  {id:"procedures",label:"Connaissance des procédures"},
-  {id:"comportement",label:"Raisonnement et comportement"},
+/* ---------- fiches d'évaluation (SWAT) : théorique, physique, sur terrain ---------- */
+const EVAL_KINDS=[
+  {id:"theorique",label:"Théorique",title:"Fiche d'évaluation théorique",crit:[
+    {id:"missions",label:"Connaissance des missions du SWAT"},
+    {id:"hierarchie",label:"Compréhension de la hiérarchie"},
+    {id:"procedures",label:"Connaissance des procédures"},
+    {id:"comportement",label:"Raisonnement et comportement"}]},
+  {id:"physique",label:"Physique",title:"Fiche d'évaluation du test physique",crit:[
+    {id:"endurance",label:"Endurance"},
+    {id:"agilite",label:"Rapidité et agilité"},
+    {id:"tir",label:"Tir et maniement des armes"},
+    {id:"stress",label:"Gestion du stress et de l'effort"}]},
+  {id:"terrain",label:"Sur terrain",title:"Fiche d'évaluation du test sur terrain",crit:[
+    {id:"placement",label:"Progression tactique et placement"},
+    {id:"communication",label:"Communication radio et en équipe"},
+    {id:"interventions",label:"Respect des procédures d'intervention"},
+    {id:"decision",label:"Prise de décision et sang-froid"}]},
 ];
-const EVAL_MAX=5,EVAL_TOTAL=EVAL_CRIT.length*EVAL_MAX;
-let evals=[],evalMode=null,evalUnsub=null,evalDraft={agent:"",scores:{},note:""},evalBusy=false,evalFilter="";
+const evalKind=k=>EVAL_KINDS.find(x=>x.id===(k||"theorique"))||EVAL_KINDS[0];
+const EVAL_MAX=5,EVAL_TOTAL=4*EVAL_MAX;
+let EVAL_CRIT=EVAL_KINDS[0].crit;
+let evals=[],evalMode=null,evalUnsub=null,evalDraft={agent:"",scores:{},note:""},evalBusy=false,evalFilter="",evalTab="theorique";
+const evalDrafts={};
 // évaluateurs : formateurs, administrateurs, et le Lead / Co-Lead de l'unité
 const evalLeadOf=f=>{if(!me||!me.agentId)return false;const a=agents.find(x=>x.id===me.agentId);return["lead","colead"].includes(fRoleOf(a,f))};
 const canEval=f=>canTrain()||evalLeadOf(f);
@@ -3346,7 +3360,7 @@ function syncEvalListener(){
     :want.startsWith("f:")?db.where("evals","formation",want.slice(2)).onSnapshot(cb,e=>console.error(e))
     :db.where("evals","agentId",want.slice(2)).onSnapshot(cb,e=>console.error(e));
 }
-const evalTotal=sc=>EVAL_CRIT.reduce((t,c)=>t+(Number(sc[c.id])||0),0);
+const evalTotal=(sc,crit=EVAL_CRIT)=>crit.reduce((t,c)=>t+(Number(sc[c.id])||0),0);
 async function saveEval(fd){
   if(evalBusy||!canEval(fd.id))return;
   const a=agents.find(x=>x.id===evalDraft.agent);
@@ -3357,35 +3371,41 @@ async function saveEval(fd){
   const total=evalTotal(scores),note=String(evalDraft.note||"").trim().slice(0,1000);
   evalBusy=true;renderShell();
   try{
-    await db.collection("evals").add({formation:fd.id,agentId:a.id,agentName:a.name,scores,total,note,by:me.id,byName:me.name||me.id,createdAt:Date.now()});
-    audit("Évaluation théorique",a.name+" · "+fd.label+" · "+total+"/"+EVAL_TOTAL);
-    notify(a.id,"Nouvelle évaluation théorique "+fd.label+" : "+total+"/"+EVAL_TOTAL+".",a.id);
+    const K=evalKind(evalTab);
+    await db.collection("evals").add({formation:fd.id,kind:K.id,agentId:a.id,agentName:a.name,scores,total,note,by:me.id,byName:me.name||me.id,createdAt:Date.now()});
+    audit("Évaluation "+K.label.toLowerCase(),a.name+" · "+fd.label+" · "+total+"/"+EVAL_TOTAL);
+    notify(a.id,"Nouvelle évaluation ("+K.label.toLowerCase()+") "+fd.label+" : "+total+"/"+EVAL_TOTAL+".",a.id);
     toast("Évaluation enregistrée : "+a.name+" — "+total+"/"+EVAL_TOTAL);
-    evalDraft={agent:"",scores:{},note:""};evalFilter=a.id;
+    evalDraft=evalDrafts[evalTab]={agent:"",scores:{},note:""};evalFilter=a.id;
   }catch(e){fail(e)}
   evalBusy=false;renderShell();
 }
 function evalCard(ev,canDel){
-  const t=Number(ev.total)||0;
+  const t=Number(ev.total)||0;const EVAL_CRIT=evalKind(ev.kind).crit;
   return el("article",{class:"panel eval-card"},
     el("div",{class:"eval-top"},
-      el("div",{},el("b",{class:"eval-name"},ev.agentName||"Agent"),
+      el("div",{},el("b",{class:"eval-name"},ev.agentName||"Agent"),el("span",{class:"eval-kind"},evalKind(ev.kind).label),
         el("small",{class:"sup-line"},"Évalué le "+new Date(ev.createdAt||0).toLocaleDateString("fr-BE")+" par "+(ev.byName||ev.by||"?"))),
       el("span",{class:"eval-total"+(t>=EVAL_TOTAL*.75?" good":t>=EVAL_TOTAL/2?" mid":" low")},t+" / "+EVAL_TOTAL)),
     el("ul",{class:"eval-lines"},EVAL_CRIT.map(c=>{const v=Number((ev.scores||{})[c.id])||0;
       return el("li",{},el("span",{},c.label),el("span",{class:"eval-bar","aria-hidden":"true"},el("i",{style:"width:"+(v/EVAL_MAX*100)+"%"})),el("b",{},v+" / "+EVAL_MAX))})),
     ev.note?el("p",{class:"eval-note"},ev.note):null,
-    canDel?el("div",{class:"eval-actions"},el("button",{type:"button",class:"ghost danger",onclick:()=>undoable("Évaluation supprimée",ev.id,async()=>{await db.doc("evals/"+ev.id).delete();audit("Évaluation théorique supprimée",(ev.agentName||"")+" · "+ev.total+"/"+EVAL_TOTAL)})},"Supprimer")):null);
+    canDel?el("div",{class:"eval-actions"},el("button",{type:"button",class:"ghost danger",onclick:()=>undoable("Évaluation supprimée",ev.id,async()=>{await db.doc("evals/"+ev.id).delete();audit("Évaluation supprimée",(ev.agentName||"")+" · "+ev.total+"/"+EVAL_TOTAL)})},"Supprimer")):null);
 }
 function evalPanel(fd){
   if(!fd||!isSwat(fd.id)||!me)return null;
   const ok=canEval(fd.id);
   const mineOnly=!ok;
-  const list=evals.filter(notDel).filter(e=>e.formation===fd.id&&(mineOnly?e.agentId===me.agentId:(!evalFilter||e.agentId===evalFilter)));
-  if(mineOnly&&!list.length)return null;
+  const K=evalKind(evalTab);EVAL_CRIT=K.crit;
+  evalDraft=evalDrafts[K.id]||(evalDrafts[K.id]={agent:evalDraft.agent||"",scores:{},note:""});
+  const all=evals.filter(notDel).filter(e=>e.formation===fd.id&&(mineOnly?e.agentId===me.agentId:true));
+  if(mineOnly&&!all.length)return null;
+  const list=all.filter(e=>(e.kind||"theorique")===K.id&&(mineOnly||!evalFilter||e.agentId===evalFilter));
   const box=el("section",{class:"panel eval-panel"},
-    el("h3",{},mineOnly?"Mes évaluations théoriques":"Fiche d'évaluation théorique"),
-    el("p",{class:"sup-line"},EVAL_CRIT.length+" critères notés sur "+EVAL_MAX+" points, total sur "+EVAL_TOTAL+"."+(ok?" Réservé aux formateurs et au Lead / Co-Lead "+fd.label+" ; l'agent évalué voit ses résultats.":"")));
+    el("h3",{},mineOnly?"Mes évaluations":"Fiches d'évaluation"),
+    el("div",{class:"filters",role:"group","aria-label":"Type d'évaluation",style:"margin:8px 0"},EVAL_KINDS.map(k=>{const n=all.filter(e=>(e.kind||"theorique")===k.id).length;
+      return el("button",{type:"button",class:"chip","aria-pressed":String(k.id===K.id),onclick:()=>{evalTab=k.id;renderShell()}},k.label+(n?" · "+n:""))})),
+    el("p",{class:"sup-line"},K.title+" : "+EVAL_CRIT.length+" critères notés sur "+EVAL_MAX+" points, total sur "+EVAL_TOTAL+"."+(ok?" Réservé aux formateurs et au Lead / Co-Lead "+fd.label+" ; l'agent évalué voit ses résultats.":"")));
   if(ok){
     const inF=agents.filter(a=>(a.formations||{})[fd.id]).sort((x,y)=>String(x.name).localeCompare(y.name));
     const sa=el("select",{id:"ev-agent","aria-label":"Agent évalué"},el("option",{value:""},"— Agent évalué —"),inF.map(a=>el("option",{value:a.id,selected:a.id===evalDraft.agent},a.name)));
@@ -3399,9 +3419,9 @@ function evalPanel(fd){
     box.append(el("form",{class:"eval-form",onsubmit:ev=>{ev.preventDefault();saveEval(fd)}},
       sa,...rows,ta,
       el("div",{class:"eval-foot"},el("span",{class:"eval-sum"},"Total : ",el("b",{},(done?tot:tot+" (incomplet)")+" / "+EVAL_TOTAL)),
-        el("button",{type:"submit",class:"primary",disabled:evalBusy},evalBusy?"Enregistrement…":"Enregistrer l'évaluation"))));
+        el("button",{type:"submit",class:"primary",disabled:evalBusy},evalBusy?"Enregistrement…":"Enregistrer l'évaluation "+K.label.toLowerCase()))));
     const fs=el("select",{"aria-label":"Filtrer les évaluations"},el("option",{value:""},"Tous les agents"),
-      inF.filter(a=>evals.some(e=>e.formation===fd.id&&e.agentId===a.id)).map(a=>el("option",{value:a.id,selected:a.id===evalFilter},a.name)));
+      inF.filter(a=>all.some(e=>e.agentId===a.id)).map(a=>el("option",{value:a.id,selected:a.id===evalFilter},a.name)));
     fs.addEventListener("change",()=>{evalFilter=fs.value;renderShell()});
     box.append(el("div",{class:"eval-head"},el("h4",{},"Évaluations enregistrées"),fs));
   }

@@ -1273,3 +1273,4 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
 .eval-bar i{display:block;height:100%;background:var(--gold,#e0b44a)}
 .eval-note{margin:0;white-space:pre-wrap;opacity:.9}
 .eval-actions{display:flex;justify-content:flex-end}
+.eval-kind{display:inline-block;margin-left:8px;font-size:.75em;padding:1px 8px;border-radius:999px;background:rgba(224,180,74,.14);color:#f3cf7a;vertical-align:middle}

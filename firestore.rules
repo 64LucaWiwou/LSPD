@@ -367,25 +367,32 @@ service cloud.firestore {
       allow delete: if can('edit') || can('admin') || (active() && resource.data.by == myLogin());
     }
 
-    // ---------- fiches d'évaluation théorique (SWAT) : formateurs, Lead et Co-Lead de l'unité ; l'agent voit les siennes ----------
+    // ---------- fiches d'évaluation SWAT (théorique, physique, sur terrain) : formateurs, Lead et Co-Lead de l'unité ; l'agent voit les siennes ----------
     function evaluator(f) {
       return can('formateur') || (active() && myAgent() != null && exists(/databases/$(database)/documents/agents/$(myAgent())) &&
         get(/databases/$(database)/documents/agents/$(myAgent())).data.get('formations', {}).get(f, {}).get('role', '') in ['lead', 'colead']);
     }
     function okScore(v) { return v is number && v >= 0 && v <= 5; }
+    // critères de chaque type de fiche (4 critères sur 5 points, total sur 20)
+    function evalKeys(k) {
+      return k == 'physique' ? ['endurance', 'agilite', 'tir', 'stress']
+        : k == 'terrain' ? ['placement', 'communication', 'interventions', 'decision']
+        : ['missions', 'hierarchie', 'procedures', 'comportement'];
+    }
+    function okScores(d) {
+      let k = evalKeys(d.get('kind', 'theorique'));
+      return d.scores is map && d.scores.keys().hasOnly(k) && d.scores.size() == 4 &&
+        okScore(d.scores[k[0]]) && okScore(d.scores[k[1]]) && okScore(d.scores[k[2]]) && okScore(d.scores[k[3]]) &&
+        d.total == d.scores[k[0]] + d.scores[k[1]] + d.scores[k[2]] + d.scores[k[3]];
+    }
     match /evals/{id} {
       allow read: if can('formateur') || evaluator(resource.data.formation) || (active() && resource.data.agentId == myAgent());
       allow create: if evaluator(request.resource.data.formation) &&
-        request.resource.data.keys().hasOnly(['formation', 'agentId', 'agentName', 'scores', 'total', 'note', 'by', 'byName', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['formation', 'kind', 'agentId', 'agentName', 'scores', 'total', 'note', 'by', 'byName', 'createdAt']) &&
+        request.resource.data.get('kind', 'theorique') in ['theorique', 'physique', 'terrain'] &&
         str(request.resource.data.formation, 40) && request.resource.data.agentId is string &&
         exists(/databases/$(database)/documents/agents/$(request.resource.data.agentId)) &&
-        str(request.resource.data.agentName, 60) && request.resource.data.scores is map &&
-        request.resource.data.scores.keys().hasOnly(['missions', 'hierarchie', 'procedures', 'comportement']) &&
-        request.resource.data.scores.size() == 4 &&
-        okScore(request.resource.data.scores.missions) && okScore(request.resource.data.scores.hierarchie) &&
-        okScore(request.resource.data.scores.procedures) && okScore(request.resource.data.scores.comportement) &&
-        request.resource.data.total == request.resource.data.scores.missions + request.resource.data.scores.hierarchie +
-          request.resource.data.scores.procedures + request.resource.data.scores.comportement &&
+        str(request.resource.data.agentName, 60) && okScores(request.resource.data) &&
         str(request.resource.data.get('note', ''), 1000) && str(request.resource.data.byName, 60) &&
         (isOwner() || request.resource.data.by == myLogin()) && request.resource.data.createdAt is number;
       allow update: if false;
