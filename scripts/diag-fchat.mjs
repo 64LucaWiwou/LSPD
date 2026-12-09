@@ -17,3 +17,11 @@ const audit = await db.collection("audit").orderBy("at", "desc").limit(400).get(
 const keep = audit.docs.map(d => d.data()).filter(a => /formation|Gestion partagée|Salon|Bulletin/i.test(a.action || ""));
 console.log("Derniers événements liés aux formations (journal) :");
 keep.slice(0, 25).forEach(a => console.log(" - " + (a.at && a.at.toDate ? a.at.toDate().toLocaleString("fr-BE", { timeZone: "Europe/Brussels" }) : "") + " · " + a.action + " · " + String(a.target || "").slice(0, 60)));
+// règles Firestore actuellement publiées (lecture seule) : quelles parties récentes sont en place ?
+try {
+  const rs = await admin.securityRules().getFirestoreRuleset();
+  const src = (rs.source || []).map(f => f.content).join("\n");
+  console.log("Règles publiées le " + rs.createTime);
+  [["Formateur (agents)", "can('formateur') && changed().hasOnly(['formations'])"], ["Fiches d'évaluation SWAT", "match /evals/"], ["Questionnaire SWAT", "function okQcm"], ["PPA armes lourdes", "match /ppal/"]]
+    .forEach(([l, k]) => console.log(" - " + l + " : " + (src.includes(k) ? "OK" : "ABSENT")));
+} catch (e) { console.log("Lecture des règles impossible : " + (e.code || e.message)); }
