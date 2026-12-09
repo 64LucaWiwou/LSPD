@@ -2890,17 +2890,49 @@ async function joinUnit(id,unitId){
   await dutySet(id,{unit:unitId,at:(dutyOf(id)||{}).at||Date.now()},u?agentName(id)+" rejoint "+u.call:null);
 }
 async function newUnit(id,type){await dutySet(id,{unit:newUnitId(type),at:(dutyOf(id)||{}).at||Date.now()})}
-// répartition automatique des agents en service sans unité : binômes (Adam), le plus gradé avec le moins gradé ; s'il en reste un, Lincoln
+// répartition automatique des agents en service sans unité :
+// 1. priorité aux agents qui ont un rookie à leur charge : ils partent en binôme (Adam) avec leur rookie ;
+// 2. les autres rookies vont chacun avec un agent confirmé, en commençant par les plus gradés : jamais deux rookies ensemble ;
+// 3. les agents restants forment des binômes équilibrés (le plus gradé avec le moins gradé) ;
+// 4. s'il reste un agent seul : Lincoln s'il est confirmé ; un rookie seul rejoint plutôt un binôme (Tango).
+function planDispatch(){
+  const free=duty.filter(d=>!d.unit||!unitType(d.unit)).map(d=>agents.find(a=>a.id===d.id)).filter(Boolean);
+  const isRk=a=>a.grade==="rookie";
+  const byGrade=(x,y)=>gradeRank(y)-gradeRank(x)||String(x.name).localeCompare(y.name);
+  let rookies=free.filter(isRk),pros=free.filter(a=>!isRk(a)).sort(byGrade);
+  const groups=[];
+  const take=(list,a)=>{const i=list.indexOf(a);if(i>=0)list.splice(i,1)};
+  // 1. tuteur + son rookie
+  for(const sup of [...pros]){
+    const mine=rookies.filter(r=>r.supervisor===sup.id);
+    if(!mine.length)continue;
+    const r=mine[0];take(rookies,r);take(pros,sup);groups.push({type:"adam",mem:[sup,r],why:"tuteur"});
+  }
+  // 2. autres rookies : chacun avec un agent confirmé libre (du plus gradé au moins gradé)
+  rookies.sort(byGrade);
+  for(const r of [...rookies]){if(!pros.length)break;const p=pros.shift();take(rookies,r);groups.push({type:"adam",mem:[p,r],why:"encadrement"})}
+  // 3. binômes équilibrés
+  while(pros.length>=2){const hi=pros.shift(),lo=pros.pop();groups.push({type:"adam",mem:[hi,lo],why:"équilibre"})}
+  // 4. restes : un confirmé seul part en Lincoln ; un rookie seul complète un binôme qui n'a pas encore de rookie (sinon le moins chargé)
+  if(pros.length)groups.push({type:"lincoln",mem:[pros.shift()],why:"seul"});
+  for(const r of rookies){
+    const load=g=>g.mem.filter(isRk).length;
+    const target=groups.filter(g=>g.type==="adam"&&g.mem.length<3).sort((x,y)=>load(x)-load(y)||gradeRank(y.mem[0])-gradeRank(x.mem[0]))[0];
+    if(target){target.mem.push(r);target.type="tango"}
+    else groups.push({type:"lincoln",mem:[r],why:"aucun encadrant libre"});
+  }
+  return groups;
+}
 async function autoDispatch(){
   if(!canDispatch())return;
-  const free=duty.filter(d=>!d.unit||!unitType(d.unit)).map(d=>agents.find(a=>a.id===d.id)).filter(Boolean).sort((a,b)=>gradeRank(b)-gradeRank(a));
-  if(!free.length){toast("Tous les agents en service ont déjà une unité.");return}
+  const groups=planDispatch();
+  if(!groups.length){toast("Tous les agents en service ont déjà une unité.");return}
   try{
-    while(free.length>=2){const hi=free.shift(),lo=free.pop(),u=newUnitId("adam");
-      await db.doc("duty/"+hi.id).set({on:true,unit:u,at:(dutyOf(hi.id)||{}).at||Date.now(),by:me.name||me.id});
-      await db.doc("duty/"+lo.id).set({on:true,unit:u,at:(dutyOf(lo.id)||{}).at||Date.now(),by:me.name||me.id})}
-    if(free.length){const a=free[0];await db.doc("duty/"+a.id).set({on:true,unit:newUnitId("lincoln"),at:(dutyOf(a.id)||{}).at||Date.now(),by:me.name||me.id})}
-    toast("Répartition faite");audit("Dispatch : répartition automatique","")
+    for(const g of groups){const u=newUnitId(g.type);
+      for(const a of g.mem)await db.doc("duty/"+a.id).set({on:true,unit:u,at:(dutyOf(a.id)||{}).at||Date.now(),by:me.name||me.id})}
+    const tut=groups.filter(g=>g.why==="tuteur").length,alone=groups.filter(g=>g.why==="aucun encadrant libre").length;
+    toast("Répartition faite : "+plural(groups.length,"unité")+(tut?" · "+tut+" tuteur"+(tut>1?"s":"")+" avec leur rookie":"")+(alone?" · ⚠ "+alone+" rookie sans encadrant":""));
+    audit("Dispatch : répartition automatique",plural(groups.length,"unité"))
   }catch(e){fail(e)}
 }
 async function clearAll(){
@@ -2963,7 +2995,7 @@ function renderDispatch(){
       const q=normName(dspQ),off=agents.filter(a=>!dutyOf(a.id)&&(!q||normName(a.name+" "+(a.matricule||"")).includes(q))).sort((a,b)=>gradeRank(b)-gradeRank(a)||String(a.name).localeCompare(b.name));
       const qi=el("input",{type:"search",id:"dsp-q",placeholder:"Rechercher un agent…","aria-label":"Rechercher un agent",value:dspQ});qi.addEventListener("input",()=>{dspQ=qi.value;renderDispatch()});
       disp=el("section",{class:"panel dsp-admin"},el("h3",{},"Dispatcheur"),
-        el("p",{class:"sup-line"},"Coche les agents présents, mets-les en service, puis laisse chacun choisir son unité ou utilise la répartition automatique (binômes Adam, le plus gradé avec le moins gradé)."),
+        el("p",{class:"sup-line"},"Coche les agents présents, mets-les en service, puis laisse chacun choisir son unité ou utilise la répartition automatique : chaque tuteur part d'abord avec son rookie, les autres rookies sont encadrés par un agent confirmé (jamais deux rookies ensemble), puis le reste forme des binômes équilibrés."),
         el("div",{class:"acc-row"},qi,el("button",{type:"button",class:"primary small",onclick:addOnDuty},"Mettre en service ("+[...dspPick].filter(x=>x!=="__all").length+")")),
         el("div",{class:"dsp-pick"},off.map(a=>{const c=el("input",{type:"checkbox",checked:dspPick.has(a.id),onchange:ev=>{ev.target.checked?dspPick.add(a.id):dspPick.delete(a.id);renderDispatch()}});
           return el("label",{class:"dsp-pk"},c,el("span",{},a.name),el("small",{},(a.matricule?a.matricule+" · ":"")+((GRADES.find(g=>g.id===a.grade)||{}).label||"")))})),
