@@ -30,18 +30,28 @@ const ids = ["marie", "henri", "bravo", ...formations.map(f => f.id)];
 const rookies = agents.filter(a => a.data.grade === "rookie");
 console.log("Compte " + login + " · " + rookies.length + " rookies testés · formations : " + ids.join(", "));
 const tryW = async (label, fn) => { try { await fn(); return "OK"; } catch (e) { return "REFUSÉ (" + (e.code || e.message).toString().slice(0, 80) + ")"; } };
-for (const r of rookies.slice(0, 1)) {
-  const ref = db.doc("agents/" + r.id);
-  console.log("Sondes sur " + r.data.name + " :");
-  for (const [l, d] of [["discord", { discord: "test" }], ["acquired", { acquired: { test: true } }], ["status", { status: "x" }], ["supervisor", { supervisor: null }]])
-    console.log("   " + l + " : " + await tryW(l, () => ref.set(d, { merge: true })));
-  // détail de l'évaluation des règles (couverture de l'émulateur) pour le bloc des fiches agents
-  try {
-    const cov = await (await fetch("http://127.0.0.1:8080/emulator/v1/projects/demo-lspd:ruleCoverage")).json();
-    const lines = (cov.report || []).filter(x => x.sourcePosition && x.sourcePosition.line >= 120 && x.sourcePosition.line <= 145);
-    lines.forEach(x => console.log("   L" + x.sourcePosition.line + ":" + x.sourcePosition.column + " " + JSON.stringify((x.values || []).map(v => [v.value, v.count]))));
-  } catch (e) { console.log("couverture indisponible " + e.message); }
+// variantes de la règle de mise à jour des fiches, chargées dans l'émulateur une par une
+const base = fs.readFileSync("firestore.rules", "utf8");
+const START = "      allow update: if (!changed().hasAny(['name'])", END = "      allow delete: if can('edit');\n    }";
+const i0 = base.indexOf(START), i1 = base.indexOf(END, i0);
+const variants = [
+  ["originale", null],
+  ["can('edit') seul", "      allow update: if can('edit');\n"],
+  ["active() seul", "      allow update: if active();\n"],
+  ["perms.edit lu directement", "      allow update: if myAccount().get('perms', {}).get('edit', false) == true;\n"],
+  ["edit && changed", "      allow update: if can('edit') && !changed().hasAny(['grade', 'lastPromotion', 'formations']);\n"],
+  ["sans promotes", base.slice(i0, i1).replace("promotes(id) ||", "")],
+  ["okDate seul", "      allow update: if okDate(request.resource.data);\n"],
+];
+const r0 = rookies[0], ref0 = db.doc("agents/" + r0.id);
+for (const [label, rule] of variants) {
+  const txt = rule == null ? base : base.slice(0, i0) + rule + base.slice(i1);
+  const put = await fetch("http://127.0.0.1:8080/emulator/v1/projects/demo-lspd:securityRules", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rules: { files: [{ name: "firestore.rules", content: txt }] } }) });
+  if (!put.ok) { console.log("Variante " + label + " : chargement refusé " + put.status + " " + (await put.text()).slice(0, 200)); continue; }
+  console.log("Variante « " + label + " » : discord " + await tryW("d", () => ref0.set({ discord: "t" + Date.now() }, { merge: true })));
 }
+await fetch("http://127.0.0.1:8080/emulator/v1/projects/demo-lspd:securityRules", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rules: { files: [{ name: "firestore.rules", content: base }] } }) });
+console.log("Champs de la fiche testée : " + Object.keys(r0.data).join(", "));
 for (const r of rookies) {
   const ref = db.doc("agents/" + r.id);
   const res = [];
