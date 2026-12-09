@@ -59,6 +59,7 @@ for (const r of rookies) {
   res.push("module " + f0 + " : " + await tryW("m", () => ref.set({ formations: { [f0]: { acquired: { test: true } } } }, { merge: true })));
   res.push("statut validé " + f0 + " : " + await tryW("s", () => ref.set({ formations: { [f0]: { status: "valide", validatedBy: "x", validatedAt: "2026-12-09" } } }, { merge: true })));
   res.push("critère de grade : " + await tryW("c", () => ref.set({ acquired: { test: true } }, { merge: true })));
+  res.push("promotion officier1 : " + await tryW("p", () => ref.set({ grade: "officier1", status: "x", lastPromotion: "2026-12-09" }, { merge: true })));
   console.log(" - " + (r.data.name || r.id) + " : " + res.join(" · "));
 }
 await env.cleanup();
