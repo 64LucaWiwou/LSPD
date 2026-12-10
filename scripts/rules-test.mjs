@@ -110,8 +110,8 @@ for (const x of allAcc) {
   }
 }
 { // propriétaire principal : attribuer une fiche et réinitialiser un mot de passe
-  for (const own of [allAcc.find(x => x.data.uid === "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2"), ...allAcc.filter(x => x.data.coowner), allAcc.find(x => (x.data.perms || {}).admin && !x.data.coowner && !x.data.owner)]) {
   const tgts = allAcc.filter(x => !x.data.owner && !x.data.coowner && !(x.data.perms || {}).admin && x.data.agentId && x.data.uid); let ti = 0;
+  for (const own of [allAcc.find(x => x.data.uid === "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2"), ...allAcc.filter(x => x.data.coowner), allAcc.find(x => (x.data.perms || {}).admin && !x.data.coowner && !x.data.owner)]) {
   const tgt = tgts[ti++];
   console.log("PROPRIO compte " + (own ? own.id : "introuvable") + " · cible " + (tgt ? tgt.id : "-"));
   if (own && tgt) {
@@ -119,8 +119,8 @@ for (const x of allAcc) {
     const other = agents.find(a => a.id !== tgt.data.agentId);
     console.log("PROPRIO fiche : " + await tryW("o1", () => odb.doc("accounts/" + tgt.id).update({ agentId: other.id })) +
       " · retour : " + await tryW("o2", () => odb.doc("accounts/" + tgt.id).update({ agentId: tgt.data.agentId })) +
-      " · nouveau mot de passe (uid) : " + await tryW("o3", () => odb.doc("accounts/" + tgt.id).update({ uid: "uid-neuf-test", mustChange: true })) +
-      " · lien users : " + await tryW("o4", () => odb.doc("users/uid-neuf-test").set({ login: tgt.id })) +
+      " · nouveau mot de passe (uid) : " + await tryW("o3", () => odb.doc("accounts/" + tgt.id).update({ uid: "uid-neuf-" + ti, mustChange: true })) +
+      " · lien users : " + await tryW("o4", () => odb.doc("users/uid-neuf-" + ti).set({ login: tgt.id })) +
       " · ancien lien supprimé : " + await tryW("o5", () => odb.doc("users/" + tgt.data.uid).delete()) +
       " · pwview : " + await tryW("o6", () => odb.doc("pwview/" + tgt.id).set({ pw: "x", at: Date.now() })) +
       " · logins : " + await tryW("o7", () => odb.doc("logins/" + tgt.id).set({ email: tgt.id + "@x.local" })));
