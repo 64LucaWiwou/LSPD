@@ -131,6 +131,33 @@ service cloud.firestore {
     }
 
     // ---------- fiches agents ----------
+    // modification d'une fiche : chaque valeur n'est calculée qu'une fois (Firestore limite le nombre d'opérations par règle)
+    function agentUpdate(id) {
+      let ch = request.resource.data.diff(resource.data).affectedKeys();
+      let d = request.resource.data;
+      let a = myAccount();
+      let own = isOwner();
+      let ok = own || (a.get('uid', '') == request.auth.uid && a.get('disabled', false) != true);
+      let pm = a.get('perms', {});
+      let adm = own || (ok && pm.get('admin', false) == true);
+      return a.get('corps', 'lspd') != 'bcso' &&
+        (!ch.hasAny(['name']) || (str(d.name, 60) && d.name.size() > 0)) &&
+        (!ch.hasAny(['matricule']) || d.matricule == null || str(d.matricule, 20)) &&
+        (!ch.hasAny(['phone']) || str(d.phone, 20)) &&
+        (!ch.hasAny(['dna']) || str(d.dna, 40)) &&
+        okDate(d) &&
+        (adm ||
+          // l'agent lui-même : son téléphone et son ADN
+          (ok && a.get('agentId', null) == id && ch.hasOnly(['phone', 'dna'])) ||
+          // rôle « Formateur » : inscriptions et progression en formation de n'importe quel agent
+          (ch.hasOnly(['formations']) && ok && pm.get('formateur', false) == true) ||
+          (!ch.hasAny(['grade', 'lastPromotion', 'formations']) && ok && pm.get('edit', false) == true) ||
+          // superviseur (jusqu'à 3 niveaux) : modules du grade, statut et matricule
+          (ch.hasOnly(['acquired', 'status', 'matricule']) && supervises(id)) ||
+          // rôle « Organigramme » : seulement le superviseur
+          (ch.hasOnly(['supervisor']) && ok && pm.get('org', false) == true && (d.supervisor == null || d.supervisor is string)) ||
+          promotes(id));
+    }
     match /agents/{id} {
       allow read: if lspdSide() && (active() || isOwner());
       allow create: if lspdSide() && (str(request.resource.data.name, 60) && request.resource.data.name.size() > 0 &&
@@ -138,22 +165,7 @@ service cloud.firestore {
         (can('edit') || (can('rookie') && request.resource.data.grade == 'rookie' &&
           request.resource.data.keys().hasOnly(['name', 'grade', 'order', 'supervisor', 'discord', 'interview', 'joinedAt', 'createdAt']))) &&
         okDate(request.resource.data));
-      allow update: if lspdSide() && ((!changed().hasAny(['name']) || (str(request.resource.data.name, 60) && request.resource.data.name.size() > 0)) &&
-        (!changed().hasAny(['matricule']) || request.resource.data.matricule == null || str(request.resource.data.matricule, 20)) &&
-        (!changed().hasAny(['phone']) || str(request.resource.data.phone, 20)) &&
-        (!changed().hasAny(['dna']) || str(request.resource.data.dna, 40)) &&
-        okDate(request.resource.data) &&
-        (can('admin') ||
-          // l'agent lui-même : son téléphone et son ADN
-          (active() && myAgent() == id && changed().hasOnly(['phone', 'dna'])) ||
-          // rôle « Formateur » : inscriptions et progression en formation de n'importe quel agent
-          (can('formateur') && changed().hasOnly(['formations'])) ||
-          (can('edit') && !changed().hasAny(['grade', 'lastPromotion', 'formations'])) ||
-          promotes(id) ||
-          (supervises(id) && changed().hasOnly(['acquired', 'status', 'matricule'])) ||
-          // rôle « Organigramme » : seulement le superviseur
-          (can('org') && changed().hasOnly(['supervisor']) &&
-            (request.resource.data.supervisor == null || request.resource.data.supervisor is string))));
+      allow update: if agentUpdate(id);
       allow delete: if lspdSide() && (can('edit'));
     }
 
