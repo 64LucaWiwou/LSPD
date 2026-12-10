@@ -102,6 +102,35 @@ service cloud.firestore {
     }
 
     // ---------- comptes ----------
+    // modification d'un compte : chaque valeur n'est calculée qu'une fois (Firestore limite le nombre d'opérations par règle)
+    function accUpdate(login) {
+      let ch = request.resource.data.diff(resource.data).affectedKeys();
+      let n = request.resource.data;
+      let o = resource.data;
+      let a = myAccount();
+      let lg = myLogin();
+      let main = isMainOwner();
+      let ok = main || (a.get('uid', '') == request.auth.uid && a.get('disabled', false) != true);
+      let own = main || (ok && a.get('coowner', false) == true);
+      let adm = own || (ok && a.get('perms', {}).get('admin', false) == true);
+      return (adm &&
+          // un admin ne gère que les comptes de son site, et seul un propriétaire change le site d'un compte
+          (own || (o.get('corps', 'lspd') == a.get('corps', 'lspd') && !ch.hasAny(['corps']))) &&
+          // « Voir les mots de passe » : seulement un propriétaire
+          (own || pwRole(n) == pwRole(o)) &&
+          // « Copropriétaire » et « propriétaire » : seulement le propriétaire principal
+          (main || (coRole(n) == coRole(o) && ownerDoc(n) == ownerDoc(o))) &&
+          // un admin ne touche pas aux comptes des propriétaires ni à son propre compte
+          (own || (!coRole(o) && !ownerDoc(o) && login != lg)) &&
+          // réinitialiser le mot de passe d'un compte à responsabilités : seulement un propriétaire
+          (own || !ch.hasAny(['uid']) || !privileged(o)) &&
+          (!ch.hasAny(['name']) || str(n.name, 60))
+        ) || (
+          // l'agent lui-même : passer « mot de passe provisoire » à non, ou noter sa dernière activité
+          ok && lg == login && (
+            (ch.hasOnly(['mustChange']) && n.mustChange == false) ||
+            (ch.hasOnly(['lastSeen']) && n.lastSeen is number)));
+    }
     match /accounts/{login} {
       allow read: if active() || isOwner();
       allow create: if can('admin') && sameCorps(request.resource.data) && login.matches('^[a-z0-9._-]{2,40}$') &&
@@ -109,25 +138,7 @@ service cloud.firestore {
         (isOwner() || !pwRole(request.resource.data)) &&
         (isMainOwner() || (!coRole(request.resource.data) && !ownerDoc(request.resource.data)));
       allow delete: if isMainOwner() || (can('admin') && sameCorps(resource.data) && !ownerDoc(resource.data) && !coRole(resource.data) && login != myLogin());
-      allow update: if (can('admin') &&
-          // un admin ne gère que les comptes de son site, et seul un propriétaire change le site d'un compte
-          sameCorps(resource.data) && (isOwner() || !changed().hasAny(['corps'])) &&
-          // « Voir les mots de passe » : seulement un propriétaire
-          (isOwner() || pwRole(request.resource.data) == pwRole(resource.data)) &&
-          // « Copropriétaire » et « propriétaire » : seulement le propriétaire principal
-          (isMainOwner() || (coRole(request.resource.data) == coRole(resource.data) && ownerDoc(request.resource.data) == ownerDoc(resource.data))) &&
-          // un admin ne touche pas aux comptes des propriétaires
-          (isOwner() || (!coRole(resource.data) && !ownerDoc(resource.data))) &&
-          // un admin ne modifie pas son propre compte (pas d'auto-promotion)
-          (isOwner() || login != myLogin()) &&
-          // réinitialiser le mot de passe d'un compte à responsabilités : seulement un propriétaire
-          (isOwner() || !changed().hasAny(['uid']) || !privileged(resource.data)) &&
-          (!changed().hasAny(['name']) || str(request.resource.data.name, 60))
-        ) || (
-          // l'agent lui-même : passer « mot de passe provisoire » à non, ou noter sa dernière activité
-          active() && myLogin() == login && (
-            (changed().hasOnly(['mustChange']) && request.resource.data.mustChange == false) ||
-            (changed().hasOnly(['lastSeen']) && request.resource.data.lastSeen is number)));
+      allow update: if accUpdate(login);
     }
 
     // ---------- fiches agents ----------
