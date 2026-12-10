@@ -66,6 +66,11 @@ const bdb = env.authenticatedContext("uid-bcso-test").firestore();
 console.log("Compte BCSO : message BCSO " + await tryW("b1", () => bdb.collection("bcso_messages").add({ text: "x" })) +
   " · fiche BCSO sans droit (doit être refusé) " + await tryW("b2", () => bdb.collection("bcso_agents").add({ name: "x" })) +
   " · lecture des fiches LSPD (doit être refusé) " + await tryW("b3", () => bdb.doc("agents/" + rookies[0].id).get()));
+{ const mine = await tryW("n1", async () => { const r = await db.collection("pnotes").add({ title: "Ma note", body: "x", by: login, byName: "x", createdAt: Date.now() }); globalThis.__pn = r.id; });
+  const other = await tryW("n2", () => db.collection("pnotes").add({ title: "x", by: "quelquun", byName: "x", createdAt: Date.now() }));
+  await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc("pnotes/autre").set({ title: "x", by: "quelquun", createdAt: 1 }); });
+  console.log("Notes privées : créer la sienne " + mine + " · au nom d'un autre (refusé attendu) " + other +
+    " · lire la sienne " + await tryW("n3", () => db.doc("pnotes/" + globalThis.__pn).get()) + " · lire celle d'un autre sans admin (refusé attendu) " + await tryW("n4", () => db.doc("pnotes/autre").get())); }
 console.log("Champs de la fiche testée : " + Object.keys(r0.data).join(", "));
 // agents supervisés (jusqu'à 3 niveaux) par le compte testé
 const byId = Object.fromEntries(agents.map(a => [a.id, a.data]));

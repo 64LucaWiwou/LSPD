@@ -109,7 +109,7 @@ if(configured){
 const BCSO=(()=>{try{return localStorage.getItem("lspd-corps")==="bcso"}catch(e){return false}})();
 // collections propres au BCSO (préfixe bcso_) ; tout le reste est commun aux deux corps (comptes, civils, PPA, DEFCON, suggestions…)
 const CORPS=BCSO?"BCSO":"LSPD";
-const BCSO_SEP=["agents","blames","bulletins","criteria","duty","entries","evals","fchat","messages","notifications","ops","requests","sessions-rookie","contracts","emreq","ppaflags"];
+const BCSO_SEP=["agents","blames","bulletins","criteria","duty","entries","evals","fchat","messages","notifications","ops","requests","sessions-rookie","contracts","emreq","ppaflags","pnotes"];
 const BCSO_CFG=["formations","formation-req","fchat","bulletins","fcollab"];
 function mp(p){
   if(!BCSO)return p;
@@ -247,6 +247,7 @@ const TABS=[
   {id:"contrats",label:"Contrats",can:()=>!!me},
   {id:"dispatch",label:"Dispatch",can:()=>!!me},
   {id:"blocnotes",label:"Bloc-notes",can:()=>!!me},
+  {id:"blocprive",label:"Mes notes",can:()=>!!me},
   {id:"contact",label:"Contact",can:()=>!!me},
   {id:"suggestions",label:"Suggestions",can:()=>!!me},
   {id:"etatmajor",label:"État-major",can:()=>!!me},
@@ -259,7 +260,7 @@ const GROUPS=[
   {id:"moi",label:"Moi",icon:"👤",tabs:["fiche","profil"]},
   {id:"effectifs",label:"Effectifs",icon:"👮",tabs:["registre","organigramme"]},
   {id:"formation",label:"Formations & examens",short:"Formations",icon:"🎓",tabs:["formations","ppa","ppal","rookie"]},
-  {id:"operations",label:"Opérations",icon:"🚨",tabs:["dispatch","blocnotes","defcon","equipement","civils","contrats"]},
+  {id:"operations",label:"Opérations",icon:"🚨",tabs:["dispatch","blocnotes","blocprive","defcon","equipement","civils","contrats"]},
   {id:"comm",label:"Communication",short:"Messages",icon:"💬",tabs:["contact","etatmajor","suggestions"]},
   {id:"admin",label:"Administration",short:"Admin",icon:"⚙️",tabs:["admin"],cls:"admin"},
 ];
@@ -333,7 +334,7 @@ function renderShellCore(){
     signOut(auth);
   }
   const logged=!!me;
-  if(authUser){syncEmListener();syncFlagListener();syncNotifListener();syncPwListener();syncAuditListener();syncMsgListener();syncContractListener();syncEvalListener()}
+  if(authUser){syncOpsAdm();syncEmListener();syncFlagListener();syncNotifListener();syncPwListener();syncAuditListener();syncMsgListener();syncContractListener();syncEvalListener()}
   if(me&&pendingLoginAudit){pendingLoginAudit=false;audit("Connexion","")}
   $("#v-login").hidden=logged;$("#app").hidden=!logged;$("#who").hidden=!logged;
   if(!logged){lastView=null;$("#force-pw").hidden=true;if(detail)closeAgent();return}
@@ -367,7 +368,7 @@ function renderShellCore(){
   else if(view==="suggestions")renderFeedback();
   else if(view==="etatmajor")renderEm();
   else if(view==="contrats")renderContracts();
-  else if(view==="blocnotes")renderOps();
+  else if(view==="blocnotes"||view==="blocprive"){const m=view==="blocprive"?"adm":"pub";if(m!==opMode){opMode=m;opQ="";opOpen=null;opEdit=null}renderOps()}
   else if(view==="dispatch")renderDispatch();
   else prefillExaminer(view);
   renderDefconChip();
@@ -2902,7 +2903,19 @@ new MutationObserver(()=>decorateLedes($("#app"))).observe(document.getElementBy
 
 /* ---------- Bloc-notes des opérations : infos et photos partagées entre tous les agents ---------- */
 let ops=[],opQ="",opOpen=null,opEdit=null,opSaving=false;const OP_IMG_MAX=12;
-const opCan=n=>!!me&&(perm("edit")||canFormation()||(n&&n.by===me.id));
+// deux bloc-notes : celui de tous les agents (ops) et les notes privées de chacun (pnotes),
+// que seul leur auteur écrit et que l'administration peut consulter
+let opMode="pub",opsAdm=[],opsAdmUnsub=null,opsAdmOn=false,pnAll=false;
+const opColl=()=>opMode==="adm"?"pnotes":"ops";
+const opItems=()=>opMode==="adm"?(pnAll&&perm("admin")?opsAdm:opsAdm.filter(n=>n.by===me.id)):ops;
+function syncOpsAdm(){
+  const want=!me?false:perm("admin")?"all":"me:"+me.id;if(want===opsAdmOn)return;
+  if(opsAdmUnsub){try{opsAdmUnsub()}catch(e){}opsAdmUnsub=null}opsAdm=[];opsAdmOn=want;
+  if(!want)return;
+  const cb=s=>{opsAdm=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()};
+  opsAdmUnsub=want==="all"?db.collection("pnotes").onSnapshot(cb,e=>console.error(e)):db.where("pnotes","by",me.id).onSnapshot(cb,e=>console.error(e));
+}
+const opCan=n=>!!me&&(opMode==="adm"?(!n||n.by===me.id):(perm("edit")||canFormation()||(n&&n.by===me.id)));
 function opEditor(){
   const key="op-"+(opEdit.id||"new"),rer=()=>renderOps(),tools=imgTools(key,rer);
   const kept=opEdit.imgs||[];IMG_LIMIT[key]=OP_IMG_MAX-kept.length;
@@ -2917,7 +2930,7 @@ function opEditor(){
     el("div",{class:"acc-row"},tools.inp,el("button",{type:"button",class:"small",disabled:n>=OP_IMG_MAX||imgBusy===key,onclick:()=>tools.inp.click()},imgBusy===key?"Préparation…":"📷 Ajouter des photos"),
       el("span",{class:"sup-line"},n+" / "+OP_IMG_MAX+" photos · Ctrl+V pour coller une capture"),el("span",{class:"grow"}),
       el("button",{type:"button",class:"small",onclick:()=>{delete pendImg[key];opEdit=null;renderOps()}},"Annuler"),
-      el("button",{type:"button",class:"primary",disabled:opSaving,onclick:opSave},opSaving?"Enregistrement…":opEdit.id?"Enregistrer":"Publier")));
+      el("button",{type:"button",class:"primary",disabled:opSaving,onclick:opSave},opSaving?"Enregistrement…":opEdit.id||opMode==="adm"?"Enregistrer":"Publier")));
 }
 async function opSave(){
   if(!opEdit||opSaving)return;
@@ -2930,16 +2943,16 @@ async function opSave(){
     ed.imgs=ed.imgs||[];
     while((pendImg[key]||[]).length&&ed.imgs.length<OP_IMG_MAX){ed.imgs.push(await uploadImage(pendImg[key][0]));pendImg[key].shift()}
     if(pendImg[key]&&!pendImg[key].length)delete pendImg[key];
-    if(ed.id){await db.doc("ops/"+ed.id).update({title,body,place,imgs:[...ed.imgs],updatedAt:Date.now(),updatedBy:by});
-      (ed.removed||[]).forEach(id=>db.doc("images/"+id).delete().catch(()=>{}));toast("Note enregistrée");audit("Bloc-notes modifié",title)}
-    else{const r=await db.collection("ops").add({title,body,place,imgs:[...ed.imgs],by:me.id,byName:by,createdAt:Date.now()});opOpen=r.id;toast("Note publiée");audit("Bloc-notes : note ajoutée",title)}
+    if(ed.id){await db.doc(opColl()+"/"+ed.id).update({title,body,place,imgs:[...ed.imgs],updatedAt:Date.now(),updatedBy:by});
+      (ed.removed||[]).forEach(id=>db.doc("images/"+id).delete().catch(()=>{}));toast("Note enregistrée");if(opMode!=="adm")audit("Bloc-notes modifié",title)}
+    else{const r=await db.collection(opColl()).add({title,body,place,imgs:[...ed.imgs],by:me.id,byName:by,createdAt:Date.now()});opOpen=r.id;toast(opMode==="adm"?"Note enregistrée":"Note publiée");if(opMode!=="adm")audit("Bloc-notes : note ajoutée",title)}
     opEdit=null;delete pendImg[key];
   }catch(e){fail(e)}
   opSaving=false;renderOps();
 }
 function opDelete(n){
   if(!opCan(n))return;
-  undoable("Note « "+n.title+" » supprimée",n.id,async()=>{await db.doc("ops/"+n.id).delete();(n.imgs||[]).forEach(id=>db.doc("images/"+id).delete().catch(()=>{}));audit("Bloc-notes : note supprimée",n.title)});
+  undoable("Note « "+n.title+" » supprimée",n.id,async()=>{await db.doc(opColl()+"/"+n.id).delete();(n.imgs||[]).forEach(id=>db.doc("images/"+id).delete().catch(()=>{}));if(opMode!=="adm")audit("Bloc-notes : note supprimée",n.title)});
 }
 /* ---------- dispatch : agents en service et unités ----------
    Un document par agent en service (duty/{agentId}) : { on, unit, off, at, by }.
@@ -3189,18 +3202,22 @@ function renderDispatch(){
   });
 }
 function renderOps(){
-  const root=$("#v-blocnotes");if(!root)return;
-  const q=normName(opQ);
-  const list=ops.filter(notDel).filter(n=>!q||normName(n.title+" "+(n.place||"")+" "+(n.body||"")+" "+(n.byName||"")).includes(q))
+  const adm=opMode==="adm",root=$(adm?"#v-blocprive":"#v-blocnotes");if(!root)return;
+  const q=normName(opQ),all=opItems();
+  const list=all.filter(notDel).filter(n=>!q||normName(n.title+" "+(n.place||"")+" "+(n.body||"")+" "+(n.byName||"")).includes(q))
     .sort((a,b)=>(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0));
   keepFocus(()=>{
     root.replaceChildren(...[
-      el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Opérations"),el("h2",{},"Bloc-notes"),
-        el("p",{class:"lede"},"Les informations et photos des grosses opérations, partagées avec tous les agents. Chacun peut ajouter une note ; son auteur et les responsables peuvent la modifier.")),
-        el("div",{class:"stats"},el("div",{class:"stat"},el("b",{},String(ops.length)),el("span",{},"Notes")))),
-      (()=>{const qi=el("input",{type:"search",id:"op-q",placeholder:"Rechercher une opération, un lieu, un mot…","aria-label":"Rechercher dans le bloc-notes"});qi.value=opQ;
+      el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Opérations"),el("h2",{},adm?(pnAll?"Notes privées des agents":"Mes notes"):"Bloc-notes"),
+        el("p",{class:"lede"},adm?"Ton bloc-notes personnel : notes et photos que toi seul écris. Les autres agents ne les voient pas ; seule l'administration (permission « Panel administration ») peut les consulter.":"Les informations et photos des grosses opérations, partagées avec tous les agents. Chacun peut ajouter une note ; son auteur et les responsables peuvent la modifier.")),
+        el("div",{class:"stats"},el("div",{class:"stat"},el("b",{},String(all.length)),el("span",{},"Notes")))),
+      adm?el("div",{class:"notice op-private"},pnAll?"🔒 Notes privées de tous les agents, en lecture seule (réservé à l'administration).":"🔒 Privé : visible par toi et par l'administration seulement."):null,
+      adm&&perm("admin")?el("div",{class:"filters",role:"group","aria-label":"Notes affichées"},
+        el("button",{type:"button",class:"chip","aria-pressed":String(!pnAll),onclick:()=>{pnAll=false;opEdit=null;renderOps()}},"Mes notes"),
+        el("button",{type:"button",class:"chip","aria-pressed":String(pnAll),onclick:()=>{pnAll=true;opEdit=null;renderOps()}},"Toutes les notes des agents")):null,
+      (()=>{const qi=el("input",{type:"search",id:"op-q",placeholder:"Rechercher une opération, un lieu, un mot…","aria-label":adm?"Rechercher dans le bloc-notes privé":"Rechercher dans le bloc-notes"});qi.value=opQ;
         qi.addEventListener("input",()=>{opQ=qi.value;renderOps()});
-        return el("div",{class:"toolbar"},qi,opEdit?null:el("button",{type:"button",class:"primary",onclick:()=>{delete pendImg["op-new"];opEdit={id:null,title:"",place:"",body:"",imgs:[]};renderOps();setTimeout(()=>$("#op-title")?.focus(),0)}},"+ Nouvelle note"))})(),
+        return el("div",{class:"toolbar"},qi,opEdit||(adm&&pnAll)?null:el("button",{type:"button",class:"primary",onclick:()=>{delete pendImg["op-new"];opEdit={id:null,title:"",place:"",body:"",imgs:[]};renderOps();setTimeout(()=>$("#op-title")?.focus(),0)}},"+ Nouvelle note"))})(),
       opEdit&&!opEdit.id?opEditor():null,
       list.length?el("div",{class:"op-list"},list.map(n=>{
         if(opEdit&&opEdit.id===n.id)return opEditor();
@@ -5000,6 +5017,7 @@ function renderTools(){
 /* ---------- Administration > Mises à jour ---------- */
 const CHANGELOG=[
   {v:"1.5",date:"2026-12-10",items:[
+    "Opérations › Mes notes : bloc-notes personnel de chaque agent, consultable seulement par l'administration",
     "Nouvel onglet « État-major » : demandes officielles et signalements, visibles seulement par leur auteur et l'état-major, avec réponses et suivi",
     "Version BCSO du site : chaque compte ne voit que son site (LSPD ou BCSO), choix du site à la connexion, BCSO grisé tant qu'il est désactivé",
     "Administration : outils de contrôle (PPA sans fiche civile, formation Armes lourdes, dates d'entrée) et historique des mises à jour",
@@ -5567,7 +5585,7 @@ document.addEventListener("pointerdown",e=>{
  const upd=()=>{q=false;const h=document.documentElement.scrollHeight-innerHeight;bar.style.width=(h>0?Math.min(100,scrollY/h*100):0)+"%"};
  addEventListener("scroll",()=>{if(!q){q=true;requestAnimationFrame(upd)}},{passive:true});addEventListener("resize",upd)}
 /* ---------- démarrage ---------- */
-function stopListeners(){fcStop();emStop();flagStop();accRaw=[];bcsoLinks={};cfgB={};duty=[];dutyPrevUnit=undefined;ppalSub=false;ppals=[];fViewPicked=false;if(ctrUnsub){try{ctrUnsub()}catch(e){}ctrUnsub=null}ctrMode=null;contracts=[];ctrEdit=null;msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];feedback=[];sess.ppa=[];sess.rookie=[];sess.ppal=[];curSess.ppa=null;curSess.rookie=null;curSess.ppal=null;sessSub.ppa=sessSub.rookie=sessSub.ppal=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;loaded.ag=loaded.ppa=loaded.cfg=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[],bulletins:[],fcollab:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){fcStop();if(opsAdmUnsub){try{opsAdmUnsub()}catch(e){}opsAdmUnsub=null}opsAdm=[];opsAdmOn=false;emStop();flagStop();accRaw=[];bcsoLinks={};cfgB={};duty=[];dutyPrevUnit=undefined;ppalSub=false;ppals=[];fViewPicked=false;if(ctrUnsub){try{ctrUnsub()}catch(e){}ctrUnsub=null}ctrMode=null;contracts=[];ctrEdit=null;msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];feedback=[];sess.ppa=[];sess.rookie=[];sess.ppal=[];curSess.ppa=null;curSess.rookie=null;curSess.ppal=null;sessSub.ppa=sessSub.rookie=sessSub.ppal=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;loaded.ag=loaded.ppa=loaded.cfg=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[],bulletins:[],fcollab:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;

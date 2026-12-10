@@ -434,6 +434,15 @@ service cloud.firestore {
       allow delete: if lspdSide() && (can('edit') || can('admin') || (active() && resource.data.by == myLogin()));
     }
 
+    // ---------- notes privées : chaque agent écrit les siennes, l'administration peut seulement les lire ----------
+    match /pnotes/{id} {
+      allow read: if lspdSide() && ((active() && resource.data.by == myLogin()) || can('admin'));
+      allow create: if lspdSide() && (active() || isOwner()) && okOp() && request.resource.data.by == myLogin();
+      allow update: if lspdSide() && (active() || isOwner()) && resource.data.by == myLogin() && okOp() &&
+        request.resource.data.by == resource.data.by;
+      allow delete: if lspdSide() && (active() || isOwner()) && resource.data.by == myLogin();
+    }
+
     // ---------- fiches d'évaluation SWAT (théorique, questionnaire, physique, sur terrain) : formateurs, Lead et Co-Lead de l'unité ; l'agent voit les siennes ----------
     function evaluator(f) {
       return can('formateur') || (active() && myAgent() != null && exists(/databases/$(database)/documents/agents/$(myAgent())) &&
@@ -565,9 +574,16 @@ service cloud.firestore {
         // le reste (messages, salons, dispatch, notes, demandes…) : tous les membres du BCSO
         !(col in ['bcso_agents', 'bcso_blames', 'bcso_criteria', 'bcso_config', 'bcso_links', 'bcso_contracts']));
     }
+    // notes privées du BCSO : seulement leur auteur (l'administration peut les lire)
+    function bcsoNoteOk(col) {
+      return col != 'bcso_pnotes' || ((resource == null || resource.data.by == myLogin()) &&
+        (request.resource == null || request.resource.data.by == myLogin()));
+    }
     match /{col}/{rest=**} {
-      allow read: if col.matches('bcso_.*') && bcsoMember();
-      allow write: if col.matches('bcso_.*') && bcsoWrite(col);
+      allow read: if col.matches('bcso_.*') && bcsoMember() &&
+        (col != 'bcso_pnotes' || resource.data.by == myLogin() || isMainOwner() || myAccount().get('coowner', false) == true ||
+          myAccount().get('perms', {}).get('admin', false) == true);
+      allow write: if col.matches('bcso_.*') && bcsoWrite(col) && bcsoNoteOk(col);
     }
 
     // ---------- contrats : gérés par les administrateurs, visibles par les agents seulement si « visible » ----------
