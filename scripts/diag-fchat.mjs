@@ -81,3 +81,14 @@ try {
   });
   console.log("LIAM : supérieur direct " + nm((ags[me] || {}).supervisor));
 } catch (e) { console.log("Diag Liam impossible " + (e.code || e.message)); }
+// comptes propriétaires et administrateurs (lecture seule)
+try {
+  const accs = (await db.collection("accounts").get()).docs.map(d => ({ id: d.id, ...d.data() }));
+  const users = Object.fromEntries((await db.collection("users").get()).docs.map(d => [d.id, d.data().login]));
+  for (const a of accs.filter(a => a.owner || a.coowner || (a.perms || {}).admin || a.uid === "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2"))
+    console.log("ADMIN " + a.id + " · proprio " + !!a.owner + " · copro " + !!a.coowner + " · principal " + (a.uid === "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2") + " · lien users " + (users[a.uid] === a.id ? "ok" : "CASSÉ (" + users[a.uid] + ")") + " · corps " + (a.corps || "-") + " · désactivé " + !!a.disabled + " · lastSeen " + (a.lastSeen ? new Date(a.lastSeen).toISOString() : "-"));
+  const cfgB = await db.doc("config/bcso").get(); console.log("BCSO config " + JSON.stringify(cfgB.exists ? cfgB.data() : null));
+  const lk = await db.collection("bcso_links").get(); console.log("BCSO liens " + lk.size);
+  const recent = (await db.collection("audit").orderBy("at", "desc").limit(15).get()).docs.map(d => d.data());
+  recent.forEach(x => console.log("AUDIT " + (x.at && x.at.toDate ? x.at.toDate().toISOString() : "") + " · " + x.action + " · " + x.target + " · " + (x.by || x.uid || "")));
+} catch (e) { console.log("Diag admins impossible " + (e.code || e.message)); }
