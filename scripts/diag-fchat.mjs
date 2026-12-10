@@ -52,3 +52,19 @@ try {
   const lg = (await db.doc("logins/lucawiwou64").get()).data();
   console.log("Identifiant lucawiwou64 : " + (lg ? "existe" : "absent"));
 } catch (e) { console.log("Diag comptes impossible " + (e.code || e.message)); }
+
+// suggestions « en cours » (texte) et données utiles aux outils d'administration (lecture seule)
+try {
+  const fb = (await db.collection("feedback").where("status", "==", "progress").get()).docs.map(d => d.data());
+  fb.forEach(f => console.log("SUGGESTION EN COURS [" + f.type + "] de " + f.byName + " : " + String(f.text).replace(/\n/g, " / ")));
+  const accs = (await db.collection("accounts").get()).docs.map(d => ({ id: d.id, ...d.data() }));
+  const ags = Object.fromEntries((await db.collection("agents").get()).docs.map(d => [d.id, d.data()]));
+  const sunday = Date.UTC(2026, 11, 6, 0, 0) - 3600000;
+  console.log("Comptes avec createdAt : " + accs.filter(a => a.createdAt).length + " / " + accs.length);
+  accs.filter(a => a.agentId && ags[a.agentId] && !ags[a.agentId].joinedAt).forEach(a => console.log("SANS DATE : " + ags[a.agentId].name + " · compte créé " + (a.createdAt ? new Date(a.createdAt).toISOString() : "inconnu") + (a.createdAt >= sunday ? " (après dimanche)" : "")));
+  const ppas = (await db.collection("ppa").get()).docs.map(d => d.data());
+  const fid = ((await db.doc("config/formations").get()).data().items || []).filter(f => /ppa/i.test(f.label) || /armes? lourde/i.test(f.label)).map(f => f.id + "=" + f.label);
+  console.log("Formations PPA/AL : " + fid.join(", "));
+  const okAg = new Set(ppas.filter(p => p.result === "ok").map(p => p.agentId || p.alsoAgent).filter(Boolean));
+  Object.entries(ags).forEach(([id, a]) => { const f = a.formations || {}; if (f.ppa && !okAg.has(id)) console.log("PPA SANS HISTORIQUE : " + a.name + " (" + f.ppa.status + ")"); });
+} catch (e) { console.log("Diag outils impossible " + (e.code || e.message)); }
