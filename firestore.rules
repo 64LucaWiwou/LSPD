@@ -550,16 +550,24 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/config/bcso) &&
         get(/databases/$(database)/documents/config/bcso).data.get('on', false) == true;
     }
-    function bcsoMember() { return isOwner() || (active() && corps() == 'bcso' && bcsoOn()); }
-    match /{col}/{rest=**} {
-      allow read: if col.matches('bcso_.*') && bcsoMember();
-      allow write: if col.matches('bcso_.*') && bcsoMember() && (can('admin') ||
+    function bcsoMember() {
+      let a = myAccount();
+      return isMainOwner() || (a.get('uid', '') == request.auth.uid && a.get('disabled', false) != true &&
+        (a.get('coowner', false) == true || (a.get('corps', 'lspd') == 'bcso' && bcsoOn())));
+    }
+    function bcsoWrite(col) {
+      let pm = myAccount().get('perms', {});
+      return bcsoMember() && (isMainOwner() || myAccount().get('coowner', false) == true || pm.get('admin', false) == true ||
         // données réservées à certains rôles
-        (col == 'bcso_agents' && (can('edit') || can('formateur') || can('rookie') || can('org'))) ||
-        (col == 'bcso_blames' && hasRole('blame')) ||
-        (col == 'bcso_criteria' && can('edit')) ||
+        (col == 'bcso_agents' && (pm.get('edit', false) == true || pm.get('formateur', false) == true || pm.get('rookie', false) == true || pm.get('org', false) == true)) ||
+        (col == 'bcso_blames' && pm.get('blame', false) == true) ||
+        (col == 'bcso_criteria' && pm.get('edit', false) == true) ||
         // le reste (messages, salons, dispatch, notes, demandes…) : tous les membres du BCSO
         !(col in ['bcso_agents', 'bcso_blames', 'bcso_criteria', 'bcso_config', 'bcso_links', 'bcso_contracts']));
+    }
+    match /{col}/{rest=**} {
+      allow read: if col.matches('bcso_.*') && bcsoMember();
+      allow write: if col.matches('bcso_.*') && bcsoWrite(col);
     }
 
     // ---------- contrats : gérés par les administrateurs, visibles par les agents seulement si « visible » ----------

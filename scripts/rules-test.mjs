@@ -49,6 +49,13 @@ for (const [label, rule] of variants) {
 await fetch("http://127.0.0.1:8080/emulator/v1/projects/demo-lspd:securityRules", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rules: { files: [{ name: "firestore.rules", content: base }] } }) });
 console.log("État-major (création) : " + await tryW("e", () => db.collection("emreq").add({ kind: "demande", subject: "Test", text: "Test", about: null, by: login, byName: "Test", agentId: acc.agentId || null, createdAt: Date.now(), updatedAt: Date.now(), status: "open", replies: [] })));
 console.log("BCSO depuis un compte LSPD (doit être refusé) : " + await tryW("b", () => db.collection("bcso_agents").add({ name: "x" })));
+await env.withSecurityRulesDisabled(async ctx => { const d = ctx.firestore();
+  await d.doc("accounts/bcsotest").set({ name: "BCSO test", uid: "uid-bcso-test", corps: "bcso", perms: {} });
+  await d.doc("users/uid-bcso-test").set({ login: "bcsotest" }); await d.doc("config/bcso").set({ on: true }); });
+const bdb = env.authenticatedContext("uid-bcso-test").firestore();
+console.log("Compte BCSO : message BCSO " + await tryW("b1", () => bdb.collection("bcso_messages").add({ text: "x" })) +
+  " · fiche BCSO sans droit (doit être refusé) " + await tryW("b2", () => bdb.collection("bcso_agents").add({ name: "x" })) +
+  " · lecture des fiches LSPD (doit être refusé) " + await tryW("b3", () => bdb.doc("agents/" + rookies[0].id).get()));
 console.log("Champs de la fiche testée : " + Object.keys(r0.data).join(", "));
 for (const r of rookies) {
   const ref = db.doc("agents/" + r.id);
