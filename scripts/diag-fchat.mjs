@@ -61,10 +61,10 @@ try {
   const ags = Object.fromEntries((await db.collection("agents").get()).docs.map(d => [d.id, d.data()]));
   const sunday = Date.UTC(2026, 11, 6, 0, 0) - 3600000;
   console.log("Comptes avec createdAt : " + accs.filter(a => a.createdAt).length + " / " + accs.length);
-  accs.filter(a => a.agentId && ags[a.agentId] && !ags[a.agentId].joinedAt).forEach(a => console.log("SANS DATE : " + ags[a.agentId].name + " · compte créé " + (a.createdAt ? new Date(a.createdAt).toISOString() : "inconnu") + (a.createdAt >= sunday ? " (après dimanche)" : "")));
+  accs.filter(a => a.agentId && ags[a.agentId] && !ags[a.agentId].joinedAt).forEach(a => console.log("SANS DATE | " + JSON.stringify(ags[a.agentId].name) + " | compte créé " + (a.createdAt ? new Date(a.createdAt).toISOString() : "inconnu") + (a.createdAt >= sunday ? " (après dimanche)" : "")));
   const ppas = (await db.collection("ppa").get()).docs.map(d => d.data());
   const fid = ((await db.doc("config/formations").get()).data().items || []).filter(f => /ppa/i.test(f.label) || /armes? lourde/i.test(f.label)).map(f => f.id + "=" + f.label);
   console.log("Formations PPA/AL : " + fid.join(", "));
   const okAg = new Set(ppas.filter(p => p.result === "ok").map(p => p.agentId || p.alsoAgent).filter(Boolean));
-  Object.entries(ags).forEach(([id, a]) => { const f = a.formations || {}; if (f.ppa && !okAg.has(id)) console.log("PPA SANS HISTORIQUE : " + a.name + " (" + f.ppa.status + ")"); });
+  Object.entries(ags).forEach(([id, a]) => { const f = a.formations || {}; const k = f.xmxccv8yh || f.ppa; if (k && !okAg.has(id)) console.log("PPA SANS HISTORIQUE : " + a.name + " (" + k.status + ")"); if (f.xmxbve7e3) console.log("ARMES LOURDES : " + a.name + " (" + f.xmxbve7e3.status + ")"); });
 } catch (e) { console.log("Diag outils impossible " + (e.code || e.message)); }
