@@ -13,7 +13,9 @@ if (process.argv[2] === "export") {
   const userDoc = (await prod.doc("users/" + acc.uid).get()).data();
   const agents = (await prod.collection("agents").get()).docs.map(d => ({ id: d.id, data: d.data() }));
   const formations = ((await prod.doc("config/formations").get()).data() || {}).items || [];
-  fs.writeFileSync(FILE, JSON.stringify({ acc, userDoc, agents, formations }));
+  const allAcc = (await prod.collection("accounts").get()).docs.map(d => ({ id: d.id, data: d.data() }));
+  const allUsers = (await prod.collection("users").get()).docs.map(d => ({ id: d.id, data: d.data() }));
+  fs.writeFileSync(FILE, JSON.stringify({ acc, userDoc, agents, formations, allAcc, allUsers }));
   // règles actuellement publiées (lecture seule) : on les compare avec celles du dépôt
   try { const rs = await admin.securityRules().getFirestoreRuleset(); const txt = rs.source[0].content;
     fs.writeFileSync("/tmp/deployed.rules", txt);
@@ -25,7 +27,7 @@ if (process.argv[2] === "export") {
   console.log("Copie prête : " + agents.length + " fiches");
   process.exit(0);
 }
-const { acc, userDoc, agents, formations } = JSON.parse(fs.readFileSync(FILE, "utf8"));
+const { acc, userDoc, agents, formations, allAcc = [], allUsers = [] } = JSON.parse(fs.readFileSync(FILE, "utf8"));
 const env = await initializeTestEnvironment({ projectId: "demo-lspd", firestore: { rules: fs.readFileSync("firestore.rules", "utf8"), host: "127.0.0.1", port: 8080 } });
 await env.withSecurityRulesDisabled(async ctx => {
   const db = ctx.firestore();
@@ -85,4 +87,22 @@ for (const r of rookies) {
   res.push("promotion officier1 : " + await tryW("p", () => ref.set({ grade: "officier1", status: "x", lastPromotion: "2026-12-09" }, { merge: true })));
   console.log(" - " + (r.data.name || r.id) + " : " + res.join(" · "));
 }
+// tous les superviseurs : chacun coche un critère de grade de chaque agent qu'il supervise (jusqu'à 3 niveaux)
+await env.withSecurityRulesDisabled(async ctx => { const d = ctx.firestore();
+  for (const x of allAcc) await d.doc("accounts/" + x.id).set(x.data);
+  for (const u of allUsers) await d.doc("users/" + u.id).set(u.data);
+  for (const a of agents) await d.doc("agents/" + a.id).set(a.data); });
+let nOk = 0, nKo = 0;
+for (const x of allAcc) {
+  const me = x.data.agentId; if (!me || x.data.disabled || !x.data.uid) continue;
+  const under = agents.filter(a => { if (a.id === me) return false; let s = (byId[a.id] || {}).supervisor; for (let i = 0; i < 3 && s; i++) { if (s === me) return true; s = (byId[s] || {}).supervisor; } return false; });
+  if (!under.length) continue;
+  const sdb = env.authenticatedContext(x.data.uid).firestore();
+  for (const a of under) {
+    const r1 = await tryW("c", () => sdb.doc("agents/" + a.id).set({ acquired: { test: true } }, { merge: true }));
+    const r2 = await tryW("c2", () => sdb.doc("agents/" + a.id).set({ acquired: { test: false } }, { merge: true }));
+    if (r1 === "OK" && r2 === "OK") nOk++; else { nKo++; console.log("SUPERVISION REFUSÉE : " + (byId[me] || {}).name + " -> " + a.data.name + " · " + r1 + " / " + r2); }
+  }
+}
+console.log("SUPERVISION : " + nOk + " cases autorisées, " + nKo + " refusées");
 await env.cleanup();
