@@ -68,3 +68,16 @@ try {
   const okAg = new Set(ppas.filter(p => p.result === "ok").map(p => p.agentId || p.alsoAgent).filter(Boolean));
   Object.entries(ags).forEach(([id, a]) => { const f = a.formations || {}; const k = f.xmxccv8yh || f.ppa; if (k && !okAg.has(id)) console.log("PPA SANS HISTORIQUE : " + a.name + " (" + k.status + ")"); if (f.xmxbve7e3) console.log("ARMES LOURDES : " + a.name + " (" + f.xmxbve7e3.status + ")"); });
 } catch (e) { console.log("Diag outils impossible " + (e.code || e.message)); }
+// supervision de Liam Carter (lecture seule)
+try {
+  const ags = Object.fromEntries((await db.collection("agents").get()).docs.map(d => [d.id, d.data()]));
+  const acc = (await db.doc("accounts/liamcarter").get()).data() || {};
+  const me = acc.agentId, nm = id => (ags[id] || {}).name || id;
+  console.log("LIAM compte : fiche " + nm(me) + " (" + ((ags[me] || {}).grade) + ") · perms " + Object.keys(acc.perms || {}).filter(k => acc.perms[k]).join(",") + " · désactivé " + !!acc.disabled + " · corps " + (acc.corps || "lspd"));
+  Object.entries(ags).forEach(([id, a]) => {
+    const chain = []; let s = a.supervisor; for (let i = 0; i < 4 && s; i++) { chain.push(nm(s)); s = (ags[s] || {}).supervisor; }
+    const tr = Object.entries(a.formations || {}).filter(([, f]) => f && f.trainer === me).map(([k]) => k);
+    if (chain.includes(nm(me)) || tr.length || a.supervisor === me) console.log("LIAM lié : " + a.name + " (" + a.grade + ") · chaîne " + chain.join(" > ") + (tr.length ? " · formateur de " + tr.join(",") : ""));
+  });
+  console.log("LIAM : supérieur direct " + nm((ags[me] || {}).supervisor));
+} catch (e) { console.log("Diag Liam impossible " + (e.code || e.message)); }
