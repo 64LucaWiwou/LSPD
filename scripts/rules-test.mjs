@@ -14,6 +14,11 @@ if (process.argv[2] === "export") {
   const agents = (await prod.collection("agents").get()).docs.map(d => ({ id: d.id, data: d.data() }));
   const formations = ((await prod.doc("config/formations").get()).data() || {}).items || [];
   fs.writeFileSync(FILE, JSON.stringify({ acc, userDoc, agents, formations }));
+  // règles actuellement publiées (lecture seule) : on les compare avec celles du dépôt
+  try { const rs = await admin.securityRules().getFirestoreRuleset(); const txt = rs.source[0].content;
+    fs.writeFileSync("/tmp/deployed.rules", txt);
+    console.log("Règles publiées : " + (txt === fs.readFileSync("firestore.rules", "utf8") ? "identiques au dépôt" : "DIFFÉRENTES du dépôt") + " · agentUpdate " + (txt.includes("agentUpdate") ? "présent" : "absent") + " · publiées le " + rs.createTime);
+  } catch (e) { console.log("Règles publiées illisibles : " + (e.code || e.message)); }
   console.log("Copie prête : " + agents.length + " fiches");
   process.exit(0);
 }
@@ -57,6 +62,16 @@ console.log("Compte BCSO : message BCSO " + await tryW("b1", () => bdb.collectio
   " · fiche BCSO sans droit (doit être refusé) " + await tryW("b2", () => bdb.collection("bcso_agents").add({ name: "x" })) +
   " · lecture des fiches LSPD (doit être refusé) " + await tryW("b3", () => bdb.doc("agents/" + rookies[0].id).get()));
 console.log("Champs de la fiche testée : " + Object.keys(r0.data).join(", "));
+// agents supervisés (jusqu'à 3 niveaux) par le compte testé
+const byId = Object.fromEntries(agents.map(a => [a.id, a.data]));
+const chainHas = id => { let s = (byId[id] || {}).supervisor; for (let i = 0; i < 3 && s; i++) { if (s === acc.agentId) return true; s = (byId[s] || {}).supervisor; } return false; };
+const supd = agents.filter(a => a.id !== acc.agentId && chainHas(a.id));
+console.log("Agents supervisés : " + supd.map(a => a.data.name + " (" + a.data.grade + ")").join(", "));
+for (const r of supd) {
+  const ref = db.doc("agents/" + r.id);
+  console.log(" > " + r.data.name + " · critère de grade : " + await tryW("c", () => ref.set({ acquired: { test: true } }, { merge: true })) +
+    " · statut : " + await tryW("s", () => ref.set({ status: "valide" }, { merge: true })) + " · matricule : " + await tryW("m", () => ref.set({ matricule: r.data.matricule || "123" }, { merge: true })));
+}
 for (const r of rookies) {
   const ref = db.doc("agents/" + r.id);
   const res = [];
