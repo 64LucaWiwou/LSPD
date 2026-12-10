@@ -5001,7 +5001,7 @@ function renderTools(){
 const CHANGELOG=[
   {v:"1.5",date:"2026-12-10",items:[
     "Nouvel onglet « État-major » : demandes officielles et signalements, visibles seulement par leur auteur et l'état-major, avec réponses et suivi",
-    "Version BCSO du site, réservée à l'administration, activable par les propriétaires",
+    "Version BCSO du site : chaque compte ne voit que son site (LSPD ou BCSO), choix du site à la connexion, BCSO grisé tant qu'il est désactivé",
     "Administration : outils de contrôle (PPA sans fiche civile, formation Armes lourdes, dates d'entrée) et historique des mises à jour",
     "Menus et panneaux opaques (plus de texte mélangé avec l'arrière-plan), messagerie adaptée aux téléphones, images agrandies qui défilent et se zooment"]},
   {v:"1.4",date:"2026-12-09",items:[
