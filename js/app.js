@@ -189,7 +189,10 @@ let authUser=null,isOwner=false,isMainOwner=false;
 const isOwnerAcc=a=>!!a&&(a.uid===OWNER_UID||a.coowner===true);
 let agents=[],entries=[],criteria={},accounts=[],pwv={},blames=[];
 let accRaw=[],bcsoLinks={},cfgB={},bcsoOn=false;
-function mapAcc(){accounts=BCSO?accRaw.map(a=>({...a,lspdAgentId:a.agentId||null,agentId:bcsoLinks[a.id]||null})):accRaw}
+const accCorps=a=>a.corps==="bcso"?"bcso":"lspd";
+const accBoth=a=>!!a&&(a.uid===OWNER_UID||a.owner||a.coowner);
+function mapAcc(){const mine=BCSO?"bcso":"lspd",l=accRaw.filter(a=>accBoth(a)||accCorps(a)===mine);
+  accounts=BCSO?l.map(a=>({...a,lspdAgentId:a.agentId||null,agentId:bcsoLinks[a.id]||null})):l}
 function applyCfgB(){if(BCSO)BCSO_CFG.forEach(k=>{cfg[k]=cfgB[k]||[]})}const pwShow={};
 const loaded={acc:false};
 let unsubs=[];
@@ -322,6 +325,7 @@ function renderShellNow(){keepFocus(renderShellCore);renderInstallBanner();rende
 function renderShellCore(){
   isMainOwner=!!authUser&&authUser.uid===OWNER_UID;
   isOwner=isMainOwner||(!!authUser&&accounts.some(a=>a.uid===authUser.uid&&a.coowner===true&&!a.disabled));
+  if(corpsRedirect())return;
   me=currentAccount();
   if(authUser&&me){ensureSessListeners();schedulePpaSync();syncFchat();touchLastSeen();inactiveSweep()}
   if(authUser&&!isMainOwner&&loaded.acc&&!me){
@@ -4742,19 +4746,29 @@ buildExam("ppal");
 examLayout("ppa",$("#ppa-exam"));examLayout("rookie",$("#v-rookie"));examLayout("ppal",$("#ppal-exam"));
 
 /* ---------- BCSO : accès et bascule entre les deux corps ---------- */
-function bcsoAllowed(){return !!me&&(isOwner||(perm("admin")&&bcsoOn))}
+function bcsoAllowed(){return !!me&&(isOwner||(me.corps==="bcso"&&bcsoOn))}
 function renderCorpsBtn(){
   const b=$("#corps-btn");if(!b)return;
-  b.hidden=!(BCSO||bcsoAllowed());
+  b.hidden=!isOwner;
   b.textContent=BCSO?"Retour LSPD":"BCSO";
   b.title=BCSO?"Revenir au site du LSPD":"Ouvrir le site du BCSO (réservé à l'administration)";
 }
 // sortie automatique du BCSO quand il est désactivé ou que le compte n'est plus administrateur
 let bcsoLeaving=false;
-function bcsoGuard(){if(BCSO&&!bcsoLeaving&&me&&loaded.acc&&loaded.cfg&&!bcsoAllowed()){bcsoLeaving=true;toast("Le BCSO est désactivé : retour au LSPD.");setTimeout(()=>setCorps("lspd"),900)}}
+function bcsoGuard(){if(BCSO&&!bcsoLeaving&&me&&loaded.acc&&loaded.cfg&&!bcsoAllowed()){bcsoLeaving=true;
+  if(isOwner){toast("Retour au LSPD.");setTimeout(()=>setCorps("lspd"),900);return}
+  wantLogout=true;signOut(auth);$("#l-err").textContent="Le BCSO est désactivé pour le moment. Réessaie plus tard."}}
+// chaque compte n'ouvre que le site de son corps : on bascule vers le bon avant d'afficher quoi que ce soit
+function corpsRedirect(){
+  if(!authUser||!loaded.acc||bcsoLeaving)return false;
+  const raw=accRaw.find(a=>a.uid===authUser.uid);
+  if(!raw||accBoth(raw)||authUser.uid===OWNER_UID)return false;
+  const want=accCorps(raw);if(want===(BCSO?"bcso":"lspd"))return false;
+  bcsoLeaving=true;setCorps(want);return true;
+}
 async function setBcsoOn(v){
   if(!isOwner)return;
-  try{await db.doc("config/bcso").set({on:!!v,at:Date.now(),by:me.name||me.id});toast(v?"BCSO activé : les administrateurs y ont accès.":"BCSO désactivé : seuls les propriétaires y ont accès.");audit(v?"BCSO activé":"BCSO désactivé","")}catch(e){fail(e)}
+  try{await db.doc("config/bcso").set({on:!!v,at:Date.now(),by:me.name||me.id});toast(v?"BCSO activé : les comptes BCSO peuvent se connecter.":"BCSO désactivé : seuls les propriétaires y ont accès.");audit(v?"BCSO activé":"BCSO désactivé","")}catch(e){fail(e)}
 }
 
 /* ---------- État-major : demandes officielles et signalements ---------- */
@@ -4950,7 +4964,7 @@ function renderTools(){
   keepFocus(()=>{
     box.replaceChildren();
     if(isOwner&&!BCSO)box.append(el("section",{class:"panel tool"},el("h3",{},"BCSO"),
-      el("p",{class:"sup-line"},"Version du site pour le Blaine County Sheriff's Office : mêmes outils, ses propres agents, formations, salons, dispatch et messages. Les comptes, les civils, les PPA, le DEFCON et les suggestions sont communs. Désactivé, seuls les propriétaires y ont accès ; activé, les administrateurs aussi (bouton « BCSO » en haut de l'écran)."),
+      el("p",{class:"sup-line"},"Version du site pour le Blaine County Sheriff's Office : mêmes outils, ses propres agents, formations, salons, dispatch et messages. Les comptes, les civils, les PPA, le DEFCON et les suggestions sont communs. Chaque compte ne voit que son site : choisis le site d'un compte dans « Comptes et accès », ou crée-le depuis l'administration du BCSO. À la connexion, on choisit LSPD ou BCSO ; le BCSO y est grisé tant qu'il est désactivé. Désactivé, seuls les propriétaires y entrent (bouton « BCSO » en haut de l'écran)."),
       el("div",{class:"acc-row"},el("button",{type:"button",class:"freq-sw",role:"switch","aria-checked":String(bcsoOn),"aria-label":"BCSO activé pour les administrateurs",onclick:()=>setBcsoOn(!bcsoOn)},el("span",{class:"knob"}),el("span",{},bcsoOn?"Activé":"Désactivé")),
         el("span",{class:"grow"}),el("button",{type:"button",onclick:()=>setCorps("bcso")},"Ouvrir le BCSO"))));
     if(BCSO)box.append(el("div",{class:"notice"},"Tu es sur le BCSO. Les contrôles ci-dessous portent sur les fiches du BCSO."+(isOwner?" L'interrupteur du BCSO se trouve dans cet onglet côté LSPD.":"")));
@@ -5039,6 +5053,16 @@ function agentOptions(sel,current){
 let admTab="comptes",admF="marie";
 $("#save-btn").addEventListener("click",downloadBackup);
 $("#corps-btn").addEventListener("click",()=>setCorps(BCSO?"lspd":"bcso"));
+// page de connexion : choix du site, BCSO grisé quand il est désactivé
+(function corpsPick(){
+  const opts=document.querySelectorAll(".corps-opt");if(!opts.length)return;
+  opts.forEach(o=>{o.setAttribute("aria-pressed",String((o.dataset.c==="bcso")===BCSO));
+    o.addEventListener("click",()=>{if(o.disabled||(o.dataset.c==="bcso")===BCSO)return;setCorps(o.dataset.c)})});
+  const b=document.querySelector('.corps-opt[data-c="bcso"]'),st=$("#corps-bcso-st");
+  const off=()=>{if(BCSO)return;b.disabled=true;b.classList.add("off");b.title="Le BCSO est désactivé pour le moment";if(st)st.textContent="Inactif pour le moment"};
+  if(!configured||initError){off();return}
+  db.doc("config/bcso").get().then(d=>{if(!(d&&d.on===true))off()}).catch(()=>off());
+})();
 $("#imp-btn").addEventListener("click",()=>{if(isOwner&&!impBusy)$("#imp-file").click()});
 $("#imp-file").addEventListener("change",ev=>{const f=ev.target.files&&ev.target.files[0];ev.target.value="";if(f)readBackupFile(f)});
 document.querySelectorAll("#adm-tabs .chip").forEach(c=>c.addEventListener("click",()=>{admTab=c.dataset.t;renderAdmin();animateView($("#adm-"+admTab))}));
@@ -5135,6 +5159,9 @@ function accCard(a){
   const sel=el("select",{id:"acc-ag-"+a.id,"aria-label":"Fiche agent de "+(a.name||a.id),disabled:selfLock,title:selfLock?"Seul un propriétaire peut modifier ton propre compte":false,onchange:ev=>saveAcc(a.id,{agentId:ev.target.value||null},"Fiche reliée")});
   agentOptions(sel,a.agentId);
   c.append(el("div",{class:"acc-row"},el("span",{class:"lbl"},"Fiche agent"),sel));
+  if(isOwner&&!ownerAcc){const cs=el("select",{id:"acc-corps-"+a.id,"aria-label":"Site de "+(a.name||a.id),onchange:ev=>saveAcc(a.id,{corps:ev.target.value},(a.name||a.id)+" passe sur le "+ev.target.value.toUpperCase())},
+      el("option",{value:"lspd"},"LSPD"),el("option",{value:"bcso"},"BCSO"));cs.value=accCorps(a);
+    c.append(el("div",{class:"acc-row"},el("span",{class:"lbl"},"Site"),cs,el("span",{class:"sup-line"},"Le compte ne voit que ce site.")))}
   if((self&&isOwner)||(!self&&!mainAcc&&(!a.coowner||isMainOwner))){
     const nm=el("input",{id:"acc-nm-"+a.id,class:"grow",maxlength:"60","aria-label":"Nom affiché",value:a.name||""});
     c.append(el("div",{class:"acc-row"},el("span",{class:"lbl"},"Nom affiché"),nm,
@@ -5202,7 +5229,7 @@ function touchLastSeen(){
 }
 let inactBusy=false;
 async function inactiveSweep(){
-  if(BCSO||inactBusy||!perm("admin")||!loaded.acc||!accounts.length)return;
+  if(inactBusy||!perm("admin")||!loaded.acc||!accounts.length)return;
   const lastRun=+lsGet("lspd-inact-run")||0;if(Date.now()-lastRun<3600000)return;
   inactBusy=true;lsSet("lspd-inact-run",String(Date.now()));
   try{
@@ -5338,7 +5365,7 @@ $("#new-acc").addEventListener("submit",async ev=>{
     let agentId=$("#na-agent").value||null;
     if(!agentId){const ref=await db.collection("agents").add({name:name||id,grade,order:99});agentId=ref&&ref.id?ref.id:null}
     else{const ag=agents.find(x=>x.id===agentId);if(ag&&ag.grade!==grade)await db.doc("agents/"+agentId).update({grade})}
-    await db.doc("accounts/"+id).set({name:name||id,uid,agentId:BCSO?null:agentId,perms,mustChange:true,createdAt:Date.now()});
+    await db.doc("accounts/"+id).set({name:name||id,uid,agentId:BCSO?null:agentId,perms,mustChange:true,createdAt:Date.now(),...(BCSO?{corps:"bcso"}:{})});
     if(BCSO&&agentId)await db.doc("bcso_links/"+id).set({agentId});
     await db.doc("users/"+uid).set({login:id});
     try{await db.doc("logins/"+id).set({email:emailOf(id)})}catch(e){}

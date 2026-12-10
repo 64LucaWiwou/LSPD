@@ -1470,3 +1470,13 @@ html.bcso select optgroup{color:#d8b062}
 html.bcso .ct-react-pick,html.bcso .ct-emo-panel,html.bcso .fc-ac,html.bcso .lb-bar button{background:#1f2418}
 @media (max-width:760px){html.bcso .tabs #tabs{background:#1b2215!important}}
 html.bcso .hero{background:linear-gradient(120deg,#3a4630,var(--navy) 55%,#1d2517)}
+/* choix du site à la connexion */
+.corps-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.corps-opt{display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border-radius:16px;transform:none!important}
+.corps-opt img{width:38px;height:38px;flex:none;object-fit:contain}
+.corps-opt span{display:flex;flex-direction:column;min-width:0}
+.corps-opt b{font-family:var(--f-display);font-size:1.05rem}
+.corps-opt small{font-size:.7rem;color:var(--muted);font-weight:500;line-height:1.25}
+.corps-opt[aria-pressed="true"]{border-color:var(--gold);background:rgba(224,180,74,.14);box-shadow:0 0 0 1px var(--gold)}
+.corps-opt.off,.corps-opt:disabled{opacity:.42;filter:grayscale(1);cursor:not-allowed}
+@media (max-width:420px){.corps-pick{grid-template-columns:1fr}}
