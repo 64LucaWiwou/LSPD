@@ -110,8 +110,8 @@ for (const x of allAcc) {
   }
 }
 { // propriétaire principal : attribuer une fiche et réinitialiser un mot de passe
-  const own = allAcc.find(x => x.data.uid === "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2");
-  const tgt = allAcc.find(x => !x.data.owner && !x.data.coowner && x.data.agentId && x.data.uid);
+  for (const own of [allAcc.find(x => x.data.uid === "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2"), ...allAcc.filter(x => x.data.coowner), allAcc.find(x => (x.data.perms || {}).admin && !x.data.coowner && !x.data.owner)]) {
+  const tgt = allAcc.find(x => !x.data.owner && !x.data.coowner && !(x.data.perms || {}).admin && x.data.agentId && x.data.uid);
   console.log("PROPRIO compte " + (own ? own.id : "introuvable") + " · cible " + (tgt ? tgt.id : "-"));
   if (own && tgt) {
     const odb = env.authenticatedContext(own.data.uid).firestore();
@@ -123,6 +123,8 @@ for (const x of allAcc) {
       " · ancien lien supprimé : " + await tryW("o5", () => odb.doc("users/" + tgt.data.uid).delete()) +
       " · pwview : " + await tryW("o6", () => odb.doc("pwview/" + tgt.id).set({ pw: "x", at: Date.now() })) +
       " · logins : " + await tryW("o7", () => odb.doc("logins/" + tgt.id).set({ email: tgt.id + "@x.local" })));
+    await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc("accounts/" + tgt.id).set(tgt.data); await ctx.firestore().doc("users/" + tgt.data.uid).set({ login: tgt.id }); });
+  }
   }
 }
 console.log("SUPERVISION : " + nOk + " cases autorisées, " + nKo + " refusées");
