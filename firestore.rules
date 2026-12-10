@@ -485,6 +485,57 @@ service cloud.firestore {
       allow delete: if can('admin') || (active() && resource.data.by == myLogin());
     }
 
+    // ---------- état-major : demandes officielles et signalements (auteur + état-major seulement) ----------
+    function emStaff() { return can('admin') || myGradeIdx() >= 7; }
+    function emReplyOk(d, old) {
+      return d.replies is list && d.replies.size() == old.replies.size() + 1 && d.replies.size() <= 60 &&
+        d.replies[old.replies.size()].keys().hasOnly(['by', 'byName', 'text', 'at', 'staff']) &&
+        d.replies[old.replies.size()].by == myLogin() && str(d.replies[old.replies.size()].text, 2000) &&
+        str(d.replies[old.replies.size()].byName, 60) && d.replies[old.replies.size()].at is number &&
+        d.replies[old.replies.size()].staff is bool;
+    }
+    match /emreq/{id} {
+      allow read: if (active() || isOwner()) && (resource.data.by == myLogin() || emStaff());
+      allow create: if (active() || isOwner()) &&
+        request.resource.data.keys().hasOnly(['kind', 'subject', 'text', 'about', 'by', 'byName', 'agentId', 'createdAt', 'updatedAt', 'status', 'replies']) &&
+        request.resource.data.kind in ['demande', 'signalement', 'autre'] &&
+        str(request.resource.data.subject, 120) && request.resource.data.subject.size() > 0 &&
+        str(request.resource.data.text, 3000) && request.resource.data.text.size() > 0 &&
+        (request.resource.data.get('about', null) == null || str(request.resource.data.about, 40)) &&
+        request.resource.data.by == myLogin() && str(request.resource.data.byName, 60) &&
+        request.resource.data.get('agentId', null) == myAgent() &&
+        request.resource.data.createdAt is number && request.resource.data.updatedAt is number &&
+        request.resource.data.status == 'open' && request.resource.data.replies == [];
+      allow update: if (active() || isOwner()) && (
+        // l'auteur ajoute une précision
+        (resource.data.by == myLogin() && changed().hasOnly(['replies', 'updatedAt']) &&
+          emReplyOk(request.resource.data, resource.data) && request.resource.data.replies[resource.data.replies.size()].staff == false) ||
+        // l'état-major répond et change le statut
+        (emStaff() && changed().hasOnly(['replies', 'updatedAt', 'status', 'handledBy']) &&
+          request.resource.data.status in ['open', 'progress', 'closed'] && str(request.resource.data.get('handledBy', ''), 60) &&
+          (request.resource.data.replies == resource.data.replies || emReplyOk(request.resource.data, resource.data))));
+      allow delete: if can('admin') || (active() && resource.data.by == myLogin() && resource.data.replies.size() == 0);
+    }
+
+    // ---------- PPA non réglementaires : propriétaire, copropriétaires et commandant seulement ----------
+    match /ppaflags/{agentId} {
+      allow read, delete: if isOwner() || (active() && myGradeIdx() == 10);
+      allow create, update: if (isOwner() || (active() && myGradeIdx() == 10)) &&
+        request.resource.data.keys().hasOnly(['name', 'prev', 'at', 'by']) &&
+        str(request.resource.data.name, 60) && request.resource.data.at is number && str(request.resource.data.by, 60) &&
+        (request.resource.data.get('prev', null) == null || str(request.resource.data.prev, 20));
+    }
+
+    // ---------- BCSO : collections préfixées bcso_ (agents, formations, salons, dispatch…) ----------
+    // réservé aux administrateurs quand le BCSO est activé ; toujours ouvert aux propriétaires
+    function bcsoOn() {
+      return exists(/databases/$(database)/documents/config/bcso) &&
+        get(/databases/$(database)/documents/config/bcso).data.get('on', false) == true;
+    }
+    match /{col}/{rest=**} {
+      allow read, write: if col.matches('bcso_.*') && (isOwner() || (can('admin') && bcsoOn()));
+    }
+
     // ---------- contrats : gérés par les administrateurs, visibles par les agents seulement si « visible » ----------
     function okDay(v) { return v == null || (v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
     match /contracts/{id} {
@@ -518,6 +569,10 @@ service cloud.firestore {
         request.resource.data.items is list && request.resource.data.items.size() <= 60 &&
         (request.resource.data.get('current', null) == null || request.resource.data.current in [1, 2, 3, 4, 5]) &&
         (request.resource.data.get('until', null) == null || request.resource.data.until is number);
+      // BCSO activé ou non (propriétaires seulement)
+      allow create, update: if isOwner() && id == 'bcso' &&
+        request.resource.data.keys().hasOnly(['on', 'at', 'by']) && request.resource.data.on is bool &&
+        request.resource.data.at is number && str(request.resource.data.by, 60);
       // réservé au propriétaire et aux copropriétaires
       allow create, update: if isOwner() && id == 'flash' &&
         request.resource.data.keys().hasOnly(['text', 'at', 'by', 'active', 'until', 'lock', 'codeHash']) &&

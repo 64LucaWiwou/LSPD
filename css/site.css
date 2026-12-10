@@ -1368,3 +1368,105 @@ input:focus,select:focus,textarea:focus{animation:focusGlow .5s ease-out}
 .id-v{word-break:break-all}
 .id-box .small{align-self:flex-start}
 .dt-sec .id-box{padding:4px 0}
+
+/* ---------- lisibilité : panneaux et menus opaques (le texte de derrière ne transparaît plus) ---------- */
+.panel,.agent,.acc,.crit,.sheet,.stat,.q,.login-card,.ppa-person{background:var(--glass),var(--panel-base,#0c0f15)}
+.tabs .wrap{background:linear-gradient(145deg,#182a52,#0c162e)}
+.notif-head{background:#141821;z-index:2}
+.modal{background:rgba(0,0,0,.86)}
+.modal-card{background:linear-gradient(145deg,#141822,#0b0d12)}
+.toast{background:linear-gradient(145deg,#182a52,#0f1d3b)}
+.org-place,.fb-form,.exam-side .panel{background:var(--glass),var(--panel-base,#0c0f15)}
+
+/* ---------- image agrandie : ajustée à l'écran, puis taille réelle avec défilement ---------- */
+.lightbox{overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.lightbox.img-lb{display:block;padding:0;cursor:default}
+.img-lb .lb-stage{min-width:100%;min-height:100%;display:flex;align-items:center;justify-content:center;padding:60px 12px 16px;box-sizing:border-box}
+.img-lb .lb-stage img{max-width:100%;max-height:calc(100dvh - 84px);cursor:zoom-in}
+.img-lb.zoom .lb-stage{display:block;width:max-content;min-width:100%;text-align:center}
+.img-lb.zoom .lb-stage img{max-width:none;max-height:none;cursor:zoom-out;border-radius:0}
+.lb-bar{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:12px;display:flex;gap:8px;z-index:3}
+.lb-bar .lb-close{position:static}
+.lb-bar button{background:#1a1f2b;border-color:var(--stroke-2)}
+body.lb-open{overflow:hidden}
+
+/* ---------- messagerie sur téléphone : la liste, puis la conversation en plein écran ---------- */
+.ct-back{display:none;flex:none;width:36px;height:36px;min-height:0;padding:0;border-radius:50%;font-size:1.5rem;line-height:1;place-items:center}
+.ct-head{min-width:0}.ct-head>div{min-width:0}.ct-head b{overflow-wrap:anywhere}
+@media (max-width:800px){
+  .ct-layout{display:block;height:auto;min-height:0}
+  .ct-layout.m-list .ct-main{display:none}
+  .ct-layout.m-conv .ct-side{display:none}
+  .ct-side{max-height:none}
+  .ct-main{height:calc(100dvh - 170px);min-height:340px;scroll-margin-top:8px}
+  .ct-back{display:inline-grid}
+  .ct-head{padding:8px 10px;gap:8px}
+  .ct-thread{padding:10px}
+  .ct-msg{max-width:88%}
+  .ct-compose{padding:8px;gap:6px}
+  .ct-compose textarea,.ct-compose input{font-size:16px}
+  .fc-panel .fc-thread{height:calc(100dvh - 330px);min-height:260px}
+  .msg-img{max-width:100%}
+}
+
+/* ---------- état-major ---------- */
+.em-form select{width:100%}
+.em-item{padding:0;overflow:hidden}
+.em-item.todo{border-color:var(--gold)}
+.em-head{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;text-align:left;padding:12px 16px;border:0;border-radius:0;background:transparent;transform:none!important}
+.em-head:hover{background:rgba(255,255,255,.04)}
+.em-top{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.em-subj{font-family:var(--f-display);font-size:1.05rem;overflow-wrap:anywhere}
+.em-st{font-size:.72rem;font-weight:700;padding:2px 9px;border-radius:99px;border:1px solid var(--stroke)}
+.em-st.es-open{color:#1a1405;background:var(--gold);border-color:transparent}
+.em-st.es-progress{color:#bcd6ff;border-color:rgba(143,199,255,.45)}
+.em-st.es-closed{color:var(--muted)}
+.em-new{font-size:.72rem;font-weight:700;color:#ffd0d0;background:rgba(170,51,51,.25);border:1px solid #a33;padding:2px 9px;border-radius:99px}
+.em-about{margin:0 16px 8px;font-size:.9rem}
+.em-thread{display:flex;flex-direction:column;gap:8px;padding:0 16px 12px}
+.em-msg{padding:9px 12px;border-radius:12px;border:1px solid var(--stroke);background:rgba(255,255,255,.04)}
+.em-msg.staff{border-color:rgba(224,180,74,.45);background:rgba(224,180,74,.08)}
+.em-msg p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.em-who{font-size:.75rem;color:var(--muted)}
+.em-reply{display:flex;gap:8px;align-items:flex-end;padding:0 16px 12px}
+.em-reply textarea{min-height:48px}
+.em-acts{padding:0 16px 14px;gap:8px}
+
+/* ---------- administration : outils et mises à jour ---------- */
+.tools{display:grid;gap:14px}
+.tool h3{margin:0 0 6px}
+.tool .acc-row{margin-top:10px}
+.tool-names{margin:10px 0 0;padding-left:20px;columns:2;column-gap:28px}
+.tool-names li{break-inside:avoid;padding:2px 0}
+@media (max-width:640px){.tool-names{columns:1}}
+.tool-sub{margin:16px 0 8px;font-size:.95rem}
+.tool-flags{display:flex;flex-direction:column;gap:6px}
+button.primary.confirm{background:#a33;border-color:#a33;color:#fff}
+.ppa-flag{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:10px 14px 0;border-color:#a33;background:rgba(170,51,51,.14);color:#ffd8d8}
+.chlog{display:grid;gap:12px}
+.chlog-v ul{margin:8px 0 0;padding-left:20px}
+.chlog-v li{padding:2px 0}
+.chlog-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chlog-num{font-family:var(--f-display);font-size:1.1rem}
+.chlog-v.cur{border-color:rgba(224,180,74,.5)}
+.corps-btn{font-size:.8rem;padding:6px 10px;border-color:rgba(214,174,92,.55)}
+
+/* ---------- BCSO : brun kaki et vert forêt, étoile dorée ---------- */
+html.bcso{
+  --bg:#050604; --surface:#15180f; --surface-2:#1c2015; --line:#3b4632;
+  --fg:#eeebdd; --muted:#aba98f; --navy:#2b3524; --navy-2:#36432c; --navy-fg:#f2eedc;
+  --gold:#d8b062; --gold-2:#aa8640; --gold-soft:#3a3018; --gold-ink:#d8b062;
+  --glass:linear-gradient(145deg,rgba(196,172,112,.10),rgba(255,255,255,.035) 45%,rgba(110,140,70,.07));
+  --panel-base:#0d0f0a;
+}
+html.bcso body::before{background:radial-gradient(closest-side,rgba(60,78,40,.75),rgba(60,78,40,.25) 50%,transparent)}
+html.bcso body::after{background:radial-gradient(closest-side,rgba(216,176,98,.16),rgba(216,176,98,.04) 50%,transparent)}
+html.bcso .tabs .wrap{background:linear-gradient(145deg,#36432c,#1d2517)}
+html.bcso .modal-card,html.bcso .notif-panel{background:linear-gradient(145deg,#191d13,#0d0f0a)}
+html.bcso .notif-head{background:#191d13}
+html.bcso .toast{background:linear-gradient(145deg,#36432c,#2b3524);border-color:rgba(216,176,98,.5)}
+html.bcso select option,html.bcso select optgroup{background-color:#15180f;color:#eeebdd}
+html.bcso select optgroup{color:#d8b062}
+html.bcso .ct-react-pick,html.bcso .ct-emo-panel,html.bcso .fc-ac,html.bcso .lb-bar button{background:#1f2418}
+@media (max-width:760px){html.bcso .tabs #tabs{background:#1b2215!important}}
+html.bcso .hero{background:linear-gradient(120deg,#3a4630,var(--navy) 55%,#1d2517)}

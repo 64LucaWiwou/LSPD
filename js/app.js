@@ -105,22 +105,44 @@ if(configured){
     auth2=initializeAuth(app2,{persistence:inMemoryPersistence});
   }catch(e){console.error(e);initError="La configuration Firebase est invalide : recopie-la depuis Paramètres du projet > Vos applications. Détail : "+(e&&e.message||e)}
 }
+/* ---------- BCSO : même site, données séparées (réservé aux administrateurs, activé par les propriétaires) ---------- */
+const BCSO=(()=>{try{return localStorage.getItem("lspd-corps")==="bcso"}catch(e){return false}})();
+// collections propres au BCSO (préfixe bcso_) ; tout le reste est commun aux deux corps (comptes, civils, PPA, DEFCON, suggestions…)
+const CORPS=BCSO?"BCSO":"LSPD";
+const BCSO_SEP=["agents","blames","bulletins","criteria","duty","entries","evals","fchat","messages","notifications","ops","requests","sessions-rookie","contracts","emreq","ppaflags"];
+const BCSO_CFG=["formations","formation-req","fchat","bulletins","fcollab"];
+function mp(p){
+  if(!BCSO)return p;
+  const parts=String(p).split("/"),c=parts[0];
+  if(c==="config"&&parts.length>1&&BCSO_CFG.includes(parts[1]))return "bcso_config/"+parts.slice(1).join("/");
+  return BCSO_SEP.includes(c)?"bcso_"+p:p;
+}
+function setCorps(c){try{if(c==="bcso")localStorage.setItem("lspd-corps","bcso");else localStorage.removeItem("lspd-corps")}catch(e){}location.hash="accueil";location.reload()}
+if(BCSO){
+  document.documentElement.classList.add("bcso");
+  document.title="BCSO — Centre de commandement";
+  const h=document.querySelector(".hero h1");if(h)h.textContent="BCSO — Centre de commandement";
+  const sub=document.querySelector(".hero p");if(sub)sub.textContent="Blaine County Sheriff's Office · Registre, examens et administration";
+  const b=document.querySelector(".hero .badge");if(b){b.src="bcso.svg";b.alt="Blaine County Sheriff's Office"}
+  const tc=document.querySelector('meta[name="theme-color"]');if(tc)tc.content="#2b3524";
+  document.querySelectorAll(".na-date").forEach(l=>{if(l.firstChild&&l.firstChild.nodeType===3)l.firstChild.textContent="Entrée au BCSO "});
+}
 // petite couche qui garde la même façon d'écrire que la version précédente
 const db={
-  doc:p=>({
+  doc:p=>(p=mp(p),{
     get:async()=>{const d=await getDoc(doc(fs,p));return d.exists()?d.data():null},
     set:d=>tracked(setDoc(doc(fs,p),d)),
     update:d=>tracked(setDoc(doc(fs,p),d,{merge:true})),
     delete:()=>tracked(deleteDoc(doc(fs,p))),
   }),
   // seulement les n derniers documents (économise les lectures du quota gratuit)
-  latest:(p,field,n)=>({
+  latest:(p,field,n)=>(p=mp(p),{
     onSnapshot:(cb,err)=>onSnapshot(fsQuery(collection(fs,p),fsOrderBy(field,"desc"),fsLimit(n)),s=>cb({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:s.metadata}),e=>{netErr(e);if(err)err(e);else console.error(e)}),
   }),
-  where:(p,field,val)=>({
+  where:(p,field,val)=>(p=mp(p),{
     onSnapshot:(cb,err)=>onSnapshot(fsQuery(collection(fs,p),fsWhere(field,"==",val)),s=>cb({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:s.metadata}),e=>{netErr(e);if(err)err(e);else console.error(e)}),
   }),
-  collection:p=>({
+  collection:p=>(p=mp(p),{
     add:d=>tracked(addDoc(collection(fs,p),d)),
     // includeMetadataChanges : sans lui, Firebase ne prévient jamais quand les données en cache sont confirmées par le serveur
     // (fromCache reste vrai et les actions qui attendent des données à jour ne se lancent pas)
@@ -144,6 +166,8 @@ const GRADES=[
   {id:"capitaine",label:"Capitaine",chev:3,next:"Commandant"},
   {id:"commandant",label:"Commandant",chev:3,next:null},
 ];
+if(BCSO){const L=["Deputy Trainee","Deputy I","Deputy II","Deputy III","Senior Deputy","Sergeant","Master Sergeant","Lieutenant","Captain","Undersheriff","Sheriff"];
+  GRADES.forEach((g,i)=>{g.label=L[i];g.next=L[i+1]||null})}
 const STATUS=[{id:"promu",label:"Montée en grade"},{id:"valide",label:"Validé"},{id:"attente",label:"En attente"},{id:"refuse",label:"Refusé"}];
 const PERMS=[
   {id:"admin",label:"Panel administration",desc:"Gérer les comptes et les permissions, les formations et les blâmes"},
@@ -163,7 +187,10 @@ const gradeLabel=id=>(GRADES.find(g=>g.id===id)||{label:id}).label;
 let authUser=null,isOwner=false,isMainOwner=false;
 // propriétaire principal (UID ci-dessus) ou copropriétaire (coché par le propriétaire principal)
 const isOwnerAcc=a=>!!a&&(a.uid===OWNER_UID||a.coowner===true);
-let agents=[],entries=[],criteria={},accounts=[],pwv={},blames=[];const pwShow={};
+let agents=[],entries=[],criteria={},accounts=[],pwv={},blames=[];
+let accRaw=[],bcsoLinks={},cfgB={},bcsoOn=false;
+function mapAcc(){accounts=BCSO?accRaw.map(a=>({...a,lspdAgentId:a.agentId||null,agentId:bcsoLinks[a.id]||null})):accRaw}
+function applyCfgB(){if(BCSO)BCSO_CFG.forEach(k=>{cfg[k]=cfgB[k]||[]})}const pwShow={};
 const loaded={acc:false};
 let unsubs=[];
 let me=null,view="accueil";
@@ -219,6 +246,7 @@ const TABS=[
   {id:"blocnotes",label:"Bloc-notes",can:()=>!!me},
   {id:"contact",label:"Contact",can:()=>!!me},
   {id:"suggestions",label:"Suggestions",can:()=>!!me},
+  {id:"etatmajor",label:"État-major",can:()=>!!me},
   {id:"admin",label:"Administration",can:()=>perm("admin"),cls:"admin"},
   {id:"profil",label:"Mon profil",can:()=>true,hidden:true},
 ];
@@ -229,7 +257,7 @@ const GROUPS=[
   {id:"effectifs",label:"Effectifs",icon:"👮",tabs:["registre","organigramme"]},
   {id:"formation",label:"Formations & examens",short:"Formations",icon:"🎓",tabs:["formations","ppa","ppal","rookie"]},
   {id:"operations",label:"Opérations",icon:"🚨",tabs:["dispatch","blocnotes","defcon","equipement","civils","contrats"]},
-  {id:"comm",label:"Communication",short:"Messages",icon:"💬",tabs:["contact","suggestions"]},
+  {id:"comm",label:"Communication",short:"Messages",icon:"💬",tabs:["contact","etatmajor","suggestions"]},
   {id:"admin",label:"Administration",short:"Admin",icon:"⚙️",tabs:["admin"],cls:"admin"},
 ];
 const groupOf=v=>GROUPS.find(g=>g.tabs.includes(v))||GROUPS[0];
@@ -237,6 +265,7 @@ const lastInGroup={};
 function tabBadgeOf(id){
   if(id==="formations"){const n=(canTrain()?requests.filter(x=>x.status==="pending").length:0)+fcUnreadAll();return n?{n,t:"Demandes de formation ou messages de salon"}:null}
   if(id==="suggestions"&&fbAdmin()){const n=feedback.filter(x=>(x.status||"new")==="new").length;return n?{n,t:"Nouvelles suggestions ou bugs"}:null}
+  if(id==="etatmajor"){const n=emBadge();return n?{n,t:emStaff()?"Demandes à l'état-major sans réponse":"Nouvelles réponses de l'état-major"}:null}
   if(id==="contact"){const n=msgUnread();return n?{n,t:plural(n,"message")+" non lu"}:null}
   return null;
 }
@@ -300,7 +329,7 @@ function renderShellCore(){
     signOut(auth);
   }
   const logged=!!me;
-  if(authUser){syncNotifListener();syncPwListener();syncAuditListener();syncMsgListener();syncContractListener();syncEvalListener()}
+  if(authUser){syncEmListener();syncFlagListener();syncNotifListener();syncPwListener();syncAuditListener();syncMsgListener();syncContractListener();syncEvalListener()}
   if(me&&pendingLoginAudit){pendingLoginAudit=false;audit("Connexion","")}
   $("#v-login").hidden=logged;$("#app").hidden=!logged;$("#who").hidden=!logged;
   if(!logged){lastView=null;$("#force-pw").hidden=true;if(detail)closeAgent();return}
@@ -311,6 +340,7 @@ function renderShellCore(){
   if(lockPw){$("#who-name").textContent=me.name||me.id;$("#who-id").textContent="@"+me.id;if(detail)closeAgent();lastView=null;
     if(!$("#force-pw").dataset.on){$("#force-pw").dataset.on="1";fpwCheck();setTimeout(()=>$("#fpw-new").focus(),50)}return}
   $("#force-pw").dataset.on="";
+  renderCorpsBtn();bcsoGuard();
   $("#who-name").textContent=me.name||me.id;
   $("#who-id").textContent=me.owner?"propriétaire":"@"+me.id;
   const tabs=TABS.filter(t=>t.can());
@@ -331,6 +361,7 @@ function renderShellCore(){
   else if(view==="equipement")renderEquip();
   else if(view==="contact")renderContact();
   else if(view==="suggestions")renderFeedback();
+  else if(view==="etatmajor")renderEm();
   else if(view==="contrats")renderContracts();
   else if(view==="blocnotes")renderOps();
   else if(view==="dispatch")renderDispatch();
@@ -467,7 +498,7 @@ function renderProfil(){
     if(a){
       rows.push(["Grade",gradeLabel(a.grade)]);
       rows.push(["Matricule",a.matricule||"—"]);
-      rows.push(["Entrée au LSPD",a.joinedAt?fmtDate(a.joinedAt)+" ("+seniority(a.joinedAt)+")":"non renseignée"]);
+      rows.push(["Entrée au "+CORPS,a.joinedAt?fmtDate(a.joinedAt)+" ("+seniority(a.joinedAt)+")":"non renseignée"]);
       rows.push(["Superviseur",a.supervisor&&agentName(a.supervisor)?agentName(a.supervisor):"aucun"]);
       const fs=a.formations||{};const done=FORMATIONS.filter(f=>fs[f.id]&&fs[f.id].status==="valide").map(f=>f.label);
       rows.push(["Formations validées",done.length?done.join(", "):"aucune"]);
@@ -664,7 +695,7 @@ function preview(a,f){
       el("div",{class:"agent-id"},el("div",{class:"rank"},gradeLabel(a.grade),a.matricule?el("span",{class:"mat"},"Matricule "+a.matricule):null),el("h3",{},a.name),
         a.supervisor&&agentName(a.supervisor)?el("div",{class:"sup-line"},"Superviseur : ",el("b",{},agentName(a.supervisor))):
         noSup?el("div",{class:"sup-line sup-missing"},"⚠ Aucun superviseur"):null),
-      isNewcomer(a)?newBadge():null),
+      isNewcomer(a)?newBadge():null,canSeeFlags()&&ppaMarks[a.id]?el("span",{class:"pill bad",title:"PPA non passé de façon réglementaire"},"⚠ PPA"):null),
     prog,
     el("div",{class:"pv-foot"},
       stO?el("span",{class:"st-pill "+a.status},stO.label):null,
@@ -738,10 +769,11 @@ function agentDetail(a,ctx,f){
       a.supervisor&&agentName(a.supervisor)?el("div",{class:"sup-line"},"Superviseur : ",el("b",{},agentName(a.supervisor))):null,
       a.lastPromotion?el("div",{class:"sup-line"},"Promu "+gradeLabel(a.lastPromotion.to)+(a.lastPromotion.date?" le "+fmtDate(a.lastPromotion.date):"")+(a.lastPromotion.by?" par ":""),a.lastPromotion.by?el("b",{},a.lastPromotion.by):null):null,
       a.interview?el("div",{class:"sup-line"},"Entretien : "+String(a.interview.score).replace(".",",")+"/"+(a.interview.max||20)+(a.interview.date?" · "+fmtDate(a.interview.date):"")+(a.interview.examiner?" · "+a.interview.examiner:"")):null,
-      a.joinedAt?el("div",{class:"sup-line"},"Au LSPD depuis le "+fmtDate(a.joinedAt)+" · "+seniority(a.joinedAt)):null,
+      a.joinedAt?el("div",{class:"sup-line"},"Au "+CORPS+" depuis le "+fmtDate(a.joinedAt)+" · "+seniority(a.joinedAt)):null,
       needsSup(a)?el("div",{class:"sup-line sup-missing"},"⚠ Aucun superviseur : à attribuer"):null),
       isNewcomer(a)?newBadge():null,
     el("div",{class:"pills"},nB?el("span",{class:"pill bad"},plural(nB,"blâme")):null,el("span",{class:"pill"},plural(agentEntries(a.id).length,"remarque")))));
+  {const pf=ppaFlagBox(a);if(pf)wrap.append(pf)}
 
   // formation mise en avant quand on vient de l'onglet Formations
   if(f)wrap.append(formationBlock(a,f,ctx,true));
@@ -828,7 +860,7 @@ function agentDetail(a,ctx,f){
       el("div",{class:"gest-grid"},
         row("Nom",nmI,el("button",{...sb,onclick:saveNm},"Renommer")),
         row("Matricule",mt,el("button",{...sb,onclick:saveMat},"Enregistrer")),
-        row("Entrée au LSPD",jd,el("button",{...sb,onclick:saveJd},"Enregistrer")),
+        row("Entrée au "+CORPS,jd,el("button",{...sb,onclick:saveJd},"Enregistrer")),
         sel?row("Grade",sel):null,
         row("Superviseur",sup)),
       ctx!=="me"?el("div",{class:"agent-foot",style:"border:0;padding-top:4px"},el("button",{class:"x"+(s.confirmAgent?" confirm":""),type:"button",onclick:()=>delAgent(ctx,a)},s.confirmAgent?"Confirmer le retrait (remarques supprimées)":"Retirer l'agent")):null));
@@ -947,7 +979,7 @@ async function renameAgent(a,v){
   try{
     await db.doc("agents/"+a.id).update({name:n});
     if(perm("admin"))for(const ac of accounts.filter(x=>x.agentId===a.id&&x.name===a.name&&!isOwnerAcc(x)))
-      try{await db.doc("accounts/"+ac.id).update({name:n})}catch(e){console.error(e)}
+      if(!BCSO)try{await db.doc("accounts/"+ac.id).update({name:n})}catch(e){console.error(e)}
     toast(a.name+" renommé en "+n);audit("Agent renommé",a.name+" → "+n);
   }catch(e){fail(e)}
 }
@@ -1006,7 +1038,7 @@ async function delAgent(ctx,a){
     for(const e of entries.filter(x=>x.agentId===a.id))await db.doc("entries/"+e.id).delete();
     if(perm("admin")){
       for(const b of blames.filter(x=>x.agentId===a.id))await db.doc("blames/"+b.id).delete();
-      for(const ac of accounts.filter(x=>x.agentId===a.id))await db.doc("accounts/"+ac.id).update({agentId:null});
+      for(const ac of accounts.filter(x=>x.agentId===a.id))await (BCSO?db.doc("bcso_links/"+ac.id).delete():db.doc("accounts/"+ac.id).update({agentId:null}));
     }
     await db.doc("agents/"+a.id).delete();toast(a.name+" retiré du registre");audit("Agent retiré du registre",a.name);
     if(detail&&detail.id===a.id)closeAgent();
@@ -1079,7 +1111,7 @@ async function delBlame(ctx,a,bid){
 let ppaSyncT=null,ppaSyncBusy=false;
 const ppaFormationId=()=>{const f=FORMATIONS.find(x=>x.id==="ppa")||FORMATIONS.find(x=>normName(x.label)==="ppa");return f?f.id:null};
 function schedulePpaSync(){
-  if(!me||!canFormation()||!loaded.ag||!loaded.ppa||!loaded.cfg||ppaSyncBusy)return;
+  if(BCSO||!me||!canFormation()||!loaded.ag||!loaded.ppa||!loaded.cfg||ppaSyncBusy)return;
   clearTimeout(ppaSyncT);ppaSyncT=setTimeout(syncPpaFormation,2500);
 }
 async function syncPpaFormation(){
@@ -3307,12 +3339,21 @@ function imgEl(id){
   return el("button",{type:"button",class:"msg-img"+(imgCache[id]==="missing"?" gone":""),title:"Agrandir l'image","aria-label":"Agrandir l'image",onclick:ev=>{ev.stopPropagation();openLightbox(id)}},
     el("img",{"data-img":id,alt:"Image envoyée",src:src||undefined,loading:"lazy"}));
 }
+// image agrandie : ajustée à l'écran ; un clic (ou « Taille réelle ») l'affiche en grand et on la fait défiler
 function openLightbox(id){
   const src=imgCache[id];if(!src||src==="missing")return;
-  const box=el("div",{class:"lightbox",role:"dialog","aria-modal":"true","aria-label":"Image",tabindex:"-1",onclick:()=>box.remove()},
-    el("img",{src,alt:"Image envoyée"}),el("button",{type:"button",class:"lb-close","aria-label":"Fermer"},"✕"));
-  box.addEventListener("keydown",ev=>{if(ev.key==="Escape")box.remove()});
-  document.body.append(box);box.focus();
+  const img=el("img",{src,alt:"Image envoyée"});
+  const zoomBtn=el("button",{type:"button",class:"lb-zoom"},"Taille réelle");
+  const close=()=>{box.remove();document.body.classList.remove("lb-open")};
+  const zoom=on=>{box.classList.toggle("zoom",on);zoomBtn.textContent=on?"Ajuster à l'écran":"Taille réelle"};
+  const stage=el("div",{class:"lb-stage"},img);
+  const box=el("div",{class:"lightbox img-lb",role:"dialog","aria-modal":"true","aria-label":"Image",tabindex:"-1"},stage,
+    el("div",{class:"lb-bar"},zoomBtn,el("button",{type:"button",class:"lb-close","aria-label":"Fermer",onclick:close},"✕")));
+  box.addEventListener("click",ev=>{if(ev.target===box||ev.target===stage)close()});
+  img.addEventListener("click",ev=>{ev.stopPropagation();zoom(!box.classList.contains("zoom"))});
+  zoomBtn.addEventListener("click",ev=>{ev.stopPropagation();zoom(!box.classList.contains("zoom"))});
+  box.addEventListener("keydown",ev=>{if(ev.key==="Escape")close()});
+  document.body.classList.add("lb-open");document.body.append(box);box.focus();
 }
 // image en attente d'envoi, par zone de saisie (contact : id de l'agent ; salon : "fc-"+formation)
 const pendImg={};let imgBusy=null;
@@ -3393,7 +3434,7 @@ function bulExtras(b){
 }
 function syncFchat(){
   if(!loaded.ag||!loaded.cfg)return;
-  doaRename();gndAutoCollab();gndAutoRoles();
+  if(!BCSO){doaRename();gndAutoCollab();gndAutoRoles()}
   const want=new Set(FORMATIONS.filter(f=>fcEnabled(f.id)&&fcMember(f.id)).map(f=>f.id));
   Object.keys(fcSubs).filter(f=>!want.has(f)).forEach(f=>{try{fcSubs[f]()}catch(e){}delete fcSubs[f];delete fcMsgs[f]});
   want.forEach(f=>{if(fcSubs[f])return;fcMsgs[f]=[];
@@ -3757,7 +3798,7 @@ function fcArea(fd){
 document.addEventListener("click",()=>{if(fcReactOpen||fcEmojiOpen){fcReactOpen=null;fcEmojiOpen=false;if(view==="formations")renderFormations()}});
 
 /* ---------- Contact : messagerie avec son superviseur et les superviseurs (Sergent et plus) ---------- */
-let msgsIn=[],msgsOut=[],msgAgent=null,msgUnsubs=[],ctSel=null,ctQ="",ctDraft={},ctScrollBottom=true,ctReactOpen=null,ctEmojiOpen=false;
+let msgsIn=[],msgsOut=[],msgAgent=null,msgUnsubs=[],ctSel=null,ctMobList=true,ctQ="",ctDraft={},ctScrollBottom=true,ctReactOpen=null,ctEmojiOpen=false;
 // réactions rapides et émojis du clavier
 const REACTS=["👍","❤️","😂","😮","😢","🙏","✅","🔥","👮"];
 const EMOJIS=["😀","😁","😂","🤣","😊","😉","😍","😎","🤔","😐","😅","😬","😢","😭","😡","🤯","😴","🥳","👍","👎","👏","🙏","💪","🤝","👋","👌","✌️","🫡","❤️","🔥","⭐","✅","❌","⚠️","❓","❗","🚓","🚨","👮","🚔","🔫","🛡️","📻","📋","📍","🕐","☕","🎉"];
@@ -3842,7 +3883,7 @@ function renderContact(){
     const myAgents=agents.filter(a=>a.supervisor===mine.id&&a.id!==mine.id).sort(byGrade);
     if(!ctSel)ctSel=(convs[0]||mySup||sups[0]||{}).id||null;
     const row=(a,tag)=>{const n=msgsIn.filter(m=>m.from===a.id&&!m.read).length,l=lastBy[a.id];
-      return el("button",{type:"button",class:"ct-row"+(a.id===ctSel?" on":"")+(n?" unread":""),onclick:()=>{ctSel=a.id;ctScrollBottom=true;renderContact();setTimeout(()=>{const t=$("#ct-text");if(t)t.focus()},0)}},
+      return el("button",{type:"button",class:"ct-row"+(a.id===ctSel?" on":"")+(n?" unread":""),onclick:()=>{ctSel=a.id;ctMobList=false;ctScrollBottom=true;renderContact();setTimeout(()=>{if(innerWidth<=800){const m=document.querySelector(".ct-main");if(m)m.scrollIntoView({block:"start"})}const t=$("#ct-text");if(t)t.focus()},0)}},
         el("span",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
         el("span",{class:"ct-txt"},el("b",{},a.name,tag?el("span",{class:"ct-tag"},tag):null),
           el("small",{},l?(l.from===mine.id?"Toi : ":"")+(String(l.text||"").slice(0,60)||(l.img?"📷 Image":l.vid?"🎬 Vidéo":"")):gradeLabel(a.grade))),
@@ -3863,7 +3904,7 @@ function renderContact(){
     if(!a)main.append(el("div",{class:"state"},"Choisis une personne à gauche pour lui écrire."));
     else{
       const th=msgThread(a.id);
-      main.append(el("div",{class:"ct-head"},el("span",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
+      main.append(el("div",{class:"ct-head"},el("button",{type:"button",class:"ct-back","aria-label":"Retour à la liste des contacts",onclick:()=>{ctMobList=true;renderContact()}},"‹"),el("span",{class:"mono-ini","aria-hidden":"true"},initials(a.name)),
         el("div",{},el("b",{},a.name),el("span",{class:"sup-line"},gradeLabel(a.grade)+(mySup&&mySup.id===a.id?" · ton superviseur attitré":a.supervisor===mine.id?" · tu le supervises":"")))));
       const thread=el("div",{class:"ct-thread"},th.length?th.flatMap((m,i)=>{const prev=th[i-1],day=new Date(m.createdAt).toDateString(),newDay=!prev||new Date(prev.createdAt).toDateString()!==day;
         const d=new Date(m.createdAt),hm=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
@@ -3891,7 +3932,7 @@ function renderContact(){
       setTimeout(()=>{const t=root.querySelector(".ct-thread");if(t&&(ctScrollBottom||wasBottom))t.scrollTop=t.scrollHeight;ctScrollBottom=false},0);
       if(view==="contact")markThreadRead(a.id);
     }
-    root.append(el("div",{class:"ct-layout"},side,main));
+    root.append(el("div",{class:"ct-layout "+(ctMobList||!a?"m-list":"m-conv")},side,main));
   });
 }
 function relDay(t){const d=new Date(t),n=new Date(),y=new Date(Date.now()-864e5);
@@ -4700,6 +4741,294 @@ buildExam("ppal");
 })();
 examLayout("ppa",$("#ppa-exam"));examLayout("rookie",$("#v-rookie"));examLayout("ppal",$("#ppal-exam"));
 
+/* ---------- BCSO : accès et bascule entre les deux corps ---------- */
+function bcsoAllowed(){return !!me&&(isOwner||(perm("admin")&&bcsoOn))}
+function renderCorpsBtn(){
+  const b=$("#corps-btn");if(!b)return;
+  b.hidden=!(BCSO||bcsoAllowed());
+  b.textContent=BCSO?"Retour LSPD":"BCSO";
+  b.title=BCSO?"Revenir au site du LSPD":"Ouvrir le site du BCSO (réservé à l'administration)";
+}
+// sortie automatique du BCSO quand il est désactivé ou que le compte n'est plus administrateur
+let bcsoLeaving=false;
+function bcsoGuard(){if(BCSO&&!bcsoLeaving&&me&&loaded.acc&&loaded.cfg&&!bcsoAllowed()){bcsoLeaving=true;toast("Le BCSO est désactivé : retour au LSPD.");setTimeout(()=>setCorps("lspd"),900)}}
+async function setBcsoOn(v){
+  if(!isOwner)return;
+  try{await db.doc("config/bcso").set({on:!!v,at:Date.now(),by:me.name||me.id});toast(v?"BCSO activé : les administrateurs y ont accès.":"BCSO désactivé : seuls les propriétaires y ont accès.");audit(v?"BCSO activé":"BCSO désactivé","")}catch(e){fail(e)}
+}
+
+/* ---------- État-major : demandes officielles et signalements ---------- */
+// visibles seulement par leur auteur et par l'état-major (Lieutenant et au-dessus, administration, propriétaires)
+const EM_MIN=7;
+const EM_KINDS={demande:"Demande officielle",signalement:"Signalement d'un agent",autre:"Autre sujet"};
+const EM_STATUS={open:"Nouvelle",progress:"En traitement",closed:"Clôturée"};
+let emItems=[],emUnsub=null,emMode=null,emDraft={kind:"demande",subject:"",text:"",about:""},emOpen=null,emReply={},emFilter="open",emDelArm=null;
+const emSeen=(()=>{try{return JSON.parse(localStorage.getItem("lspd-em-seen")||"{}")||{}}catch(e){return{}}})();
+function emStaff(){return !!me&&(isOwner||perm("admin")||myGradeIdx()>=EM_MIN)}
+function syncEmListener(){
+  const want=!me?null:emStaff()?"all":"me:"+me.id;
+  if(want===emMode)return;
+  emStop();emMode=want;if(!want)return;
+  const cb=s=>{emItems=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()};
+  emUnsub=want==="all"?db.collection("emreq").onSnapshot(cb,e=>console.error(e)):db.where("emreq","by",me.id).onSnapshot(cb,e=>console.error(e));
+}
+function emStop(){if(emUnsub){try{emUnsub()}catch(e){}emUnsub=null}emMode=null;emItems=[]}
+const emLast=t=>(t.replies||[]).at(-1)||{by:t.by,at:t.createdAt,staff:false};
+const emLastAt=t=>emLast(t).at||t.createdAt||0;
+// à traiter : pour l'état-major, les demandes dont le dernier mot vient de l'auteur ; pour l'auteur, les réponses non lues
+function emTodo(t){
+  if(t.status==="closed")return false;
+  if(emStaff()&&t.by!==me.id)return !emLast(t).staff;
+  return emLast(t).staff&&emLastAt(t)>(emSeen[t.id]||0);
+}
+function emBadge(){return me?emItems.filter(emTodo).length:0}
+function emStaffAgents(){
+  const ids=new Set(agents.filter(a=>gIdx(a.grade)>=EM_MIN).map(a=>a.id));
+  accounts.filter(a=>!a.disabled&&(a.owner||a.coowner||(a.perms&&a.perms.admin))&&a.agentId).forEach(a=>ids.add(a.agentId));
+  if(me&&me.agentId)ids.delete(me.agentId);
+  return [...ids];
+}
+async function emSend(){
+  const kind=emDraft.kind,subject=emDraft.subject.trim(),text=emDraft.text.trim();
+  if(!subject){toast("Donne un objet à ta demande.");return}
+  if(!text){toast("Écris ta demande avant de l'envoyer.");return}
+  if(kind==="signalement"&&!emDraft.about){toast("Choisis l'agent concerné par le signalement.");return}
+  try{
+    await db.collection("emreq").add({kind,subject:subject.slice(0,120),text:text.slice(0,3000),about:kind==="signalement"?emDraft.about:null,
+      by:me.id,byName:me.name||me.id,agentId:me.agentId||null,createdAt:Date.now(),updatedAt:Date.now(),status:"open",replies:[]});
+    emStaffAgents().forEach(id=>notify(id,"État-major : "+EM_KINDS[kind].toLowerCase()+" de "+(me.name||me.id)+" — « "+subject.slice(0,70)+" »","etatmajor"));
+    emDraft={kind:"demande",subject:"",text:"",about:""};
+    toast("Envoyé à l'état-major. Tu recevras une notification à chaque réponse.");
+    audit("Demande à l'état-major",EM_KINDS[kind]+" : "+subject.slice(0,120));
+  }catch(e){fail(e)}
+}
+async function emSendReply(t){
+  const text=(emReply[t.id]||"").trim();if(!text){toast("Écris ta réponse avant de l'envoyer.");return}
+  if((t.replies||[]).length>=60){toast("Cette demande a atteint 60 réponses : ouvre une nouvelle demande.");return}
+  const staff=emStaff()&&t.by!==me.id;
+  const r={by:me.id,byName:me.name||me.id,text:text.slice(0,2000),at:Date.now(),staff};
+  const patch={replies:[...(t.replies||[]),r],updatedAt:Date.now()};
+  if(staff&&t.status==="open"){patch.status="progress";patch.handledBy=me.name||me.id}
+  try{
+    await db.doc("emreq/"+t.id).update(patch);emReply[t.id]="";
+    if(staff){if(t.agentId)notify(t.agentId,"État-major : réponse à « "+String(t.subject).slice(0,60)+" »","etatmajor")}
+    else{const ids=new Set((t.replies||[]).filter(x=>x.staff).map(x=>(accounts.find(a=>a.id===x.by)||{}).agentId).filter(Boolean));
+      (ids.size?[...ids]:emStaffAgents()).forEach(id=>notify(id,"État-major : "+(me.name||me.id)+" a répondu sur « "+String(t.subject).slice(0,60)+" »","etatmajor"))}
+  }catch(e){fail(e)}
+}
+async function emSetStatus(t,v){
+  if(!emStaff()||t.status===v)return;
+  try{await db.doc("emreq/"+t.id).update({status:v,updatedAt:Date.now(),handledBy:me.name||me.id});
+    if(t.agentId&&t.by!==me.id)notify(t.agentId,"État-major : ta demande « "+String(t.subject).slice(0,60)+" » est "+EM_STATUS[v].toLowerCase()+".","etatmajor");
+    toast("Demande "+EM_STATUS[v].toLowerCase()+".");audit("État-major : statut modifié",String(t.subject).slice(0,100)+" → "+EM_STATUS[v])}catch(e){fail(e)}
+}
+async function emDelete(t){
+  if(emDelArm!==t.id){emDelArm=t.id;renderEm();setTimeout(()=>{if(emDelArm===t.id){emDelArm=null;renderEm()}},4000);return}
+  emDelArm=null;
+  try{await db.doc("emreq/"+t.id).delete();toast("Demande supprimée.");audit("État-major : demande supprimée",String(t.subject).slice(0,120))}catch(e){fail(e)}
+}
+function renderEm(){
+  const root=$("#v-etatmajor");if(!root||!me)return;
+  const staff=emStaff();
+  const pool=staff?emItems:emItems.filter(t=>t.by===me.id);
+  const nOpen=pool.filter(t=>t.status==="open").length,nProg=pool.filter(t=>t.status==="progress").length,nDone=pool.filter(t=>t.status==="closed").length;
+  const list=pool.filter(t=>emFilter==="all"||(emFilter==="open")===(t.status!=="closed")).sort((a,b)=>emTodo(b)-emTodo(a)||emLastAt(b)-emLastAt(a));
+  keepFocus(()=>{
+    root.replaceChildren();
+    root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Communication officielle"),el("h2",{},"Contacter l'état-major"),
+      el("p",{class:"lede"},"Pour signaler un problème avec un autre agent ou faire une demande officielle, sans passer par un message privé. Seuls toi et l'état-major (Lieutenant et au-dessus, administration) voient ta demande. L'agent signalé n'est jamais prévenu.")),
+      el("div",{class:"stats"},el("div",{class:"stat warn"},el("b",{},String(nOpen)),el("span",{},"Nouvelles")),el("div",{class:"stat"},el("b",{},String(nProg)),el("span",{},"En traitement")),el("div",{class:"stat good"},el("b",{},String(nDone)),el("span",{},"Clôturées")))));
+    // formulaire
+    const kinds=el("div",{class:"filters",role:"group","aria-label":"Type de demande"},Object.entries(EM_KINDS).map(([k,l])=>el("button",{type:"button",class:"chip","aria-pressed":String(emDraft.kind===k),onclick:()=>{emDraft.kind=k;renderEm()}},l)));
+    const subj=el("input",{id:"em-subj",maxlength:"120",placeholder:"Objet (ex. demande de congé, comportement en patrouille…)","aria-label":"Objet"});subj.value=emDraft.subject;subj.addEventListener("input",()=>{emDraft.subject=subj.value});
+    const ta=el("textarea",{id:"em-text",maxlength:"3000",rows:"6",placeholder:emDraft.kind==="signalement"?"Décris les faits : date, lieu, ce qui s'est passé, témoins éventuels…":"Écris ta demande : ce que tu demandes et pourquoi…","aria-label":"Ta demande"});
+    ta.value=emDraft.text;ta.addEventListener("input",()=>{emDraft.text=ta.value;cnt.textContent=ta.value.length+" / 3000"});
+    const cnt=el("span",{class:"sup-line"},emDraft.text.length+" / 3000");
+    let about=null;
+    if(emDraft.kind==="signalement"){about=el("select",{id:"em-about","aria-label":"Agent concerné",onchange:ev=>{emDraft.about=ev.target.value}},el("option",{value:""},"— Agent concerné —"),...agentOpts([...agents].filter(a=>a.id!==me.agentId).sort((a,b)=>String(a.name).localeCompare(b.name)),null));about.value=emDraft.about}
+    const form=el("section",{class:"panel fb-form em-form"},el("h3",{},"Nouvelle demande"),kinds,about,subj,ta,
+      el("div",{class:"acc-row"},cnt,el("span",{class:"grow"}),el("button",{type:"button",class:"primary",onclick:emSend},"Envoyer à l'état-major")),
+      el("p",{class:"sup-line"},"Ton nom est joint à la demande. Tu suis les réponses ici et tu reçois une notification à chacune."));
+    // liste
+    const filt=el("div",{class:"filters fb-filt"},[["open","En cours"],["closed","Clôturées"],["all","Toutes"]].map(([k,l])=>el("button",{type:"button",class:"chip","aria-pressed":String(emFilter===k),onclick:()=>{emFilter=k;renderEm()}},l)));
+    const items=list.map(t=>{
+      const open=emOpen===t.id,todo=emTodo(t),nR=(t.replies||[]).length,aboutName=t.about?agentName(t.about)||"agent supprimé":null;
+      const head=el("button",{type:"button",class:"em-head","aria-expanded":String(open),onclick:()=>{emOpen=open?null:t.id;renderEm()}},
+        el("span",{class:"em-top"},el("span",{class:"fb-type"},EM_KINDS[t.kind]||t.kind),el("span",{class:"em-st es-"+t.status},EM_STATUS[t.status]||t.status),todo?el("span",{class:"em-new"},staff&&t.by!==me.id?"À traiter":"Nouvelle réponse"):null),
+        el("b",{class:"em-subj"},t.subject),
+        el("span",{class:"sup-line"},(t.by===me.id?"Toi":t.byName||t.by)+" · "+relTime(t.createdAt)+(nR?" · "+plural(nR,"réponse"):"")+(t.handledBy&&t.status!=="open"?" · suivi par "+t.handledBy:"")));
+      const art=el("article",{class:"panel em-item"+(todo?" todo":"")+(open?" open":"")},head);
+      if(open){
+        art.append(aboutName?el("p",{class:"em-about"},"Agent concerné : ",el("b",{},aboutName)):null,
+          el("div",{class:"em-thread"},
+            el("div",{class:"em-msg author"},el("span",{class:"em-who"},(t.byName||t.by)+" · "+fmtDateTime(t.createdAt)),el("p",{},t.text)),
+            ...(t.replies||[]).map(r=>el("div",{class:"em-msg "+(r.staff?"staff":"author")},el("span",{class:"em-who"},(r.byName||r.by)+(r.staff?" · état-major":"")+" · "+fmtDateTime(r.at)),el("p",{},r.text)))));
+        if(t.status!=="closed"||staff){
+          const ri=el("textarea",{id:"em-r-"+t.id,rows:"2",maxlength:"2000",placeholder:staff&&t.by!==me.id?"Répondre à "+(t.byName||t.by)+"…":"Ajouter une précision…","aria-label":"Réponse"});
+          ri.value=emReply[t.id]||"";ri.addEventListener("input",()=>{emReply[t.id]=ri.value});
+          art.append(el("div",{class:"em-reply"},ri,el("button",{type:"button",class:"primary small",onclick:()=>emSendReply(t)},"Répondre")));
+        }
+        const acts=el("div",{class:"acc-row em-acts"});
+        if(staff){const sel=el("select",{"aria-label":"Statut de la demande",onchange:ev=>emSetStatus(t,ev.target.value)},Object.entries(EM_STATUS).map(([k,l])=>el("option",{value:k},l)));sel.value=t.status;acts.append(el("span",{class:"lbl"},"Statut"),sel)}
+        if(perm("admin")||(t.by===me.id&&!nR))acts.append(el("span",{class:"grow"}),el("button",{type:"button",class:"x"+(emDelArm===t.id?" confirm":""),onclick:()=>emDelete(t)},emDelArm===t.id?"Confirmer la suppression":"Supprimer"));
+        if(acts.childNodes.length)art.append(acts);
+      }
+      return art;
+    });
+    root.append(el("div",{class:"fb-layout"},form,el("div",{class:"fb-col"},filt,items.length?el("div",{class:"fb-list"},items):el("div",{class:"state"},pool.length?"Rien dans ce filtre.":staff?"Aucune demande reçue pour l'instant.":"Tu n'as envoyé aucune demande."))));
+  });
+  // réponses lues : la conversation ouverte compte comme vue
+  if(emOpen){const t=emItems.find(x=>x.id===emOpen);if(t&&emLastAt(t)>(emSeen[t.id]||0)){emSeen[t.id]=emLastAt(t);try{localStorage.setItem("lspd-em-seen",JSON.stringify(emSeen))}catch(e){}setTimeout(renderShell,0)}}
+}
+
+/* ---------- PPA non réglementaires : marque visible du propriétaire, des copropriétaires et du commandant seulement ---------- */
+let ppaMarks={},flagUnsub=null,flagOn=false;
+const canSeeFlags=()=>!!me&&(isOwner||myGradeIdx()===10);
+function syncFlagListener(){
+  const want=canSeeFlags();if(want===flagOn)return;
+  flagStop();flagOn=want;
+  if(want)flagUnsub=db.collection("ppaflags").onSnapshot(s=>{ppaMarks={};s.docs.forEach(d=>ppaMarks[d.id]=d.data());renderShell()},e=>console.error(e));
+}
+function flagStop(){if(flagUnsub){try{flagUnsub()}catch(e){}flagUnsub=null}flagOn=false;ppaMarks={}}
+function ppaFlagBox(a){
+  const f=canSeeFlags()&&ppaMarks[a.id];if(!f)return null;
+  return el("div",{class:"notice bad ppa-flag"},el("b",{},"⚠ PPA non passé de façon réglementaire"),
+    el("span",{}," Formation PPA retirée le "+fmtDateTime(f.at)+(f.by?" par "+f.by:"")+(f.prev?" (elle était « "+(f.prev==="valide"?"validée":"en cours")+" »)":"")+". À faire repasser avant de la réattribuer. Visible seulement par le propriétaire, les copropriétaires et le commandant."),
+    el("button",{type:"button",class:"x",onclick:()=>clearPpaFlag(a)},"Retirer la marque"));
+}
+async function clearPpaFlag(a){
+  if(!canSeeFlags())return;
+  try{await db.doc("ppaflags/"+a.id).delete();toast("Marque retirée pour "+a.name);audit("Marque PPA retirée",a.name)}catch(e){fail(e)}
+}
+
+/* ---------- Administration > Outils et contrôles ---------- */
+const AL_KEEP=["alexandre atar","luca wiwou","quentin dubois"];
+let toolArm=null,toolBusy=null;
+const alFormationId=()=>{const f=FORMATIONS.find(x=>/\barmes? lourdes?\b/.test(normName(x.label)));return f?f.id:null};
+const ppaOkSet=()=>new Set(ppas.filter(p=>p.result==="ok").map(p=>ppaAgentOf(p)).filter(Boolean));
+function toolArmed(k){if(toolArm===k){toolArm=null;return true}toolArm=k;renderTools();setTimeout(()=>{if(toolArm===k){toolArm=null;renderTools()}},5000);return false}
+const localDay=t=>{const d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+function toolLists(){
+  const pid=ppaFormationId(),ok=ppaOkSet(),al=alFormationId();
+  const ppaBad=pid?agents.filter(a=>(a.formations||{})[pid]&&!ok.has(a.id)):[];
+  const alOut=al?agents.filter(a=>(a.formations||{})[al]&&!AL_KEEP.includes(normName(a.name))):[];
+  const noDate=agents.filter(a=>!a.joinedAt).map(a=>{const ac=accounts.filter(x=>x.agentId===a.id&&x.createdAt).sort((x,y)=>x.createdAt-y.createdAt)[0];return ac?{a,day:localDay(ac.createdAt)}:null}).filter(Boolean);
+  return {pid,al,ppaBad,alOut,noDate};
+}
+async function toolPpaFix(){
+  const {pid,ppaBad}=toolLists();if(!pid||!ppaBad.length||!canSeeFlags()||toolBusy)return;
+  if(!toolArmed("ppa"))return;
+  toolBusy="ppa";renderTools();
+  let n=0;
+  try{for(const a of ppaBad){const prev=((a.formations||{})[pid]||{}).status||null;
+      await db.doc("agents/"+a.id).update({formations:{[pid]:deleteField()}});
+      await db.doc("ppaflags/"+a.id).set({name:a.name,prev,at:Date.now(),by:me.name||me.id});n++}
+    toast("PPA retiré et marqué pour "+plural(n,"agent")+".");audit("PPA non réglementaires retirés",ppaBad.map(a=>a.name).join(", ").slice(0,190));
+  }catch(e){fail(e)}finally{toolBusy=null;renderTools()}
+}
+async function toolAlReset(){
+  const {al,alOut}=toolLists();if(!al||!alOut.length||!canFormation()||toolBusy)return;
+  if(!toolArmed("al"))return;
+  toolBusy="al";renderTools();
+  try{for(const a of alOut)await db.doc("agents/"+a.id).update({formations:{[al]:deleteField()}});
+    toast("Armes lourdes : "+plural(alOut.length,"agent")+" retiré"+(alOut.length>1?"s":"")+" de la formation.");audit("Armes lourdes réinitialisée",alOut.map(a=>a.name).join(", ").slice(0,190));
+  }catch(e){fail(e)}finally{toolBusy=null;renderTools()}
+}
+async function toolDates(){
+  const {noDate}=toolLists();if(!noDate.length||!perm("edit")&&!perm("admin")||toolBusy)return;
+  if(!toolArmed("date"))return;
+  toolBusy="date";renderTools();
+  try{for(const x of noDate)await db.doc("agents/"+x.a.id).update({joinedAt:x.day});
+    toast("Date d'entrée enregistrée pour "+plural(noDate.length,"agent")+".");audit("Dates d'entrée remplies",noDate.map(x=>x.a.name+" "+x.day).join(", ").slice(0,190));
+  }catch(e){fail(e)}finally{toolBusy=null;renderTools()}
+}
+function renderTools(){
+  const box=$("#adm-outils");if(!box||box.hidden)return;
+  const {pid,al,ppaBad,alOut,noDate}=toolLists();
+  const names=l=>el("ul",{class:"tool-names"},l.map(x=>el("li",{},x)));
+  const btn=(k,label,fn,dis)=>el("button",{type:"button",class:"primary"+(toolArm===k?" confirm":""),disabled:!!dis||!!toolBusy,onclick:fn},toolBusy===k?"En cours…":toolArm===k?"Confirmer : "+label.toLowerCase():label);
+  keepFocus(()=>{
+    box.replaceChildren();
+    if(isOwner&&!BCSO)box.append(el("section",{class:"panel tool"},el("h3",{},"BCSO"),
+      el("p",{class:"sup-line"},"Version du site pour le Blaine County Sheriff's Office : mêmes outils, ses propres agents, formations, salons, dispatch et messages. Les comptes, les civils, les PPA, le DEFCON et les suggestions sont communs. Désactivé, seuls les propriétaires y ont accès ; activé, les administrateurs aussi (bouton « BCSO » en haut de l'écran)."),
+      el("div",{class:"acc-row"},el("button",{type:"button",class:"freq-sw",role:"switch","aria-checked":String(bcsoOn),"aria-label":"BCSO activé pour les administrateurs",onclick:()=>setBcsoOn(!bcsoOn)},el("span",{class:"knob"}),el("span",{},bcsoOn?"Activé":"Désactivé")),
+        el("span",{class:"grow"}),el("button",{type:"button",onclick:()=>setCorps("bcso")},"Ouvrir le BCSO"))));
+    if(BCSO)box.append(el("div",{class:"notice"},"Tu es sur le BCSO. Les contrôles ci-dessous portent sur les fiches du BCSO."+(isOwner?" L'interrupteur du BCSO se trouve dans cet onglet côté LSPD.":"")));
+    // PPA sans fiche civile LSPD
+    const pp=el("section",{class:"panel tool"},el("h3",{},"PPA sans fiche dans l'onglet Civils (LSPD)"),
+      el("p",{class:"sup-line"},"Agents qui ont la formation PPA alors qu'aucun PPA réussi n'est enregistré à leur nom côté LSPD. Le bouton leur retire la formation et les marque « PPA non passé de façon réglementaire », une marque que seuls le propriétaire, les copropriétaires et le commandant voient sur leur fiche."));
+    if(!pid)pp.append(el("p",{class:"state"},"Aucune formation PPA trouvée."));
+    else if(!canSeeFlags())pp.append(el("p",{class:"state"},"Réservé au propriétaire, aux copropriétaires et au commandant."));
+    else{pp.append(ppaBad.length?names(ppaBad.map(a=>a.name+" · "+(((a.formations||{})[pid]||{}).status==="valide"?"validée":"en cours"))):el("p",{class:"state"},"Aucun : chaque agent qui a la formation PPA a bien sa fiche."),
+        el("div",{class:"acc-row"},btn("ppa","Retirer le PPA de "+plural(ppaBad.length,"agent"),toolPpaFix,!ppaBad.length)));
+      const fl=Object.entries(ppaMarks);
+      if(fl.length)pp.append(el("h4",{class:"tool-sub"},"Marqués « non réglementaire » ("+fl.length+")"),
+        el("div",{class:"tool-flags"},fl.sort((x,y)=>String(x[1].name).localeCompare(y[1].name)).map(([id,f])=>{const a=agents.find(x=>x.id===id),ok=ppaOkSet().has(id);
+          return el("div",{class:"req-row"},el("span",{class:"req-name"},el("b",{},a?a.name:f.name||id),el("small",{},(ok?"PPA réussi depuis · ":"")+"marqué le "+fmtDate(localDay(f.at)))),
+            a?el("button",{type:"button",class:"x",onclick:()=>openAgent(a.id,null)},"Fiche"):null,el("button",{type:"button",class:"x",onclick:()=>clearPpaFlag(a||{id,name:f.name})},"Retirer la marque"))})));
+    }
+    box.append(pp);
+    // armes lourdes
+    const alp=el("section",{class:"panel tool"},el("h3",{},"Formation Armes lourdes : remise à zéro"),
+      el("p",{class:"sup-line"},"Retire de la formation tous les inscrits sauf Alexandre Atar, Luca Wiwou et Quentin Dubois."));
+    if(!al)alp.append(el("p",{class:"state"},"Aucune formation « Armes lourdes » trouvée."));
+    else alp.append(alOut.length?names(alOut.map(a=>a.name+" · "+(((a.formations||{})[al]||{}).status==="valide"?"validée":"en cours"))):el("p",{class:"state"},"Déjà fait : il ne reste que les trois agents gardés."),
+      el("div",{class:"acc-row"},btn("al","Retirer "+plural(alOut.length,"agent"),toolAlReset,!alOut.length||!canFormation())));
+    box.append(alp);
+    // dates d'entrée
+    box.append(el("section",{class:"panel tool"},el("h3",{},"Dates d'entrée manquantes"),
+      el("p",{class:"sup-line"},"Agents sans date d'entrée au LSPD : la date prise est celle de la création de leur compte."),
+      noDate.length?names(noDate.map(x=>x.a.name+" → "+fmtDate(x.day))):el("p",{class:"state"},"Tous les agents reliés à un compte ont une date d'entrée."),
+      el("div",{class:"acc-row"},btn("date","Enregistrer "+plural(noDate.length,"date"),toolDates,!noDate.length))));
+  });
+}
+
+/* ---------- Administration > Mises à jour ---------- */
+const CHANGELOG=[
+  {v:"1.5",date:"2026-12-10",items:[
+    "Nouvel onglet « État-major » : demandes officielles et signalements, visibles seulement par leur auteur et l'état-major, avec réponses et suivi",
+    "Version BCSO du site, réservée à l'administration, activable par les propriétaires",
+    "Administration : outils de contrôle (PPA sans fiche civile, formation Armes lourdes, dates d'entrée) et historique des mises à jour",
+    "Menus et panneaux opaques (plus de texte mélangé avec l'arrière-plan), messagerie adaptée aux téléphones, images agrandies qui défilent et se zooment"]},
+  {v:"1.4",date:"2026-12-09",items:[
+    "Permission « Formateur » : inscrire, cocher les modules et valider sans être administrateur",
+    "SWAT : fiches d'évaluation (théorique, physique, terrain), questionnaire de 20 questions et manuel de formation",
+    "PPA armes lourdes (30 questions, 15 éliminatoires, seuil 27/30) avec son cours, épreuve pratique ajoutée au PPA",
+    "Bulletins : sous-parties, listes de personnes par groupe, « vu par » avec matricules, « qui a réagi »",
+    "Formations renommables, la GND devient la DOA",
+    "Dispatch : agents en service, unités Lincoln / Adam / Tango / X-Ray et spécialisées, répartition automatique, glisser-déposer, notifications",
+    "Armes : catégorie DOA avec nom de l'arme ; téléphone et ADN sur les fiches des agents et des civils",
+    "Comptes inactifs désactivés après 7 jours et supprimés après 14 jours ; plus de changement de mot de passe obligatoire à la première connexion"]},
+  {v:"1.3",date:"2026-12-08",items:[
+    "Rôles Lead et Co-lead dans les formations, affichés sur les fiches et dans les salons",
+    "Nouvelle navigation par thèmes, barre du bas sur téléphone, installation de l'application et notifications sur téléphone",
+    "Vidéos et émojis dans les salons et dans Contact",
+    "Supervision sur trois niveaux de l'organigramme, matricules enregistrés par les superviseurs",
+    "Bloc-notes des opérations partagé, unité SWAT avec salon et bulletins"]},
+  {v:"1.2",date:"2026-12-07",items:[
+    "Salons de discussion par formation, avec images, réactions, mentions @ et bulletins #",
+    "Gestion partagée des bulletins par formation",
+    "Sauvegarde automatique quotidienne sur Discord, choix de l'affichage téléphone ou ordinateur"]},
+  {v:"1.1",date:"2026-12-06",items:[
+    "Nouveau nom et logo, style du site revu",
+    "DEFCON, organigramme modifiable, onglet Équipement, onglet Contrats",
+    "Sessions partagées en direct pour le Test PPA et l'Entretien Rookie",
+    "Contact : messagerie entre agents ; onglet Suggestions et bugs",
+    "Civils : PPA civils et LSPD, armes et numéros de série déclarés par chaque agent",
+    "Sauvegarde et import, date d'entrée, demandes de formation, page Mon profil"]},
+  {v:"1.0",date:"2026-12-05",items:[
+    "Ouverture du site : registre des agents par grade, fiches, remarques et blâmes",
+    "Formations Marie, Henri et Bravo, superviseurs et montée en grade",
+    "Comptes et permissions, notifications",
+    "Test PPA avec historique et cours, onglet Civils"]},
+];
+function renderChangelog(){
+  const box=$("#adm-maj");if(!box)return;
+  box.replaceChildren(el("div",{class:"chlog"},CHANGELOG.map((c,i)=>el("section",{class:"panel chlog-v"+(i===0?" cur":"")},
+    el("div",{class:"chlog-h"},el("b",{class:"chlog-num"},"Version "+c.v),el("span",{class:"sup-line"},fmtDate(c.date)),i===0?el("span",{class:"flag gold"},"Actuelle"):null),
+    el("ul",{},c.items.map(t=>el("li",{},t)))))));
+}
+
 /* ---------- administration ---------- */
 PERMS.forEach(p=>$("#na-perms").append(el("label",{class:"perm"},el("input",{type:"checkbox",id:"na-p-"+p.id,value:p.id}),el("div",{},el("b",{},p.label),el("small",{},p.desc)))));
 function agentOptions(sel,current){
@@ -4709,6 +5038,7 @@ function agentOptions(sel,current){
 }
 let admTab="comptes",admF="marie";
 $("#save-btn").addEventListener("click",downloadBackup);
+$("#corps-btn").addEventListener("click",()=>setCorps(BCSO?"lspd":"bcso"));
 $("#imp-btn").addEventListener("click",()=>{if(isOwner&&!impBusy)$("#imp-file").click()});
 $("#imp-file").addEventListener("change",ev=>{const f=ev.target.files&&ev.target.files[0];ev.target.value="";if(f)readBackupFile(f)});
 document.querySelectorAll("#adm-tabs .chip").forEach(c=>c.addEventListener("click",()=>{admTab=c.dataset.t;renderAdmin();animateView($("#adm-"+admTab))}));
@@ -4754,6 +5084,9 @@ function renderAdmin(){
   if(!perm("admin"))return;
   document.querySelectorAll("#adm-tabs .chip").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.t===admTab)));
   $("#adm-comptes").hidden=admTab!=="comptes";$("#adm-contenu").hidden=admTab!=="contenu";$("#adm-save").hidden=admTab!=="save";
+  $("#adm-outils").hidden=admTab!=="outils";$("#adm-maj").hidden=admTab!=="maj";
+  if(admTab==="outils"){renderTools();return}
+  if(admTab==="maj"){renderChangelog();return}
   if(admTab==="save"){$("#save-info").textContent=plural(agents.length,"agent")+" · "+plural(entries.length,"remarque")+" · "+plural(ppas.length,"PPA")+" · "+plural(accounts.length,"compte");renderImport();return}
   if(admTab==="contenu"){renderFAdmin();renderQAdmin("ppa");renderQAdmin("rookie");renderDefAdmin();return}
   PERMS.filter(p=>p.ownerOnly).forEach(p=>{const cb=$("#na-p-"+p.id);if(cb){cb.disabled=!isOwner;if(!isOwner)cb.checked=false;cb.closest(".perm").hidden=!isOwner}});
@@ -4869,7 +5202,7 @@ function touchLastSeen(){
 }
 let inactBusy=false;
 async function inactiveSweep(){
-  if(inactBusy||!perm("admin")||!loaded.acc||!accounts.length)return;
+  if(BCSO||inactBusy||!perm("admin")||!loaded.acc||!accounts.length)return;
   const lastRun=+lsGet("lspd-inact-run")||0;if(Date.now()-lastRun<3600000)return;
   inactBusy=true;lsSet("lspd-inact-run",String(Date.now()));
   try{
@@ -4891,7 +5224,11 @@ async function inactiveSweep(){
   }catch(e){console.error(e)}
   inactBusy=false;
 }
-async function saveAcc(id,patch,msg){if(!perm("admin"))return;try{await db.doc("accounts/"+id).update(patch);if(msg)toast(msg);audit(msg||"Compte modifié","@"+id)}catch(e){fail(e)}}
+async function saveAcc(id,patch,msg){if(!perm("admin"))return;
+  if(BCSO&&"agentId" in patch){const v=patch.agentId;patch={...patch};delete patch.agentId;
+    try{if(v)await db.doc("bcso_links/"+id).set({agentId:v});else await db.doc("bcso_links/"+id).delete()}catch(e){fail(e);return}
+    if(!Object.keys(patch).length){if(msg)toast(msg);audit(msg||"Compte modifié","@"+id+" (BCSO)");return}}
+  try{await db.doc("accounts/"+id).update(patch);if(msg)toast(msg);audit(msg||"Compte modifié","@"+id)}catch(e){fail(e)}}
 /* ---------- création des comptes pour les agents déjà enregistrés ---------- */
 // identifiant = prénom + nom collés, sans accents ni espaces (ex. « Juan Scott » -> juanscott)
 const loginFromName=n=>String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,32);
@@ -4900,7 +5237,7 @@ const agentsWithoutAccount=()=>agents.filter(a=>!accounts.some(c=>c.agentId===a.
 let bulkBusy=false,bulkArmed=false,bulkResult=[];
 function renderBulk(){
   const box=$("#bulk-box");const todo=agentsWithoutAccount();
-  box.hidden=!perm("admin")||(!todo.length&&!bulkResult.length);
+  box.hidden=BCSO||!perm("admin")||(!todo.length&&!bulkResult.length);
   if(box.hidden)return;
   $("#bulk-txt").textContent=todo.length?plural(todo.length,"agent")+" du registre "+(todo.length>1?"n'ont":"n'a")+" pas encore de compte : "+todo.map(a=>a.name).join(", ")+". Le bouton crée pour chacun un identifiant « prénomnom » et un mot de passe provisoire, relié à sa fiche, sans permission particulière (tu pourras en ajouter ensuite).":"Tous les agents du registre ont un compte.";
   const b=$("#bulk-btn");b.hidden=!todo.length;b.disabled=bulkBusy;
@@ -5001,7 +5338,8 @@ $("#new-acc").addEventListener("submit",async ev=>{
     let agentId=$("#na-agent").value||null;
     if(!agentId){const ref=await db.collection("agents").add({name:name||id,grade,order:99});agentId=ref&&ref.id?ref.id:null}
     else{const ag=agents.find(x=>x.id===agentId);if(ag&&ag.grade!==grade)await db.doc("agents/"+agentId).update({grade})}
-    await db.doc("accounts/"+id).set({name:name||id,uid,agentId,perms,mustChange:true,createdAt:Date.now()});
+    await db.doc("accounts/"+id).set({name:name||id,uid,agentId:BCSO?null:agentId,perms,mustChange:true,createdAt:Date.now()});
+    if(BCSO&&agentId)await db.doc("bcso_links/"+id).set({agentId});
     await db.doc("users/"+uid).set({login:id});
     try{await db.doc("logins/"+id).set({email:emailOf(id)})}catch(e){}
     audit("Compte créé","@"+id+(Object.keys(perms).filter(k=>perms[k]).length?" · accès : "+PERMS.filter(p=>perms[p.id]).map(p=>p.label).join(", "):""));
@@ -5120,7 +5458,7 @@ function syncNotifListener(){
     let fresh=0;
     notifs.forEach(n=>{
       if(!notifSeen.has(n.id)){notifSeen.add(n.id);
-        if(!notifFirst&&!n.read){fresh++;toast(n.text);phoneAlert(n.text,n.link==="formations"?"#formations":n.link==="messages"?"#contact":n.link==="dispatch"?"#dispatch":"#accueil","n-"+n.id)}}
+        if(!notifFirst&&!n.read){fresh++;toast(n.text);phoneAlert(n.text,n.link==="formations"?"#formations":n.link==="messages"?"#contact":n.link==="dispatch"?"#dispatch":n.link==="etatmajor"?"#etatmajor":"#accueil","n-"+n.id)}}
     });
     // son : à chaque nouvelle notification, et une fois à la connexion s'il y en a de non lues
     if(fresh||(notifFirst&&notifs.some(n=>!n.read)))notifSound();
@@ -5160,7 +5498,8 @@ function openNotif(n){
   if(n.link&&agents.some(a=>a.id===n.link))openAgent(n.link,null);
   else if(n.link==="formations")location.hash="formations";
   else if(n.link==="dispatch")location.hash="dispatch";
-  else if(n.link==="messages"){const m=[...msgsIn].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).find(x=>!x.read)||msgsIn[0];if(m)ctSel=m.from;ctScrollBottom=true;location.hash="contact"}
+  else if(n.link==="etatmajor")location.hash="etatmajor";
+  else if(n.link==="messages"){const m=[...msgsIn].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).find(x=>!x.read)||msgsIn[0];if(m){ctSel=m.from;ctMobList=false}ctScrollBottom=true;location.hash="contact"}
 }
 function toggleNotifPanel(open){
   const p=$("#notif-panel");open=open==null?p.hidden:open;
@@ -5201,7 +5540,7 @@ document.addEventListener("pointerdown",e=>{
  const upd=()=>{q=false;const h=document.documentElement.scrollHeight-innerHeight;bar.style.width=(h>0?Math.min(100,scrollY/h*100):0)+"%"};
  addEventListener("scroll",()=>{if(!q){q=true;requestAnimationFrame(upd)}},{passive:true});addEventListener("resize",upd)}
 /* ---------- démarrage ---------- */
-function stopListeners(){fcStop();duty=[];dutyPrevUnit=undefined;ppalSub=false;ppals=[];fViewPicked=false;if(ctrUnsub){try{ctrUnsub()}catch(e){}ctrUnsub=null}ctrMode=null;contracts=[];ctrEdit=null;msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];feedback=[];sess.ppa=[];sess.rookie=[];sess.ppal=[];curSess.ppa=null;curSess.rookie=null;curSess.ppal=null;sessSub.ppa=sessSub.rookie=sessSub.ppal=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;loaded.ag=loaded.ppa=loaded.cfg=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[],bulletins:[],fcollab:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
+function stopListeners(){fcStop();emStop();flagStop();accRaw=[];bcsoLinks={};cfgB={};duty=[];dutyPrevUnit=undefined;ppalSub=false;ppals=[];fViewPicked=false;if(ctrUnsub){try{ctrUnsub()}catch(e){}ctrUnsub=null}ctrMode=null;contracts=[];ctrEdit=null;msgUnsubs.forEach(u=>{try{u()}catch(e){}});msgUnsubs=[];msgsIn=[];msgsOut=[];msgAgent=null;ctSel=null;ctDraft={};unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[];["#board","#fiche-box","#acc-list","#my-perms"].forEach(x=>{const n=$(x);if(n)n.replaceChildren()});agents=[];entries=[];criteria={};requests=[];feedback=[];sess.ppa=[];sess.rookie=[];sess.ppal=[];curSess.ppa=null;curSess.rookie=null;curSess.ppal=null;sessSub.ppa=sessSub.rookie=sessSub.ppal=false;accounts=[];pwv={};blames=[];ppas=[];ppaSavedKey="";civils={};civType="all";civQ="";loaded.acc=false;loaded.ag=loaded.ppa=loaded.cfg=false;detail=null;cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[],bulletins:[],fcollab:[]};defconCur=null;defconState={current:null,until:null};FORMATIONS=[...BASE_FORMATIONS];refreshExams();if(auditUnsub){try{auditUnsub()}catch(e){}auditUnsub=null}auditOn=false;audits=[];if(pwUnsub){try{pwUnsub()}catch(e){}pwUnsub=null}pwOn=false;if(notifUnsub){try{notifUnsub()}catch(e){}notifUnsub=null}notifAgent=null;notifs=[];const np=$("#notif-panel");if(np){np.hidden=true;renderNotifs()}const m=$("#detail");if(m){m.hidden=true;$("#detail-body").replaceChildren();document.body.classList.remove("modal-open")}}
 let ownerSetup=false;
 async function ensureOwnerAccount(){
   if(ownerSetup||accounts.some(a=>a.uid===OWNER_UID))return;
@@ -5215,8 +5554,10 @@ async function ensureOwnerAccount(){
   }catch(e){ownerSetup=false;console.error(e)}
 }
 function startListeners(){
+  if(BCSO)unsubs.push(db.collection("bcso_links").onSnapshot(s=>{bcsoLinks={};s.docs.forEach(d=>bcsoLinks[d.id]=(d.data()||{}).agentId||null);mapAcc();renderShell()},e=>console.error(e)));
+  if(BCSO)unsubs.push(db.collection("bcso_config").onSnapshot(s=>{cfgB={};s.docs.forEach(d=>{const x=d.data()||{};if(Array.isArray(x.items))cfgB[d.id]=x.items});applyCfgB();FORMATIONS=buildFormations();refreshExams();renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("accounts").onSnapshot(s=>{
-    accounts=s.docs.map(d=>({id:d.id,...d.data()}));
+    accRaw=s.docs.map(d=>({id:d.id,...d.data()}));mapAcc();
     if(!s.metadata.fromCache)loaded.acc=true;
     if(loaded.acc&&isMainOwner)ensureOwnerAccount();
     renderShell();
@@ -5230,8 +5571,9 @@ function startListeners(){
   unsubs.push(db.collection("blames").onSnapshot(s=>{blames=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},()=>{}));
   unsubs.push(db.collection("config").onSnapshot(s=>{if(!s.metadata.fromCache)loaded.cfg=true;
     cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[],bulletins:[],fcollab:[]};defconCur=null;defconState={current:null,until:null};
-    flash=null;
-    s.docs.forEach(d=>{const x=d.data()||{};if(Array.isArray(x.items))cfg[d.id]=x.items;if(d.id==="flash"&&x.active===true&&typeof x.text==="string"&&x.text.trim())flash=x;if(d.id==="defcon")defconState={current:[1,2,3,4,5].includes(x.current)?x.current:null,until:typeof x.until==="number"?x.until:null}});
+    flash=null;bcsoOn=false;
+    s.docs.forEach(d=>{const x=d.data()||{};if(d.id==="bcso")bcsoOn=x.on===true;if(Array.isArray(x.items))cfg[d.id]=x.items;if(d.id==="flash"&&x.active===true&&typeof x.text==="string"&&x.text.trim())flash=x;if(d.id==="defcon")defconState={current:[1,2,3,4,5].includes(x.current)?x.current:null,until:typeof x.until==="number"?x.until:null}});
+    applyCfgB();
     FORMATIONS=buildFormations();
     refreshExams();renderShell();
   },e=>console.error(e)));
