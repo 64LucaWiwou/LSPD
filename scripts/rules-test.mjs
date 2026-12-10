@@ -17,6 +17,9 @@ if (process.argv[2] === "export") {
   // règles actuellement publiées (lecture seule) : on les compare avec celles du dépôt
   try { const rs = await admin.securityRules().getFirestoreRuleset(); const txt = rs.source[0].content;
     fs.writeFileSync("/tmp/deployed.rules", txt);
+    { const A = txt.split("\n"), B = fs.readFileSync("firestore.rules", "utf8").split("\n"); let n = 0;
+      for (let i = 0; i < Math.max(A.length, B.length) && n < 12; i++) if ((A[i] || "").trim() !== (B[i] || "").trim()) { n++; console.log("ÉCART ligne " + (i + 1) + " | publié : " + (A[i] || "").trim().slice(0, 150) + " | dépôt : " + (B[i] || "").trim().slice(0, 150)); }
+      console.log("Lignes publiées " + A.length + " · dépôt " + B.length); }
     console.log("Règles publiées : " + (txt === fs.readFileSync("firestore.rules", "utf8") ? "identiques au dépôt" : "DIFFÉRENTES du dépôt") + " · agentUpdate " + (txt.includes("agentUpdate") ? "présent" : "absent") + " · publiées le " + rs.createTime);
   } catch (e) { console.log("Règles publiées illisibles : " + (e.code || e.message)); }
   console.log("Copie prête : " + agents.length + " fiches");
