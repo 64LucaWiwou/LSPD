@@ -411,14 +411,14 @@ $("#logout").addEventListener("click",async()=>{wantLogout=true;await pushForget
   location.reload()});
 
 /* ---------- formations & blâmes : données ---------- */
-const BASE_FORMATIONS=[{id:"marie",label:"Marie"},{id:"henri",label:"Henri"},{id:"bravo",label:"Bravo"}];
+const BASE_FORMATIONS=[{id:"marie",label:"Mary"},{id:"henri",label:"Henri"},{id:"bravo",label:"Bravo"}];
 // formations créées par les admins (Firestore config/formations), ajoutées aux trois de base
 let FORMATIONS=[...BASE_FORMATIONS];
 let cfg={formations:[],"exam-ppa":[],"exam-rookie":[],defcon:[],"formation-req":[],equipment:[],fchat:[],bulletins:[],fcollab:[]};
 const isBaseF=id=>BASE_FORMATIONS.some(b=>b.id===id);
 const isCustomF=id=>!isBaseF(id)&&cfg.formations.some(f=>f.id===id);
 // formations de base renommées : leur nouveau nom est rangé dans la même liste que les formations ajoutées
-const buildFormations=()=>[...BASE_FORMATIONS.map(b=>{const o=cfg.formations.find(f=>f&&f.id===b.id&&f.label);return o?{id:b.id,label:o.label}:b}),
+const buildFormations=()=>[...BASE_FORMATIONS.map(b=>{const o=cfg.formations.find(f=>f&&f.id===b.id&&f.label);return o&&!(b.id==="marie"&&normName(o.label)==="marie")?{id:b.id,label:o.label}:b}),
   ...cfg.formations.filter(f=>f&&f.id&&f.label&&!isBaseF(f.id))];
 async function renameFormation(id,name){
   if(!canFormation())return;
@@ -4066,13 +4066,13 @@ function mdBlock(text){
   }
   return root;
 }
-// formation Mary (patrouille motorisée) : corrigé et rappels, version écrite du support du Sgt-Chef Sven Valcerano
-const MARI_COURS="# Corrigé MARI — Patrouille motorisée\n**Support de correction :** Sergent-Chef Sven Valcerano — Matricule 77\n\n---\n## 1. Correction des questions\n#### 1. Qu'est-ce que la formation en quinconce ?\nC'est une formation de circulation en groupe où les motos roulent décalées, **jamais côte à côte**, afin de conserver de l'espace de manœuvre et une bonne visibilité.\n#### 2. Quelle distance minimale est recommandée entre chaque moto ?\nLe minimum recommandé est de **2 secondes** entre chaque moto. Il faut raisonner d'abord en secondes, puis adapter selon la vitesse, la météo et la route.\n#### 3. Dans quels cas faut-il passer en file indienne ?\nDans les **virages serrés**, sur **route étroite**, en cas de **mauvaise visibilité**, sur **chaussée dégradée** ou dans les **intersections complexes**.\n#### 4. Quel est le rôle du motard de fermeture ?\nIl **surveille l'arrière du groupe**, vérifie qu'aucun agent ne décroche et signale les incidents ou les retards.\n#### 5. Donne un exemple de communication radio utile en patrouille MARI.\n**Exemple :** « MARI 77, départ en patrouille, formation quinconce. »\nAutres exemples possibles : « Passage en file indienne », « Obstacle sur chaussée », « Arrêt nécessaire, je quitte la formation. »\n\n---\n## 2. Rappels essentiels\n- **Jamais** de roulage côte à côte en patrouille normale.\n- Le **chef de patrouille** fixe l'allure et l'itinéraire.\n- Le groupe **ralentit** si un motard décroche : on ne prend pas de risque pour recoller.\n- Le quinconce n'est utilisé que **lorsque la route s'y prête**.\n- La **sécurité prime toujours** sur la vitesse et la démonstration.\n\n---\n## 3. Barème d'évaluation rapide\n- **Maîtrise de la formation** : OK / À revoir\n- **Respect des distances** : OK / À revoir\n- **Communication radio** : OK / À revoir\n\n*Validation recommandée si les fondamentaux sont acquis et appliqués avec régularité.*";
+// formation Mary (patrouille motorisée) : questions, rappels et barème du support du Sgt-Chef Sven Valcerano
+const MARI_COURS="# Formation Mary — Patrouille motorisée\n**Rédigé par :** Sergent-Chef Sven Valcerano — Matricule 77\n\n---\n## 1. Correction des questions\n#### 1. Qu'est-ce que la formation en quinconce ?\nC'est une formation de circulation en groupe où les motos roulent décalées, **jamais côte à côte**, afin de conserver de l'espace de manœuvre et une bonne visibilité.\n#### 2. Quelle distance minimale est recommandée entre chaque moto ?\nLe minimum recommandé est de **2 secondes** entre chaque moto. Il faut raisonner d'abord en secondes, puis adapter selon la vitesse, la météo et la route.\n#### 3. Dans quels cas faut-il passer en file indienne ?\nDans les **virages serrés**, sur **route étroite**, en cas de **mauvaise visibilité**, sur **chaussée dégradée** ou dans les **intersections complexes**.\n#### 4. Quel est le rôle du motard de fermeture ?\nIl **surveille l'arrière du groupe**, vérifie qu'aucun agent ne décroche et signale les incidents ou les retards.\n#### 5. Donne un exemple de communication radio utile en patrouille Mary.\n**Exemple :** « Mary 77, départ en patrouille, formation quinconce. »\nAutres exemples possibles : « Passage en file indienne », « Obstacle sur chaussée », « Arrêt nécessaire, je quitte la formation. »\n\n---\n## 2. Rappels essentiels\n- **Jamais** de roulage côte à côte en patrouille normale.\n- Le **chef de patrouille** fixe l'allure et l'itinéraire.\n- Le groupe **ralentit** si un motard décroche : on ne prend pas de risque pour recoller.\n- Le quinconce n'est utilisé que **lorsque la route s'y prête**.\n- La **sécurité prime toujours** sur la vitesse et la démonstration.\n\n---\n## 3. Barème d'évaluation rapide\n- **Maîtrise de la formation** : OK / À revoir\n- **Respect des distances** : OK / À revoir\n- **Communication radio** : OK / À revoir\n\n*Validation recommandée si les fondamentaux sont acquis et appliqués avec régularité.*";
 const isMari=id=>{const f=FORMATIONS.find(x=>x.id===id);return id==="marie"||(!!f&&/\bmar(i|ie|y)\b/.test(normName(f.label)))};
 function mariCoursPanel(fd){
   if(!fd||!me||!isMari(fd.id))return null;
   return el("details",{class:"panel manual-panel"},
-    el("summary",{},el("b",{},"📘 Cours et corrigé MARI"),el("span",{class:"sup-line"}," — patrouille motorisée : réponses, rappels et barème")),
+    el("summary",{},el("b",{},"📘 Formation Mary"),el("span",{class:"sup-line"}," — patrouille motorisée : questions et réponses, rappels essentiels et barème")),
     mdBlock(MARI_COURS));
 }
 function swatManualPanel(fd){
@@ -5028,7 +5028,7 @@ function renderTools(){
 /* ---------- Administration > Mises à jour ---------- */
 const CHANGELOG=[
   {v:"1.5",date:"2026-12-10",items:[
-    "Formation Mary : cours et corrigé de la patrouille motorisée en version écrite",
+    "Formation Marie renommée Mary, avec sa partie écrite « Formation Mary » (questions et réponses, rappels, barème)",
     "Opérations › Mes notes : bloc-notes personnel de chaque agent, consultable seulement par l'administration",
     "Nouvel onglet « État-major » : demandes officielles et signalements, visibles seulement par leur auteur et l'état-major, avec réponses et suivi",
     "Version BCSO du site : chaque compte ne voit que son site (LSPD ou BCSO), choix du site à la connexion, BCSO grisé tant qu'il est désactivé",
@@ -5062,7 +5062,7 @@ const CHANGELOG=[
     "Sauvegarde et import, date d'entrée, demandes de formation, page Mon profil"]},
   {v:"1.0",date:"2026-12-05",items:[
     "Ouverture du site : registre des agents par grade, fiches, remarques et blâmes",
-    "Formations Marie, Henri et Bravo, superviseurs et montée en grade",
+    "Formations Mary, Henri et Bravo, superviseurs et montée en grade",
     "Comptes et permissions, notifications",
     "Test PPA avec historique et cours, onglet Civils"]},
 ];
