@@ -37,21 +37,7 @@ const i0 = base.indexOf(START), i1 = base.indexOf(END, i0);
 const myA = agents.find(a => a.id === acc.agentId);
 console.log("Grade du compte testé : " + (myA ? myA.data.grade : "pas de fiche"));
 const P = v => "      allow update: if " + v + ";\n";
-const variants = [
-  ["gi('rookie') == 0", P("gi('rookie') == 0")],
-  ["myGradeIdx() >= 0", P("myGradeIdx() >= 0")],
-  ["myGradeIdx() > 1", P("myGradeIdx() > 1")],
-  ["id != myAgent()", P("id != myAgent()")],
-  ["gi(req.grade) == 1", P("gi(request.resource.data.get('grade', '')) == 1")],
-  ["promotes(id)", P("promotes(id)")],
-  ["originale", null],
-  ["can('edit') seul", "      allow update: if can('edit');\n"],
-  ["active() seul", "      allow update: if active();\n"],
-  ["perms.edit lu directement", "      allow update: if myAccount().get('perms', {}).get('edit', false) == true;\n"],
-  ["edit && changed", "      allow update: if can('edit') && !changed().hasAny(['grade', 'lastPromotion', 'formations']);\n"],
-  ["sans promotes", base.slice(i0, i1).replace("promotes(id) ||", "")],
-  ["okDate seul", "      allow update: if okDate(request.resource.data);\n"],
-];
+const variants = [];
 const r0 = rookies[0], ref0 = db.doc("agents/" + r0.id);
 for (const [label, rule] of variants) {
   const txt = rule == null ? base : base.slice(0, i0) + rule + base.slice(i1);
@@ -61,6 +47,8 @@ for (const [label, rule] of variants) {
   await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc("agents/" + r0.id).set(r0.data); });
 }
 await fetch("http://127.0.0.1:8080/emulator/v1/projects/demo-lspd:securityRules", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rules: { files: [{ name: "firestore.rules", content: base }] } }) });
+console.log("État-major (création) : " + await tryW("e", () => db.collection("emreq").add({ kind: "demande", subject: "Test", text: "Test", about: null, by: login, byName: "Test", agentId: acc.agentId || null, createdAt: Date.now(), updatedAt: Date.now(), status: "open", replies: [] })));
+console.log("BCSO depuis un compte LSPD (doit être refusé) : " + await tryW("b", () => db.collection("bcso_agents").add({ name: "x" })));
 console.log("Champs de la fiche testée : " + Object.keys(r0.data).join(", "));
 for (const r of rookies) {
   const ref = db.doc("agents/" + r.id);
