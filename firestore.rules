@@ -633,6 +633,10 @@ service cloud.firestore {
         request.resource.data.items is list && request.resource.data.items.size() <= 60 &&
         (request.resource.data.get('current', null) == null || request.resource.data.current in [1, 2, 3, 4, 5]) &&
         (request.resource.data.get('until', null) == null || request.resource.data.until is number);
+      // patrouilles autorisées au dispatch (Tango / X-Ray désactivables par les dispatcheurs)
+      allow create, update: if id == 'dispatch' && lspdSide() && can('dispatch') &&
+        request.resource.data.keys().hasOnly(['items']) && request.resource.data.items is list &&
+        request.resource.data.items.size() <= 4 && request.resource.data.items.hasOnly(['notango', 'noxray']);
       // BCSO activé ou non (propriétaires seulement)
       allow create, update: if isOwner() && id == 'bcso' &&
         request.resource.data.keys().hasOnly(['on', 'at', 'by']) && request.resource.data.on is bool &&
