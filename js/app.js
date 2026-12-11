@@ -177,6 +177,7 @@ const PERMS=[
   {id:"dispatch",label:"Dispatch",desc:"Mettre les agents en service, former les unités et faire « clear »"},
   {id:"formateur",label:"Formateur",desc:"Inscrire n'importe quel agent en formation, cocher les modules, valider ou refuser, choisir le formateur et le rôle, traiter les demandes"},
   {id:"ppa",label:"Test PPA",desc:"Faire passer le test de port d'arme"},
+  {id:"armes",label:"Armes des civils",desc:"Enregistrer et retirer les armes (numéros de série) des civils dans l'onglet Civils"},
   {id:"rookie",label:"Entretien Rookie",desc:"Faire passer l'entretien de recrutement"},
   {id:"blame",label:"Blâmes",desc:"Donner et retirer des blâmes. Rôle à part : « Panel administration » ne le donne pas",strict:true},
   {id:"pwview",label:"Voir les mots de passe",desc:"Voir les mots de passe provisoires de chaque compte. Seul le propriétaire peut donner ce rôle",strict:true,ownerOnly:true},
@@ -2166,6 +2167,9 @@ let civils={},civQ="",civType="all";const civUI={};
 const ppaName=p=>p.agentId?(agentName(p.agentId)||p.name):p.name;
 const civKey=n=>"c-"+normName(n).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80);
 const canCivil=()=>perm("ppa");
+// rôle « Armes des civils » : ajoute et retire les armes des civils (pas celles des agents, ni les PPA)
+const canCivArmes=()=>perm("ppa")||perm("armes");
+const canCivW=r=>perm("ppa")||(perm("armes")&&r.kind==="civil");
 // armes autorisées à l'enregistrement (choix obligatoire)
 const CIV_WEAPONS=["Glock 17","Tazer","MP5","M4","G36C","Fusil à sac de billes","Fusil à pompe"];
 // catégorie réservée aux armes du LSPD : on écrit le nom de l'arme en plus du numéro de série
@@ -2269,7 +2273,7 @@ function renderCivils(){
       el("div",{class:"stats"},el("div",{class:"stat good"},el("b",{},String(rows.filter(r=>r.ppaOk&&r.kind==="civil").length)),el("span",{},"Permis civils")),
         el("div",{class:"stat good"},el("b",{},String(rows.filter(r=>r.ppaOk&&r.kind==="agent").length)),el("span",{},"Permis LSPD")),
         el("div",{class:"stat"},el("b",{},String(nW)),el("span",{},"Armes enregistrées")))));
-    if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter cette liste et déclarer tes propres armes ci-dessous. Seuls ceux qui ont la permission « Test PPA » peuvent ajouter ou retirer les armes des autres."));
+    if(!can)root.append(el("div",{class:"notice"},canCivArmes()?"Tu peux enregistrer et retirer les armes des civils, et déclarer tes propres armes ci-dessous. Les armes des autres agents et les PPA restent réservés à la permission « Test PPA ».":"Tu peux consulter cette liste et déclarer tes propres armes ci-dessous. Seuls ceux qui ont la permission « Test PPA » ou « Armes des civils » peuvent ajouter ou retirer les armes des autres."));
     // chaque agent peut déclarer lui-même ses armes de service
     const myAg=me&&me.agentId?agents.find(a=>a.id===me.agentId):null;
     if(myAg){
@@ -2290,11 +2294,12 @@ function renderCivils(){
     }
     const qi=el("input",{type:"search",id:"civ-q",placeholder:"Rechercher une personne ou un numéro de série…","aria-label":"Rechercher une personne ou un numéro de série",value:civQ});
     qi.addEventListener("input",()=>{civQ=qi.value;renderCivils()});
-    if(can){
+    if(canCivArmes()){
       const nu=civUI.__new||(civUI.__new={type:"civil",agent:"",name:"",serial:"",model:""});
       const known=[...new Set([...rows.filter(r=>r.kind==="civil").map(r=>r.name),...ppas.filter(ppaCivil).map(ppaName)])].sort((a,b)=>a.localeCompare(b,"fr"));
       const dl=el("datalist",{id:"civ-names"},known.map(n=>el("option",{value:n})));
-      const ft=el("select",{id:"civ-new-type","aria-label":"Catégorie"},el("option",{value:"civil"},"Civil"),el("option",{value:"agent"},"Agent LSPD"));ft.value=nu.type;
+      if(!can)nu.type="civil";
+      const ft=el("select",{id:"civ-new-type","aria-label":"Catégorie",disabled:!can},el("option",{value:"civil"},"Civil"),can?el("option",{value:"agent"},"Agent LSPD"):null);ft.value=nu.type;
       const fa=el("select",{id:"civ-new-agent","aria-label":"Agent du LSPD"},el("option",{value:""},"— Choisir l'agent —"),...agentOpts(agents,nu.agent));fa.hidden=nu.type!=="agent";
       const fn=el("input",{id:"civ-new-name",list:"civ-names",placeholder:"Nom et prénom du civil",maxlength:"60","aria-label":"Nom du civil"});fn.value=nu.name;fn.hidden=nu.type==="agent";
       const fs=el("input",{id:"civ-new-sn",placeholder:"N° de série",maxlength:"40",autocomplete:"off","aria-label":"Numéro de série",style:"font-family:var(--f-mono)"});fs.value=nu.serial;
@@ -2338,10 +2343,10 @@ function renderCivils(){
       if(!ws.length)card.append(el("p",{class:"empty-entries"},"Aucun numéro de série enregistré."));
       else card.append(el("ul",{class:"entries"},ws.map(w=>el("li",{class:"entry serial"},el("span",{class:"tag"},"N° série"),
         el("div",{class:"txt"},el("code",{class:"serial-no"},w.serial),w.model?" · "+wLabel(w):"",el("span",{class:"meta"},"ajouté le "+fmtDate(w.date)+(w.by?" · "+w.by:""))),
-        can?el("button",{class:"x"+(u.confirm===w.id?" confirm":""),type:"button","aria-label":"Retirer ce numéro de série",onclick:()=>{
+        canCivW(r)?el("button",{class:"x"+(u.confirm===w.id?" confirm":""),type:"button","aria-label":"Retirer ce numéro de série",onclick:()=>{
           if(u.confirm!==w.id){u.confirm=w.id;renderCivils();setTimeout(()=>{u.confirm=null;renderCivils()},4000);return}
           u.confirm=null;delCivilWeapon(r.name,w.id,r.doc)}},u.confirm===w.id?"Confirmer":"✕"):el("span")))));
-      if(can){
+      if(canCivW(r)){
         const sn=el("input",{id:"civ-sn-"+r.k.replace(/[^a-z0-9-]/gi,"_"),placeholder:"N° de série",maxlength:"40",autocomplete:"off","aria-label":"Numéro de série pour "+r.name,style:"font-family:var(--f-mono)"});sn.value=u.serial;sn.addEventListener("input",()=>{u.serial=sn.value});
         const md=weaponSelect("civ-md-"+r.k.replace(/[^a-z0-9-]/gi,"_"),u.model,v=>{u.model=v;renderCivils()},"Type d'arme pour "+r.name,r.kind==="agent"),mwn=weaponNameInput("civ-wn-"+r.k.replace(/[^a-z0-9-]/gi,"_"),u);
         const add=async()=>{const v=u.serial.trim();if(!u.model){toast("Choisis le type d'arme.");return}if(!v){toast("Écris le numéro de série.");return}
@@ -5043,6 +5048,7 @@ function renderTools(){
 const CHANGELOG=[
   {v:"1.5",date:"2026-12-10",items:[
     "Formation Marie renommée Mary, avec sa partie écrite « Formation Mary » (questions et réponses, rappels, barème)",
+    "Nouveau rôle « Armes des civils » : enregistrer et retirer les armes des civils sans avoir le Test PPA",
     "Dispatch : les patrouilles ne se forment qu'au dispatch automatique (ou par les agents eux-mêmes), agents rangés par grade, Tango et X-Ray désactivables",
     "Opérations › Mes notes : bloc-notes personnel de chaque agent, consultable seulement par l'administration",
     "Nouvel onglet « État-major » : demandes officielles et signalements, visibles seulement par leur auteur et l'état-major, avec réponses et suivi",

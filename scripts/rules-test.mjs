@@ -127,5 +127,17 @@ for (const x of allAcc) {
   }
   }
 }
+{ // rôle « Armes des civils »
+  await env.withSecurityRulesDisabled(async ctx => { const d = ctx.firestore();
+    await d.doc("accounts/armestest").set({ name: "Armes test", uid: "uid-armes-test", perms: { armes: true } });
+    await d.doc("users/uid-armes-test").set({ login: "armestest" });
+    await d.doc("civils/c-avec-tel").set({ name: "Avec Tel", weapons: [], phone: "555", dna: "X" }); });
+  const adb = env.authenticatedContext("uid-armes-test").firestore();
+  const w = [{ id: "w1", serial: "SN1", model: "Glock 17", date: "2026-12-11", by: "Armes test" }];
+  console.log("ARMES civil nouveau " + await tryW("a1", () => adb.doc("civils/c-test-armes").set({ name: "Test Armes", weapons: w })) +
+    " · civil existant (tél. gardé) " + await tryW("a2", () => adb.doc("civils/c-avec-tel").set({ name: "Avec Tel", weapons: w, phone: "555", dna: "X" })) +
+    " · changer le tél. (refusé attendu) " + await tryW("a3", () => adb.doc("civils/c-avec-tel").set({ name: "Avec Tel", weapons: w, phone: "999", dna: "X" })) +
+    " · fiche d'un agent (refusé attendu) " + await tryW("a4", () => adb.doc("civils/agent-" + agents[0].id).set({ name: "x", weapons: w })));
+}
 console.log("SUPERVISION : " + nOk + " cases autorisées, " + nKo + " refusées");
 await env.cleanup();

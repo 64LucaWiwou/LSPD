@@ -239,11 +239,17 @@ service cloud.firestore {
     }
 
     // ---------- civils et armes ----------
+    function civIdentityKept() {
+      return request.resource.data.get('phone', null) == (resource == null ? null : resource.data.get('phone', null)) &&
+        request.resource.data.get('dna', null) == (resource == null ? null : resource.data.get('dna', null));
+    }
     match /civils/{id} {
       allow read: if active() || isOwner();
       allow create, update: if (can('ppa') ||
           // chaque agent peut déclarer ses propres armes (fiche « agent-<son id> »)
-          (active() && myAgent() != null && id == 'agent-' + myAgent())) &&
+          (active() && myAgent() != null && id == 'agent-' + myAgent()) ||
+          // rôle « Armes des civils » : les armes des civils seulement, sans toucher au téléphone ni à l'ADN
+          (can('armes') && !id.matches('agent-.*') && civIdentityKept())) &&
         str(request.resource.data.name, 60) &&
         request.resource.data.weapons is list && request.resource.data.weapons.size() <= 50 &&
         str(request.resource.data.get('phone', ''), 20) && str(request.resource.data.get('dna', ''), 40);
