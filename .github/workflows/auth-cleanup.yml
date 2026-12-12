@@ -1,4 +1,4 @@
-name: Nettoyage des comptes Firebase
+name: "Automatique · Nettoyage des comptes Firebase"
 
 on:
   schedule:
@@ -29,4 +29,4 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           DISCORD_LOGS_WEBHOOK_URL: ${{ secrets.DISCORD_LOGS_WEBHOOK_URL }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        run: node scripts/auth-cleanup.mjs
+        run: node scripts/automatique/auth-cleanup.mjs

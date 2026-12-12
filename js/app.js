@@ -123,7 +123,7 @@ if(BCSO){
   document.title="BCSO — Centre de commandement";
   const h=document.querySelector(".hero h1");if(h)h.textContent="BCSO — Centre de commandement";
   const sub=document.querySelector(".hero p");if(sub)sub.textContent="Blaine County Sheriff's Office · Registre, examens et administration";
-  const b=document.querySelector(".hero .badge");if(b){b.src="bcso.svg";b.alt="Blaine County Sheriff's Office"}
+  const b=document.querySelector(".hero .badge");if(b){b.src="assets/img/bcso.svg";b.alt="Blaine County Sheriff's Office"}
   const tc=document.querySelector('meta[name="theme-color"]');if(tc)tc.content="#2b3524";
   document.querySelectorAll(".na-date").forEach(l=>{if(l.firstChild&&l.firstChild.nodeType===3)l.firstChild.textContent="Entrée au BCSO "});
 }
@@ -2682,7 +2682,7 @@ function installHelp(){
     :android?["Ouvre le site dans Chrome.","Touche le menu ⋮ en haut à droite.","Choisis « Installer l'application » (ou « Ajouter à l'écran d'accueil »).","Confirme : l'icône LSPD apparaît avec tes applis."]
     :["Dans Chrome ou Edge, clique sur l'icône d'installation à droite de la barre d'adresse (un écran avec une flèche).","Ou ouvre le menu ⋮ puis « Installer LSPD »."];
   const box=el("div",{class:"lightbox install-help",role:"dialog","aria-modal":"true","aria-label":"Installer l'application",tabindex:"-1",onclick:ev=>{if(ev.target===box)box.remove()}},
-    el("div",{class:"ih-card"},el("img",{src:"icons/icon-192.png",alt:""}),el("h3",{},"Installer LSPD"),
+    el("div",{class:"ih-card"},el("img",{src:"assets/icons/icon-192.png",alt:""}),el("h3",{},"Installer LSPD"),
       el("ol",{},steps.map(t=>el("li",{},t))),
       el("p",{class:"sup-line"},"Une fois installée, ouvre LSPD depuis son icône : le site s'ouvre en plein écran et peut t'envoyer des notifications."),
       el("button",{type:"button",class:"primary",onclick:()=>box.remove()},"Compris")));
@@ -2711,14 +2711,14 @@ function renderInstallBanner(){
   if(!b){b=el("div",{class:"install-banner",id:"install-banner",role:"region","aria-label":"Application LSPD"});document.body.append(b)}
   const later=el("button",{type:"button",class:"small",onclick:()=>{lsSet("lspd-install-later",String(Date.now()+7*864e5));renderInstallBanner()}},"Plus tard");
   if(offerPush){
-    b.replaceChildren(el("img",{src:"icons/icon-192.png",alt:""}),el("div",{class:"ib-txt"},el("b",{},"Recevoir les notifications ?"),el("span",{},"Messages, mentions et demandes arrivent sur ton téléphone, même appli fermée.")),
+    b.replaceChildren(el("img",{src:"assets/icons/icon-192.png",alt:""}),el("div",{class:"ib-txt"},el("b",{},"Recevoir les notifications ?"),el("span",{},"Messages, mentions et demandes arrivent sur ton téléphone, même appli fermée.")),
       el("div",{class:"ib-act"},el("button",{type:"button",class:"primary small",onclick:pushEnable},"Activer"),
         el("button",{type:"button",class:"small",onclick:()=>{lsSet("lspd-push-ask","never");renderInstallBanner()}},"Non merci")));
     return;
   }
   const how=isIOS()?"Touche ⬆️ Partager puis « Sur l'écran d'accueil »."
     :installEvt?"Ouvre le site comme une application, avec des notifications.":"Menu ⋮ du navigateur puis « Ajouter à l'écran d'accueil ».";
-  b.replaceChildren(el("img",{src:"icons/icon-192.png",alt:""}),el("div",{class:"ib-txt"},el("b",{},"Ajouter LSPD à l'écran d'accueil"),el("span",{},how)),
+  b.replaceChildren(el("img",{src:"assets/icons/icon-192.png",alt:""}),el("div",{class:"ib-txt"},el("b",{},"Ajouter LSPD à l'écran d'accueil"),el("span",{},how)),
     el("div",{class:"ib-act"},el("button",{type:"button",class:"primary small",onclick:installApp},installEvt?"Installer":"Comment faire ?"),later,
       el("button",{type:"button",class:"x",title:"Ne plus proposer","aria-label":"Ne plus proposer",onclick:()=>{lsSet("lspd-install","never");renderInstallBanner()}},"✕")));
 }
@@ -2730,7 +2730,7 @@ async function phoneAlert(body,link,tag){
     // sur téléphone (ou appli installée) : toujours dans le centre de notifications ; sur ordinateur : seulement si le site est en arrière-plan
     if(!document.hidden&&!isPhone()&&!isStandalone())return;
     const reg=swReg||(navigator.serviceWorker&&await navigator.serviceWorker.getRegistration());
-    const opt={body:String(body).slice(0,240),icon:"icons/icon-192.png",badge:"icons/badge-96.png",tag:tag||undefined,data:{link:link||"./"}};
+    const opt={body:String(body).slice(0,240),icon:"assets/icons/icon-192.png",badge:"assets/icons/badge-96.png",tag:tag||undefined,data:{link:link||"./"}};
     if(reg&&reg.showNotification)await reg.showNotification("LSPD — Centre de commandement",opt);
     else new Notification("LSPD — Centre de commandement",opt);
   }catch(e){console.warn(e)}
@@ -2812,7 +2812,7 @@ function renderFlash(){
     flashTimer=setInterval(()=>{left--;if(left>0){foot.textContent="Passer ("+left+")"}else{clearInterval(flashTimer);foot.disabled=false;foot.textContent="Passer";foot.focus()}},1000);
   }
   o=el("div",{class:"flash"+(locked?" locked":""),id:"flash",role:"alertdialog","aria-modal":"true","aria-label":"Message important",tabindex:"-1","data-sig":sig},
-    el("div",{class:"flash-in"},el("img",{src:"logo.png",alt:"",class:"flash-logo"}),el("p",{class:"flash-txt"},flash.text),flash.by?el("p",{class:"flash-by"},"— "+flash.by):null,left0),foot);
+    el("div",{class:"flash-in"},el("img",{src:"assets/img/logo.png",alt:"",class:"flash-logo"}),el("p",{class:"flash-txt"},flash.text),flash.by?el("p",{class:"flash-by"},"— "+flash.by):null,left0),foot);
   document.body.append(o);setInert(true);o.focus();
   if(locked)setTimeout(()=>$("#flash-code")?.focus(),50);
   if(flash.until)flashTick=setInterval(()=>{const l=flash&&flash.until?flash.until-Date.now():0;const n=$("#flash-left");if(n)n.textContent="Fin dans "+mmss(l);if(l<=0){close();renderShell()}},1000);
@@ -2865,7 +2865,7 @@ async function testNotif(){
   if(p!=="granted"){toast("Les notifications sont bloquées pour ce site : autorise-les dans les réglages du navigateur ou du téléphone.");return}
   try{
     const reg=swReg||(navigator.serviceWorker&&await navigator.serviceWorker.getRegistration());
-    const opt={body:"Notification de test ✅ Si tu la vois dans le centre de notifications, tout fonctionne.",icon:"icons/icon-192.png",badge:"icons/badge-96.png",tag:"lspd-test",data:{link:"#accueil"}};
+    const opt={body:"Notification de test ✅ Si tu la vois dans le centre de notifications, tout fonctionne.",icon:"assets/icons/icon-192.png",badge:"assets/icons/badge-96.png",tag:"lspd-test",data:{link:"#accueil"}};
     if(reg&&reg.showNotification)await reg.showNotification("LSPD — Centre de commandement",opt);else new Notification("LSPD — Centre de commandement",opt);
     toast("Notification de test envoyée : regarde le centre de notifications de l'appareil.");
   }catch(e){toast("Impossible d'afficher la notification de test : "+(e&&e.message||e))}
@@ -5296,7 +5296,7 @@ function accCard(a){
       box.append(...[el("code",{},shown?known:"••••••••"),
         el("button",{type:"button",onclick:()=>{pwShow[a.id]=!shown;renderAdmin()}},shown?"Masquer":"Afficher"),
         a.mustChange?null:el("small",{},"L'agent l'a changé depuis : celui-ci ne marche plus.")].filter(Boolean));
-    }else if(pwErr)box.append(el("small",{},isOwner?"Firebase refuse la lecture des mots de passe. Republie les dernières règles (firestore.rules).":"Firebase refuse encore l'accès aux mots de passe : le propriétaire doit publier les dernières règles (firestore.rules) dans Firebase."));
+    }else if(pwErr)box.append(el("small",{},isOwner?"Firebase refuse la lecture des mots de passe. Republie les dernières règles (firebase/firestore.rules).":"Firebase refuse encore l'accès aux mots de passe : le propriétaire doit publier les dernières règles (firebase/firestore.rules) dans Firebase."));
     else box.append(el("small",{},"Pas enregistré : ce compte a été créé sans mot de passe provisoire visible. Pour le voir ici, recrée le compte avec un mot de passe provisoire."));
     c.append(box);
   }
@@ -5432,7 +5432,7 @@ async function resetPw(a){
   }finally{u.resetting=false;renderAdmin()}
 }
 // Firebase Authentication ne peut être nettoyé que côté serveur : on dépose une demande,
-// traitée toutes les 10 minutes par GitHub Actions (scripts/auth-cleanup.mjs)
+// traitée toutes les 10 minutes par GitHub Actions (scripts/automatique/auth-cleanup.mjs)
 function queueAuthDelete(uid,login,reason){
   if(!uid||uid===OWNER_UID)return;
   db.doc("authDeletions/"+uid).set({uid,login,reason,by:me.name||me.id,at:Date.now()}).catch(e=>console.error(e));
@@ -5516,7 +5516,7 @@ $("#import-btn").addEventListener("click",async()=>{
 
 function fail(e){
   console.error(e);
-  if(e&&e.code==="permission-denied")toast(perm("admin")?"Firebase a refusé l'enregistrement. Vérifie que les dernières règles (firestore.rules) sont bien publiées dans Firebase.":"Tu n'as pas le droit d'enregistrer cette modification.");
+  if(e&&e.code==="permission-denied")toast(perm("admin")?"Firebase a refusé l'enregistrement. Vérifie que les dernières règles (firebase/firestore.rules) sont bien publiées dans Firebase.":"Tu n'as pas le droit d'enregistrer cette modification.");
   else if(e&&e.code==="resource-exhausted")toast("Le quota gratuit de Firebase est atteint pour aujourd'hui.");
   else toast("L'enregistrement a échoué. Réessaie dans un instant.");
 }

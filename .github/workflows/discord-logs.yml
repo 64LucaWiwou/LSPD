@@ -1,4 +1,4 @@
-name: Logs Discord de l'intranet
+name: "Automatique · Journal Discord de l'intranet"
 
 on:
   schedule:
@@ -29,4 +29,4 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           DISCORD_LOGS_WEBHOOK_URL: ${{ secrets.DISCORD_LOGS_WEBHOOK_URL }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        run: node scripts/discord-logs.mjs
+        run: node scripts/automatique/discord-logs.mjs

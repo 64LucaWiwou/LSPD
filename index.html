@@ -16,9 +16,9 @@
 }catch(e){}})();
 </script>
 <title>LSPD — Centre de commandement</title>
-<link rel="icon" type="image/png" href="logo.png">
+<link rel="icon" type="image/png" href="assets/img/logo.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="LSPD">
@@ -30,13 +30,13 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/site.css?v=20261212a">
+<link rel="stylesheet" href="css/site.css?v=20261212b">
 </head>
 <body>
 
 <header class="hero">
   <div class="wrap">
-    <img class="badge" src="logo.png" alt="Los Santos Police Department">
+    <img class="badge" src="assets/img/logo.png" alt="Los Santos Police Department">
     <div class="hero-txt">
       <h1>LSPD — Centre de commandement</h1>
       <p>Los Santos Police Department · Registre, examens et administration</p>
@@ -69,8 +69,8 @@
       <h2>Connexion</h2>
     </div>
     <div class="corps-pick" role="group" aria-label="Choisir le site">
-      <button type="button" class="corps-opt" data-c="lspd" aria-pressed="true"><img src="logo.png" alt=""><span><b>LSPD</b><small>Los Santos Police Department</small></span></button>
-      <button type="button" class="corps-opt" data-c="bcso" aria-pressed="false"><img src="bcso.svg" alt=""><span><b>BCSO</b><small id="corps-bcso-st">Blaine County Sheriff's Office</small></span></button>
+      <button type="button" class="corps-opt" data-c="lspd" aria-pressed="true"><img src="assets/img/logo.png" alt=""><span><b>LSPD</b><small>Los Santos Police Department</small></span></button>
+      <button type="button" class="corps-opt" data-c="bcso" aria-pressed="false"><img src="assets/img/bcso.svg" alt=""><span><b>BCSO</b><small id="corps-bcso-st">Blaine County Sheriff's Office</small></span></button>
     </div>
     <p>Entre l'identifiant et le mot de passe fournis par un administrateur.</p>
     <div class="field"><label for="l-id">Identifiant</label><input id="l-id" autocomplete="username" required maxlength="32" autocapitalize="none" spellcheck="false"></div>
@@ -307,6 +307,6 @@ if(window.top!==window.self&&!okFrame){document.documentElement.style.display="n
 })();
 </script>
 
-<script type="module" src="js/app.js?v=20261212a"></script>
+<script type="module" src="js/app.js?v=20261212b"></script>
 </body>
 </html>

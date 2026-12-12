@@ -3,7 +3,7 @@
 const CACHE = "lspd-v1";
 self.addEventListener("install", e => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(["offline.html", "icons/icon-192.png"])).catch(() => {}));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(["offline.html", "assets/icons/icon-192.png"])).catch(() => {}));
 });
 self.addEventListener("activate", e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
@@ -24,7 +24,7 @@ self.addEventListener("push", e => {
   const body = n.body || d.body || "Nouvelle notification";
   const link = d.link || (j.fcmOptions && j.fcmOptions.link) || "./";
   e.waitUntil(self.registration.showNotification(title, {
-    body, icon: "icons/icon-192.png", badge: "icons/badge-96.png",
+    body, icon: "assets/icons/icon-192.png", badge: "assets/icons/badge-96.png",
     tag: d.tag || undefined, renotify: false, data: { link }
   }));
 });

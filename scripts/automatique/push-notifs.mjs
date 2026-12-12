@@ -45,7 +45,7 @@ for (const d of todo) {
   const res = await fcm.sendEachForMulticast({
     tokens,
     webpush: {
-      notification: { title: "LSPD — Centre de commandement", body: n.text.slice(0, 240), icon: SITE + "icons/icon-192.png", badge: SITE + "icons/badge-96.png" },
+      notification: { title: "LSPD — Centre de commandement", body: n.text.slice(0, 240), icon: SITE + "assets/icons/icon-192.png", badge: SITE + "assets/icons/badge-96.png" },
       data: { link, tag: "n-" + d.id },
       fcmOptions: { link },
       headers: { Urgency: "high", TTL: "86400" },

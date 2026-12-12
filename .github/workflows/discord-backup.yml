@@ -1,4 +1,4 @@
-name: Sauvegarde quotidienne sur Discord
+name: "Automatique · Sauvegarde quotidienne sur Discord"
 
 on:
   schedule:
@@ -28,4 +28,4 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           DISCORD_BACKUP_WEBHOOK_URL: ${{ secrets.DISCORD_BACKUP_WEBHOOK_URL }}
-        run: node scripts/discord-backup.mjs
+        run: node scripts/automatique/discord-backup.mjs

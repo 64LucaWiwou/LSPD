@@ -19,16 +19,16 @@ if (process.argv[2] === "export") {
   // règles actuellement publiées (lecture seule) : on les compare avec celles du dépôt
   try { const rs = await admin.securityRules().getFirestoreRuleset(); const txt = rs.source[0].content;
     fs.writeFileSync("/tmp/deployed.rules", txt);
-    { const A = txt.split("\n"), B = fs.readFileSync("firestore.rules", "utf8").split("\n"); let n = 0;
+    { const A = txt.split("\n"), B = fs.readFileSync("firebase/firestore.rules", "utf8").split("\n"); let n = 0;
       for (let i = 0; i < Math.max(A.length, B.length) && n < 12; i++) if ((A[i] || "").trim() !== (B[i] || "").trim()) { n++; console.log("ÉCART ligne " + (i + 1) + " | publié : " + (A[i] || "").trim().slice(0, 150) + " | dépôt : " + (B[i] || "").trim().slice(0, 150)); }
       console.log("Lignes publiées " + A.length + " · dépôt " + B.length); }
-    console.log("Règles publiées : " + (txt === fs.readFileSync("firestore.rules", "utf8") ? "identiques au dépôt" : "DIFFÉRENTES du dépôt") + " · agentUpdate " + (txt.includes("agentUpdate") ? "présent" : "absent") + " · publiées le " + rs.createTime);
+    console.log("Règles publiées : " + (txt === fs.readFileSync("firebase/firestore.rules", "utf8") ? "identiques au dépôt" : "DIFFÉRENTES du dépôt") + " · agentUpdate " + (txt.includes("agentUpdate") ? "présent" : "absent") + " · publiées le " + rs.createTime);
   } catch (e) { console.log("Règles publiées illisibles : " + (e.code || e.message)); }
   console.log("Copie prête : " + agents.length + " fiches");
   process.exit(0);
 }
 const { acc, userDoc, agents, formations, allAcc = [], allUsers = [] } = JSON.parse(fs.readFileSync(FILE, "utf8"));
-const env = await initializeTestEnvironment({ projectId: "demo-lspd", firestore: { rules: fs.readFileSync("firestore.rules", "utf8"), host: "127.0.0.1", port: 8080 } });
+const env = await initializeTestEnvironment({ projectId: "demo-lspd", firestore: { rules: fs.readFileSync("firebase/firestore.rules", "utf8"), host: "127.0.0.1", port: 8080 } });
 await env.withSecurityRulesDisabled(async ctx => {
   const db = ctx.firestore();
   await db.doc("accounts/" + login).set(acc);
@@ -41,7 +41,7 @@ const rookies = agents.filter(a => a.data.grade === "rookie");
 console.log("Compte " + login + " · " + rookies.length + " rookies testés · formations : " + ids.join(", "));
 const tryW = async (label, fn) => { try { await fn(); return "OK"; } catch (e) { return "REFUSÉ (" + (e.code || e.message).toString().slice(0, 80) + ")"; } };
 // variantes de la règle de mise à jour des fiches, chargées dans l'émulateur une par une
-const base = fs.readFileSync("firestore.rules", "utf8");
+const base = fs.readFileSync("firebase/firestore.rules", "utf8");
 const START = "      allow update: if (!changed().hasAny(['name'])", END = "      allow delete: if can('edit');\n    }";
 const i0 = base.indexOf(START), i1 = base.indexOf(END, i0);
 const myA = agents.find(a => a.id === acc.agentId);
@@ -51,12 +51,12 @@ const variants = [];
 const r0 = rookies[0], ref0 = db.doc("agents/" + r0.id);
 for (const [label, rule] of variants) {
   const txt = rule == null ? base : base.slice(0, i0) + rule + base.slice(i1);
-  const put = await fetch("http://127.0.0.1:8080/emulator/v1/projects/demo-lspd:securityRules", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rules: { files: [{ name: "firestore.rules", content: txt }] } }) });
+  const put = await fetch("http://127.0.0.1:8080/emulator/v1/projects/demo-lspd:securityRules", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rules: { files: [{ name: "firebase/firestore.rules", content: txt }] } }) });
   if (!put.ok) { console.log("Variante " + label + " : chargement refusé " + put.status + " " + (await put.text()).slice(0, 200)); continue; }
   console.log("Variante « " + label + " » : discord " + await tryW("d", () => ref0.set({ discord: "t" + Date.now() }, { merge: true })) + " · promotion " + await tryW("p", () => ref0.set({ grade: "officier1", status: "x", lastPromotion: "2026-12-09" }, { merge: true })));
   await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc("agents/" + r0.id).set(r0.data); });
 }
-await fetch("http://127.0.0.1:8080/emulator/v1/projects/demo-lspd:securityRules", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rules: { files: [{ name: "firestore.rules", content: base }] } }) });
+await fetch("http://127.0.0.1:8080/emulator/v1/projects/demo-lspd:securityRules", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rules: { files: [{ name: "firebase/firestore.rules", content: base }] } }) });
 console.log("État-major (création) : " + await tryW("e", () => db.collection("emreq").add({ kind: "demande", subject: "Test", text: "Test", about: null, by: login, byName: "Test", agentId: acc.agentId || null, createdAt: Date.now(), updatedAt: Date.now(), status: "open", replies: [] })));
 console.log("BCSO depuis un compte LSPD (doit être refusé) : " + await tryW("b", () => db.collection("bcso_agents").add({ name: "x" })));
 await env.withSecurityRulesDisabled(async ctx => { const d = ctx.firestore();

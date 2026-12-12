@@ -1,9 +1,7 @@
-name: Correction d'un nom dans la base
+name: "Maintenance · Correction d'un nom dans la base"
 
+# se lance à la main (onglet Actions) après avoir rempli scripts/maintenance/fix-name.json
 on:
-  push:
-    branches: [main]
-    paths: ["scripts/fix-name.json"]
   workflow_dispatch: {}
 
 permissions:
@@ -28,4 +26,4 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           DISCORD_LOGS_WEBHOOK_URL: ${{ secrets.DISCORD_LOGS_WEBHOOK_URL }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        run: node scripts/fix-name.mjs
+        run: node scripts/maintenance/fix-name.mjs

@@ -1,4 +1,4 @@
-name: Diagnostic des salons de formation (lecture seule)
+name: "Diagnostic · Salons et données (lecture seule)"
 on:
   workflow_dispatch: {}
 permissions:
@@ -15,4 +15,4 @@ jobs:
       - run: npm install --no-save --no-audit --no-fund firebase-admin@12
       - env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: node scripts/diag-fchat.mjs
+        run: node scripts/diagnostic/diag-fchat.mjs

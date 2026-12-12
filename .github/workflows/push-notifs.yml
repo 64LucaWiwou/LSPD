@@ -1,4 +1,4 @@
-name: Notifications sur les téléphones
+name: "Automatique · Notifications sur les téléphones"
 
 on:
   schedule:
@@ -27,4 +27,4 @@ jobs:
       - name: Envoyer les notifications
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: node scripts/push-notifs.mjs
+        run: node scripts/automatique/push-notifs.mjs

@@ -1,5 +1,5 @@
 // Corrige un nom mal écrit partout dans la base (PPA, examinateurs, fiches, remarques, blâmes, armes…).
-// Le nom à corriger se règle dans scripts/fix-name.json ; la correction se lance toute seule
+// Le nom à corriger se règle dans scripts/maintenance/fix-name.json ; la correction se lance toute seule
 // quand ce fichier change sur GitHub (.github/workflows/fix-name.yml).
 // Le journal de sécurité n'est pas réécrit : on y ajoute seulement une ligne qui trace la correction.
 
@@ -7,9 +7,9 @@ import { readFileSync } from "node:fs";
 import admin from "firebase-admin";
 
 function fail(msg) { console.error("Erreur : " + msg); process.exit(1); }
-const cfg = JSON.parse(readFileSync("scripts/fix-name.json", "utf8"));
+const cfg = JSON.parse(readFileSync("scripts/maintenance/fix-name.json", "utf8"));
 const OLD = String(cfg.ancien || "").trim(), NEW = String(cfg.nouveau || "").trim();
-if (OLD.length < 3 || !NEW || OLD === NEW) fail("scripts/fix-name.json : « ancien » et « nouveau » doivent être remplis et différents.");
+if (OLD.length < 3 || !NEW || OLD === NEW) fail("scripts/maintenance/fix-name.json : « ancien » et « nouveau » doivent être remplis et différents.");
 let sa; try { sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || ""); } catch { fail("secret FIREBASE_SERVICE_ACCOUNT absent ou invalide."); }
 
 admin.initializeApp({ credential: admin.credential.cert(sa) });

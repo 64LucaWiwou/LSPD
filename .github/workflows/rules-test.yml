@@ -1,4 +1,4 @@
-name: Test des règles Firebase (émulateur, lecture seule de la base)
+name: "Diagnostic · Test des règles Firebase (émulateur)"
 on:
   workflow_dispatch:
     inputs:
@@ -26,8 +26,8 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           LOGIN: ${{ github.event.inputs.login }}
-        run: node scripts/rules-test.mjs export
+        run: node scripts/diagnostic/rules-test.mjs export
       - name: Rejouer les écritures dans l'émulateur
         env:
           LOGIN: ${{ github.event.inputs.login }}
-        run: npx firebase emulators:exec --only firestore --project demo-lspd "node scripts/rules-test.mjs test"
+        run: npx firebase emulators:exec --only firestore --project demo-lspd "node scripts/diagnostic/rules-test.mjs test"
