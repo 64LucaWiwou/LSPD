@@ -308,7 +308,11 @@ window.addEventListener("hashchange",()=>{
 });
 // les mises à jour Firebase arrivent par rafales : on redessine une seule fois par image
 let rsQueued=false,lastView=null;
-function renderShell(){if(rsQueued)return;rsQueued=true;requestAnimationFrame(()=>{rsQueued=false;renderShellNow()})}
+// hauteur réelle de la barre d'onglets (ordinateur) : les éléments collants se placent juste dessous
+function setStick(){const t=document.querySelector(".tabs"),h=innerWidth>760&&t?t.offsetHeight:0;document.documentElement.style.setProperty("--stick",h+"px")}
+addEventListener("resize",()=>requestAnimationFrame(setStick));
+{const t=document.querySelector(".tabs");if(t&&window.ResizeObserver)new ResizeObserver(()=>setStick()).observe(t)}
+function renderShell(){if(rsQueued)return;rsQueued=true;requestAnimationFrame(()=>{rsQueued=false;renderShellNow();setStick()})}
 // apparition en cascade du contenu à l'ouverture d'un onglet
 function animateView(v){
   if(!v||reduceMotion())return;
@@ -2977,6 +2981,9 @@ const noTango=()=>dspCfg().includes("notango");
 const noXray=()=>noTango()||dspCfg().includes("noxray");
 const patrolMax=()=>noTango()?2:noXray()?3:4;
 const unitMax=u=>u&&u.spec?UNIT_MAX:patrolMax();
+// couverture : de 2 à 6 agents en patrouille, que des Adam ; de 7 à 11, une Tango permise ; à partir de 12, deux Tango
+const patrolCount=()=>duty.filter(d=>onPatrol(d)&&agents.some(a=>a.id===d.id)).length;
+const tangoQuota=(n=patrolCount())=>noTango()?0:n>=12?2:n>=7?1:0;
 async function setDspType(key,off){
   if(!canDispatch())return;
   let items=dspCfg().filter(x=>x!==key);if(off)items.push(key);
@@ -2995,10 +3002,11 @@ const onPatrol=d=>d&&!d.off;
 function unitsNow(){
   const m=new Map();
   duty.filter(d=>onPatrol(d)&&isUnitId(d.unit)&&agents.some(a=>a.id===d.id)).forEach(d=>{if(!m.has(d.unit))m.set(d.unit,[]);m.get(d.unit).push(agents.find(a=>a.id===d.id))});
+  const bigNow=[...m.entries()].filter(([id,mem])=>!specOf(id)&&mem.length>=3).length,quota=tangoQuota();
   return[...m.entries()].map(([id,mem])=>{
     mem.sort((a,b)=>gradeRank(b)-gradeRank(a)||String(a.matricule||"zz").localeCompare(String(b.matricule||"zz"),"fr",{numeric:true})||String(a.name).localeCompare(b.name));
     const sp=specOf(id),t=sp||patrolFor(mem.length),lead=mem[0];
-    return{id,t,spec:!!sp,mem,lead,call:t.label.toUpperCase()+"-"+(lead&&lead.matricule?lead.matricule:"??"),full:mem.length>=(sp?UNIT_MAX:patrolMax()),rookies:mem.filter(isRookie).length};
+    return{id,t,spec:!!sp,mem,lead,call:t.label.toUpperCase()+"-"+(lead&&lead.matricule?lead.matricule:"??"),full:sp?mem.length>=UNIT_MAX:(mem.length>=patrolMax()||(mem.length===2&&bigNow>=quota)),rookies:mem.filter(isRookie).length};
   }).sort((a,b)=>(a.spec-b.spec)||gradeRank(b.lead)-gradeRank(a.lead)||a.call.localeCompare(b.call,"fr",{numeric:true}));
 }
 const newUnitId=(t="adam")=>t+"_"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
@@ -3031,7 +3039,7 @@ async function dutyClear(id){
 }
 async function joinUnit(id,unitId){
   const u=unitsNow().find(x=>x.id===unitId);
-  if(u&&u.full&&!u.mem.some(a=>a.id===id)){toast("L'unité "+u.call+" est déjà complète ("+unitMax(u)+" agents"+(u.spec?"":noTango()?" : Tango et X-Ray désactivés":noXray()?" : X-Ray désactivé":"")+").");return}
+  if(u&&u.full&&!u.mem.some(a=>a.id===id)){toast(u.spec||u.mem.length>=patrolMax()?"L'unité "+u.call+" est déjà complète ("+unitMax(u)+" agents"+(u.spec?"":noTango()?" : Tango et X-Ray désactivés":noXray()?" : X-Ray désactivé":"")+").":"Pas de Tango de plus : "+(tangoQuota()?tangoQuota()+" Tango maximum avec "+patrolCount()+" agents en patrouille.":"de 2 à 6 agents en patrouille, on garde des Adam pour la couverture."));return}
   if(!canMove(id))return;
   try{await place(id,unitId);toast(agentName(id)+" passe en "+callAfter(unitId,id).call)}catch(e){fail(e)}
 }
@@ -3083,11 +3091,16 @@ function planDispatch(){
   rookies.sort(byGrade);
   for(const r of [...rookies]){if(!pros.length)break;const p=pros.shift();take(rookies,r);groups.push({mem:[p,r],why:"encadrement"})}
   while(pros.length>=2){const hi=pros.shift(),lo=pros.pop();groups.push({mem:[hi,lo],why:"équilibre"})}
-  if(pros.length)groups.push({mem:[pros.shift()],why:"seul"});
+  // Tango encore permises (couverture) : celles déjà formées comptent
+  let tangoLeft=Math.max(0,tangoQuota()-unitsNow().filter(u=>!u.spec&&u.mem.length>=3).length);
+  const load=g=>g.mem.filter(isRookie).length;
+  if(pros.length){const p=pros.shift();
+    const g=tangoLeft>0&&patrolMax()>=3?groups.filter(g=>g.mem.length===2).sort((x,y)=>load(x)-load(y)||gradeRank(x.mem[0])-gradeRank(y.mem[0]))[0]:null;
+    if(g){g.mem.push(p);tangoLeft--}else groups.push({mem:[p],why:"seul"})}
   for(const r of rookies){
-    const load=g=>g.mem.filter(isRookie).length;
+    // un rookie n'est jamais seul : il complète une unité même au-delà du quota de Tango
     const target=groups.filter(g=>g.mem.length<Math.min(3,patrolMax())&&!g.mem.every(isRookie)).sort((x,y)=>load(x)-load(y)||gradeRank(y.mem[0])-gradeRank(x.mem[0]))[0];
-    if(target)target.mem.push(r);else groups.push({mem:[r],why:"aucun encadrant libre"});
+    if(target){if(target.mem.length===2){if(tangoLeft>0)tangoLeft--;else target.extra=true}target.mem.push(r)}else groups.push({mem:[r],why:"aucun encadrant libre"});
   }
   return groups;
 }
@@ -3099,8 +3112,8 @@ async function autoDispatch(){
     for(const g of groups){const u=newUnitId("adam");for(const a of g.mem)await place(a.id,u,null,true);
       const lead=[...g.mem].sort((x,y)=>gradeRank(y)-gradeRank(x))[0],call=patrolFor(g.mem.length).label.toUpperCase()+"-"+(lead.matricule||"??");
       g.mem.forEach(a=>{const o=g.mem.filter(x=>x!==a).map(x=>x.name);if(me&&a.id!==me.agentId)notify(a.id,"Dispatch : tu passes en "+call+(o.length?" avec "+o.join(", "):" (seul)")+".","dispatch")})}
-    const tut=groups.filter(g=>g.why==="tuteur").length,alone=groups.filter(g=>g.why==="aucun encadrant libre").length;
-    toast("Répartition faite : "+plural(groups.length,"unité")+(tut?" · "+tut+" tuteur"+(tut>1?"s":"")+" avec leur rookie":"")+(alone?" · ⚠ "+alone+" rookie sans encadrant":""));
+    const tut=groups.filter(g=>g.why==="tuteur").length,alone=groups.filter(g=>g.why==="aucun encadrant libre").length,ext=groups.filter(g=>g.extra).length;
+    toast("Répartition faite : "+plural(groups.length,"unité")+(tut?" · "+tut+" tuteur"+(tut>1?"s":"")+" avec leur rookie":"")+(ext?" · Tango en plus pour encadrer un rookie":"")+(alone?" · ⚠ "+alone+" rookie sans encadrant":""));
     audit("Dispatch : répartition automatique",plural(groups.length,"unité"))
   }catch(e){fail(e)}
 }
@@ -3169,7 +3182,7 @@ function renderDispatch(){
   const free=freeAgents(),offs=duty.filter(d=>d.off).map(d=>agents.find(a=>a.id===d.id)).filter(Boolean).sort(byGradeDesc);
   keepFocus(()=>{
     const head=el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Opérations"),el("h2",{},"Dispatch"),
-      el("p",{class:"lede"},"Les unités prennent leur nom selon le nombre d'agents : Lincoln (seul), Adam (2)"+(noTango()?"":", Tango (3)")+(noXray()?"":", X-Ray (4)")+". Une unité peut passer en Mary, Henry, SWAT ou DOA. L'indicatif prend le matricule du plus haut gradé. En prenant son service, un agent attend le dispatch automatique, sauf s'il part seul ou rejoint une unité lui-même ; « Hors patrouille » le retire des unités sans finir son service.")),
+      el("p",{class:"lede"},"Les unités prennent leur nom selon le nombre d'agents : Lincoln (seul), Adam (2)"+(noTango()?"":", Tango (3)")+(noXray()?"":", X-Ray (4)")+". On privilégie les Adam pour la couverture : une Tango à partir de 7 agents en patrouille, deux à partir de 12. Une unité peut passer en Mary, Henry, SWAT ou DOA. L'indicatif prend le matricule du plus haut gradé. En prenant son service, un agent attend le dispatch automatique, sauf s'il part seul ou rejoint une unité lui-même ; « Hors patrouille » le retire des unités sans finir son service.")),
       el("div",{class:"stats"},el("div",{class:"stat"},el("b",{},String(duty.length-offs.length)),el("span",{},"En patrouille")),el("div",{class:"stat good"},el("b",{},String(units.length)),el("span",{},"Unités")),
         el("div",{class:"stat warn"},el("b",{},String(free.length)),el("span",{},"Sans unité")),el("div",{class:"stat"},el("b",{},String(offs.length)),el("span",{},"Hors patrouille"))));
     let meBox=null;
@@ -3211,7 +3224,7 @@ function renderDispatch(){
         el("div",{class:"acc-row dsp-types"},el("span",{class:"lbl"},"Patrouilles autorisées"),
           el("label",{class:"dsp-off"},el("input",{type:"checkbox",checked:!noTango(),onchange:ev=>setDspType("notango",!ev.target.checked)})," Tango (3 agents)"),
           el("label",{class:"dsp-off"+(noTango()?" off":"")},el("input",{type:"checkbox",checked:!noXray(),disabled:noTango(),onchange:ev=>setDspType("noxray",!ev.target.checked)})," X-Ray (4 agents)"),
-          el("span",{class:"sup-line"},noTango()?"Patrouilles de 2 agents maximum.":noXray()?"Patrouilles de 3 agents maximum.":"Patrouilles jusqu'à 4 agents.")),
+          el("span",{class:"sup-line"},noTango()?"Patrouilles de 2 agents maximum.":"Tango : aucune de 2 à 6 agents en patrouille, 1 de 7 à 11, 2 à partir de 12 (maintenant : "+patrolCount()+" agents, "+tangoQuota()+" Tango permise"+(tangoQuota()>1?"s":"")+")."+(noXray()?" X-Ray désactivé.":""))),
         el("div",{class:"acc-row"},qi,el("button",{type:"button",class:"primary small",onclick:addOnDuty},"Mettre en service ("+[...dspPick].filter(x=>x!=="__all").length+")")),
         el("div",{class:"dsp-pick"},off.map(a=>{const c=el("input",{type:"checkbox",checked:dspPick.has(a.id),onchange:ev=>{ev.target.checked?dspPick.add(a.id):dspPick.delete(a.id);renderDispatch()}});
           return el("label",{class:"dsp-pk"},c,el("span",{},a.name),el("small",{},(a.matricule?a.matricule+" · ":"")+((GRADES.find(g=>g.id===a.grade)||{}).label||"")))})),
@@ -3265,6 +3278,17 @@ function renderAccueil(){
     el("div",{class:"hc-head"},el("span",{class:"hc-ico","aria-hidden":"true"},icon),el("h3",{},title),link?el("a",{class:"hc-link",href:link[0]},link[1]):null),body);
   const rows=(list,empty)=>list.length?el("div",{class:"hc-list"},list):el("p",{class:"hc-empty"},empty);
   const cards=[];
+  // mon service : en service ou non, en patrouille ou non
+  if(a){
+    const d=dutyOf(a.id),u=d&&onPatrol(d)&&isUnitId(d.unit)?unitsNow().find(x=>x.id===d.unit):null;
+    const sw=(on,label,fn,dis)=>el("button",{type:"button",class:"freq-sw",role:"switch","aria-checked":String(on),"aria-label":label,disabled:!!dis,onclick:fn},el("span",{class:"knob"}),el("span",{},label));
+    cards.push(card("🚓","Mon service",el("div",{class:"hc-duty"},
+      el("p",{class:"hc-duty-state"},!d?"Tu n'es pas en service.":d.off?"En service, hors patrouille.":u?["En patrouille dans ",el("b",{class:"dsp-call"},u.call),u.mem.length>1?" avec "+u.mem.filter(x=>x.id!==a.id).map(x=>x.name).join(", "):" (seul)"]:"En patrouille, en attente du dispatch."),
+      el("div",{class:"hc-duty-sw"},
+        sw(!!d,"En service",()=>d?dutyClear(a.id):takeDuty(a.id)),
+        sw(!!d&&!d.off,"En patrouille",()=>setOff(a.id,!d.off),!d)),
+      d&&!d.off&&!u?el("div",{class:"acc-row"},el("button",{type:"button",class:"small",onclick:()=>newUnit(a.id,"adam")},"Partir seul en patrouille"),el("a",{class:"small hc-link",href:"#dispatch"},"Voir le dispatch")):null),["#dispatch","Dispatch"],d?(d.off?"duty-off":"duty-on"):""));
+  }
   // DEFCON
   const dcNow=defconActive(),lv=dcNow?defconLevels().find(l=>l.lvl===dcNow):null;
   cards.push(card("🚨","Niveau d'alerte",lv?el("div",{class:"hc-defcon"},el("b",{class:"dc-big"},"DEFCON "+lv.lvl),el("span",{},lv.title),
@@ -4851,31 +4875,31 @@ function emStaffAgents(){
 }
 async function emSend(){
   const kind=emDraft.kind,subject=emDraft.subject.trim(),text=emDraft.text.trim();
-  if(!subject){toast("Donne un objet à ta demande.");return}
-  if(!text){toast("Écris ta demande avant de l'envoyer.");return}
+  if(!subject){toast("Donne un sujet à la conversation.");return}
+  if(!text){toast("Écris ton premier message avant de l'envoyer.");return}
   if(kind==="signalement"&&!emDraft.about){toast("Choisis l'agent concerné par le signalement.");return}
   try{
-    await db.collection("emreq").add({kind,subject:subject.slice(0,120),text:text.slice(0,3000),about:kind==="signalement"?emDraft.about:null,
+    const ref=await db.collection("emreq").add({kind,subject:subject.slice(0,120),text:text.slice(0,3000),about:kind==="signalement"?emDraft.about:null,
       by:me.id,byName:me.name||me.id,agentId:me.agentId||null,createdAt:Date.now(),updatedAt:Date.now(),status:"open",replies:[]});
     emStaffAgents().forEach(id=>notify(id,"État-major : "+EM_KINDS[kind].toLowerCase()+" de "+(me.name||me.id)+" — « "+subject.slice(0,70)+" »","etatmajor"));
-    emDraft={kind:"demande",subject:"",text:"",about:""};
+    emDraft={kind:"demande",subject:"",text:"",about:""};emNew=false;if(ref&&ref.id){emSel=ref.id;emScroll=true}
     toast("Envoyé à l'état-major. Tu recevras une notification à chaque réponse.");
     audit("Demande à l'état-major",EM_KINDS[kind]+" : "+subject.slice(0,120));
   }catch(e){fail(e)}
 }
 async function emSendReply(t){
-  const text=(emReply[t.id]||"").trim();if(!text){toast("Écris ta réponse avant de l'envoyer.");return}
-  if((t.replies||[]).length>=60){toast("Cette demande a atteint 60 réponses : ouvre une nouvelle demande.");return}
+  const text=(emReply[t.id]||"").trim();if(!text)return;
+  if((t.replies||[]).length>=200){toast("Cette conversation a atteint 200 messages : ouvre une nouvelle conversation.");return}
   const staff=emStaff()&&t.by!==me.id;
   const r={by:me.id,byName:me.name||me.id,text:text.slice(0,2000),at:Date.now(),staff};
   const patch={replies:[...(t.replies||[]),r],updatedAt:Date.now()};
   if(staff&&t.status==="open"){patch.status="progress";patch.handledBy=me.name||me.id}
   try{
-    await db.doc("emreq/"+t.id).update(patch);emReply[t.id]="";
+    emReply[t.id]="";emScroll=true;await db.doc("emreq/"+t.id).update(patch);
     if(staff){if(t.agentId)notify(t.agentId,"État-major : réponse à « "+String(t.subject).slice(0,60)+" »","etatmajor")}
     else{const ids=new Set((t.replies||[]).filter(x=>x.staff).map(x=>(accounts.find(a=>a.id===x.by)||{}).agentId).filter(Boolean));
       (ids.size?[...ids]:emStaffAgents()).forEach(id=>notify(id,"État-major : "+(me.name||me.id)+" a répondu sur « "+String(t.subject).slice(0,60)+" »","etatmajor"))}
-  }catch(e){fail(e)}
+  }catch(e){emReply[t.id]=text;renderEm();fail(e)}
 }
 async function emSetStatus(t,v){
   if(!emStaff()||t.status===v)return;
@@ -4888,58 +4912,83 @@ async function emDelete(t){
   emDelArm=null;
   try{await db.doc("emreq/"+t.id).delete();toast("Demande supprimée.");audit("État-major : demande supprimée",String(t.subject).slice(0,120))}catch(e){fail(e)}
 }
+// état-major : une vraie messagerie (liste des conversations à gauche, discussion à droite)
+let emSel=null,emNew=false,emMob=true,emScroll=false;
 function renderEm(){
   const root=$("#v-etatmajor");if(!root||!me)return;
   const staff=emStaff();
   const pool=staff?emItems:emItems.filter(t=>t.by===me.id);
   const nOpen=pool.filter(t=>t.status==="open").length,nProg=pool.filter(t=>t.status==="progress").length,nDone=pool.filter(t=>t.status==="closed").length;
   const list=pool.filter(t=>emFilter==="all"||(emFilter==="open")===(t.status!=="closed")).sort((a,b)=>emTodo(b)-emTodo(a)||emLastAt(b)-emLastAt(a));
+  if(emSel&&!pool.some(t=>t.id===emSel))emSel=null;
+  if(!emSel&&!emNew&&list.length&&innerWidth>800)emSel=list[0].id;
+  const wasBottom=(()=>{const t=root.querySelector(".ct-thread");return !t||t.scrollHeight-t.scrollTop-t.clientHeight<60})();
+  const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+  const ico=k=>k==="signalement"?"⚠️":k==="demande"?"📝":"💬";
   keepFocus(()=>{
     root.replaceChildren();
     root.append(el("div",{class:"view-head"},el("div",{},el("p",{class:"eyebrow"},"Communication officielle"),el("h2",{},"Contacter l'état-major"),
-      el("p",{class:"lede"},"Pour signaler un problème avec un autre agent ou faire une demande officielle, sans passer par un message privé. Seuls toi et l'état-major (Lieutenant et au-dessus, administration) voient ta demande. L'agent signalé n'est jamais prévenu.")),
-      el("div",{class:"stats"},el("div",{class:"stat warn"},el("b",{},String(nOpen)),el("span",{},"Nouvelles")),el("div",{class:"stat"},el("b",{},String(nProg)),el("span",{},"En traitement")),el("div",{class:"stat good"},el("b",{},String(nDone)),el("span",{},"Clôturées")))));
-    // formulaire
-    const kinds=el("div",{class:"filters",role:"group","aria-label":"Type de demande"},Object.entries(EM_KINDS).map(([k,l])=>el("button",{type:"button",class:"chip","aria-pressed":String(emDraft.kind===k),onclick:()=>{emDraft.kind=k;renderEm()}},l)));
-    const subj=el("input",{id:"em-subj",maxlength:"120",placeholder:"Objet (ex. demande de congé, comportement en patrouille…)","aria-label":"Objet"});subj.value=emDraft.subject;subj.addEventListener("input",()=>{emDraft.subject=subj.value});
-    const ta=el("textarea",{id:"em-text",maxlength:"3000",rows:"6",placeholder:emDraft.kind==="signalement"?"Décris les faits : date, lieu, ce qui s'est passé, témoins éventuels…":"Écris ta demande : ce que tu demandes et pourquoi…","aria-label":"Ta demande"});
-    ta.value=emDraft.text;ta.addEventListener("input",()=>{emDraft.text=ta.value;cnt.textContent=ta.value.length+" / 3000"});
-    const cnt=el("span",{class:"sup-line"},emDraft.text.length+" / 3000");
-    let about=null;
-    if(emDraft.kind==="signalement"){about=el("select",{id:"em-about","aria-label":"Agent concerné",onchange:ev=>{emDraft.about=ev.target.value}},el("option",{value:""},"— Agent concerné —"),...agentOpts([...agents].filter(a=>a.id!==me.agentId).sort((a,b)=>String(a.name).localeCompare(b.name)),null));about.value=emDraft.about}
-    const form=el("section",{class:"panel fb-form em-form"},el("h3",{},"Nouvelle demande"),kinds,about,subj,ta,
-      el("div",{class:"acc-row"},cnt,el("span",{class:"grow"}),el("button",{type:"button",class:"primary",onclick:emSend},"Envoyer à l'état-major")),
-      el("p",{class:"sup-line"},"Ton nom est joint à la demande. Tu suis les réponses ici et tu reçois une notification à chacune."));
-    // liste
-    const filt=el("div",{class:"filters fb-filt"},[["open","En cours"],["closed","Clôturées"],["all","Toutes"]].map(([k,l])=>el("button",{type:"button",class:"chip","aria-pressed":String(emFilter===k),onclick:()=>{emFilter=k;renderEm()}},l)));
-    const items=list.map(t=>{
-      const open=emOpen===t.id,todo=emTodo(t),nR=(t.replies||[]).length,aboutName=t.about?agentName(t.about)||"agent supprimé":null;
-      const head=el("button",{type:"button",class:"em-head","aria-expanded":String(open),onclick:()=>{emOpen=open?null:t.id;renderEm()}},
-        el("span",{class:"em-top"},el("span",{class:"fb-type"},EM_KINDS[t.kind]||t.kind),el("span",{class:"em-st es-"+t.status},EM_STATUS[t.status]||t.status),todo?el("span",{class:"em-new"},staff&&t.by!==me.id?"À traiter":"Nouvelle réponse"):null),
-        el("b",{class:"em-subj"},t.subject),
-        el("span",{class:"sup-line"},(t.by===me.id?"Toi":t.byName||t.by)+" · "+relTime(t.createdAt)+(nR?" · "+plural(nR,"réponse"):"")+(t.handledBy&&t.status!=="open"?" · suivi par "+t.handledBy:"")));
-      const art=el("article",{class:"panel em-item"+(todo?" todo":"")+(open?" open":"")},head);
-      if(open){
-        art.append(aboutName?el("p",{class:"em-about"},"Agent concerné : ",el("b",{},aboutName)):null,
-          el("div",{class:"em-thread"},
-            el("div",{class:"em-msg author"},el("span",{class:"em-who"},(t.byName||t.by)+" · "+fmtDateTime(t.createdAt)),el("p",{},t.text)),
-            ...(t.replies||[]).map(r=>el("div",{class:"em-msg "+(r.staff?"staff":"author")},el("span",{class:"em-who"},(r.byName||r.by)+(r.staff?" · état-major":"")+" · "+fmtDateTime(r.at)),el("p",{},r.text)))));
-        if(t.status!=="closed"||staff){
-          const ri=el("textarea",{id:"em-r-"+t.id,rows:"2",maxlength:"2000",placeholder:staff&&t.by!==me.id?"Répondre à "+(t.byName||t.by)+"…":"Ajouter une précision…","aria-label":"Réponse"});
-          ri.value=emReply[t.id]||"";ri.addEventListener("input",()=>{emReply[t.id]=ri.value});
-          art.append(el("div",{class:"em-reply"},ri,el("button",{type:"button",class:"primary small",onclick:()=>emSendReply(t)},"Répondre")));
-        }
-        const acts=el("div",{class:"acc-row em-acts"});
-        if(staff){const sel=el("select",{"aria-label":"Statut de la demande",onchange:ev=>emSetStatus(t,ev.target.value)},Object.entries(EM_STATUS).map(([k,l])=>el("option",{value:k},l)));sel.value=t.status;acts.append(el("span",{class:"lbl"},"Statut"),sel)}
-        if(perm("admin")||(t.by===me.id&&!nR))acts.append(el("span",{class:"grow"}),el("button",{type:"button",class:"x"+(emDelArm===t.id?" confirm":""),onclick:()=>emDelete(t)},emDelArm===t.id?"Confirmer la suppression":"Supprimer"));
-        if(acts.childNodes.length)art.append(acts);
-      }
-      return art;
-    });
-    root.append(el("div",{class:"fb-layout"},form,el("div",{class:"fb-col"},filt,items.length?el("div",{class:"fb-list"},items):el("div",{class:"state"},pool.length?"Rien dans ce filtre.":staff?"Aucune demande reçue pour l'instant.":"Tu n'as envoyé aucune demande."))));
+      el("p",{class:"lede"},"Discute directement avec l'état-major pour signaler un problème avec un autre agent ou faire une demande officielle. Seuls toi et l'état-major (Lieutenant et au-dessus, administration) voient la conversation ; l'agent signalé n'est jamais prévenu.")),
+      el("div",{class:"stats"},el("div",{class:"stat warn"},el("b",{},String(nOpen)),el("span",{},"Nouvelles")),el("div",{class:"stat"},el("b",{},String(nProg)),el("span",{},"En cours")),el("div",{class:"stat good"},el("b",{},String(nDone)),el("span",{},"Clôturées")))));
+    // liste des conversations
+    const rows=list.map(t=>{const l=emLast(t),txt=(t.replies||[]).length?l.text:t.text,todo=emTodo(t);
+      return el("button",{type:"button",class:"ct-row"+(t.id===emSel&&!emNew?" on":"")+(todo?" unread":""),onclick:()=>{emSel=t.id;emNew=false;emMob=false;emScroll=true;renderEm();setTimeout(()=>{const x=$("#em-msg");if(x)x.focus()},0)}},
+        el("span",{class:"mono-ini","aria-hidden":"true"},ico(t.kind)),
+        el("span",{class:"ct-txt"},el("b",{},t.subject),
+          el("small",{},(staff&&t.by!==me.id?(t.byName||t.by)+" · ":"")+(l.by===me.id?"Toi : ":"")+String(txt||"").slice(0,60))),
+        el("span",{class:"em-st es-"+t.status},EM_STATUS[t.status]||t.status),todo?el("span",{class:"ct-n"},"•"):null)});
+    const side=el("aside",{class:"panel ct-side"},
+      el("button",{type:"button",class:"primary",onclick:()=>{emNew=true;emSel=null;emMob=false;renderEm();setTimeout(()=>{const x=$("#em-subj");if(x)x.focus()},0)}},"+ Nouvelle conversation"),
+      el("div",{class:"filters",style:"margin:0"},[["open","En cours"],["closed","Clôturées"],["all","Toutes"]].map(([k,l])=>el("button",{type:"button",class:"chip","aria-pressed":String(emFilter===k),onclick:()=>{emFilter=k;renderEm()}},l))),
+      el("div",{class:"ct-list"},rows.length?rows:el("p",{class:"sup-line"},pool.length?"Rien dans ce filtre.":staff?"Aucune conversation pour l'instant.":"Tu n'as encore écrit à personne. Lance une conversation avec « + Nouvelle conversation ».")));
+    const main=el("section",{class:"panel ct-main"});
+    const back=el("button",{type:"button",class:"ct-back","aria-label":"Retour à la liste des conversations",onclick:()=>{emMob=true;emNew=false;renderEm()}},"‹");
+    const t=emNew?null:pool.find(x=>x.id===emSel);
+    if(emNew){
+      // nouvelle conversation : sujet, puis premier message
+      const kinds=el("div",{class:"filters",role:"group","aria-label":"Type de conversation",style:"margin:0"},Object.entries(EM_KINDS).map(([k,l])=>el("button",{type:"button",class:"chip","aria-pressed":String(emDraft.kind===k),onclick:()=>{emDraft.kind=k;renderEm()}},l)));
+      const subj=el("input",{id:"em-subj",maxlength:"120",placeholder:"Sujet (ex. demande de congé, comportement en patrouille…)","aria-label":"Sujet"});subj.value=emDraft.subject;subj.addEventListener("input",()=>{emDraft.subject=subj.value});
+      let about=null;
+      if(emDraft.kind==="signalement"){about=el("select",{id:"em-about","aria-label":"Agent concerné",onchange:ev=>{emDraft.about=ev.target.value}},el("option",{value:""},"— Agent concerné —"),...agentOpts([...agents].filter(a=>a.id!==me.agentId).sort((a,b)=>String(a.name).localeCompare(b.name)),null));about.value=emDraft.about}
+      const ta=el("textarea",{id:"em-msg",maxlength:"3000",placeholder:emDraft.kind==="signalement"?"Ton premier message : date, lieu, ce qui s'est passé… (Entrée pour envoyer)":"Ton premier message… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)","aria-label":"Premier message"});
+      ta.value=emDraft.text;ta.addEventListener("input",()=>{emDraft.text=ta.value});
+      ta.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&!ev.shiftKey){ev.preventDefault();emSend()}});
+      main.append(el("div",{class:"ct-head"},back,el("span",{class:"mono-ini","aria-hidden":"true"},"✉️"),el("div",{},el("b",{},"Nouvelle conversation avec l'état-major"),el("span",{class:"sup-line"},"Ton nom est joint. Tu reçois une notification à chaque réponse."))),
+        el("div",{class:"em-newform"},kinds,about,subj,el("p",{class:"ct-empty",style:"margin:auto"},"Choisis le type et le sujet, puis écris ton premier message en bas.")),
+        el("div",{class:"ct-compose"},ta,el("button",{type:"button",class:"primary",onclick:emSend},"Envoyer")));
+    }else if(!t){
+      main.append(el("div",{class:"state",style:"margin:auto"},pool.length?"Choisis une conversation à gauche.":"Lance une conversation avec « + Nouvelle conversation »."));
+    }else{
+      const other=t.by===me.id?"État-major":(t.byName||t.by);
+      const aboutName=t.about?agentName(t.about)||"agent supprimé":null;
+      const head=el("div",{class:"ct-head"},back,el("span",{class:"mono-ini","aria-hidden":"true"},ico(t.kind)),
+        el("div",{style:"flex:1"},el("b",{},t.subject),el("span",{class:"sup-line"},(EM_KINDS[t.kind]||t.kind)+" · avec "+other+(aboutName?" · agent concerné : "+aboutName:"")+(t.handledBy&&t.status!=="open"?" · suivi par "+t.handledBy:""))));
+      const acts=el("div",{class:"em-hacts"});
+      if(staff){const sel=el("select",{"aria-label":"Statut de la conversation",onchange:ev=>emSetStatus(t,ev.target.value)},Object.entries(EM_STATUS).map(([k,l])=>el("option",{value:k},l)));sel.value=t.status;acts.append(sel)}
+      else acts.append(el("span",{class:"em-st es-"+t.status},EM_STATUS[t.status]||t.status));
+      if(perm("admin")||(t.by===me.id&&!(t.replies||[]).length))acts.append(el("button",{type:"button",class:"x"+(emDelArm===t.id?" confirm":""),onclick:()=>emDelete(t)},emDelArm===t.id?"Confirmer":"Supprimer"));
+      head.append(acts);
+      const msgs=[{by:t.by,byName:t.byName,text:t.text,at:t.createdAt,staff:false},...(t.replies||[])];
+      const thread=el("div",{class:"ct-thread"},msgs.flatMap((m,i)=>{const prev=msgs[i-1],newDay=!prev||new Date(prev.at).toDateString()!==new Date(m.at).toDateString(),mine=m.by===me.id;
+        return[newDay?el("div",{class:"ct-day"},relDay(m.at)):null,
+          el("div",{class:"ct-msg "+(mine?"me":"them")+(m.staff?" em-staff":"")},
+            mine?null:el("span",{class:"ct-meta"},(m.byName||m.by)+(m.staff?" · état-major":"")),
+            el("div",{class:"ct-bubble"},m.text),
+            el("span",{class:"ct-meta"},hm(m.at)))]}));
+      main.append(head,thread);
+      const canWrite=t.status!=="closed"||staff;
+      if(canWrite){
+        const ta=el("textarea",{id:"em-msg",maxlength:"2000",placeholder:"Écris ton message… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)","aria-label":"Message"});
+        ta.value=emReply[t.id]||"";ta.addEventListener("input",()=>{emReply[t.id]=ta.value});
+        ta.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&!ev.shiftKey){ev.preventDefault();emSendReply(t)}});
+        main.append(el("div",{class:"ct-compose"},ta,el("button",{type:"button",class:"primary",onclick:()=>emSendReply(t)},"Envoyer")));
+      }else main.append(el("p",{class:"sup-line",style:"padding:12px 16px;margin:0;border-top:1px solid var(--stroke)"},"Conversation clôturée par l'état-major. Pour un nouveau sujet, lance une nouvelle conversation."));
+      setTimeout(()=>{const th=root.querySelector(".ct-thread");if(th&&(emScroll||wasBottom))th.scrollTop=th.scrollHeight;emScroll=false},0);
+    }
+    root.append(el("div",{class:"ct-layout em-chat "+(emMob?"m-list":"m-conv")},side,main));
   });
-  // réponses lues : la conversation ouverte compte comme vue
-  if(emOpen){const t=emItems.find(x=>x.id===emOpen);if(t&&emLastAt(t)>(emSeen[t.id]||0)){emSeen[t.id]=emLastAt(t);try{localStorage.setItem("lspd-em-seen",JSON.stringify(emSeen))}catch(e){}setTimeout(renderShell,0)}}
+  // messages lus : la conversation ouverte compte comme vue
+  if(emSel&&view==="etatmajor"){const t=emItems.find(x=>x.id===emSel);if(t&&emLastAt(t)>(emSeen[t.id]||0)){emSeen[t.id]=emLastAt(t);try{localStorage.setItem("lspd-em-seen",JSON.stringify(emSeen))}catch(e){}setTimeout(renderShell,0)}}
 }
 
 /* ---------- PPA non réglementaires : marque visible du propriétaire, des copropriétaires et du commandant seulement ---------- */
@@ -5048,6 +5097,10 @@ function renderTools(){
 const CHANGELOG=[
   {v:"1.5",date:"2026-12-10",items:[
     "Formation Marie renommée Mary, avec sa partie écrite « Formation Mary » (questions et réponses, rappels, barème)",
+    "État-major : vraie messagerie (conversations et discussion en direct)",
+    "Dispatch : que des Adam de 2 à 6 agents en patrouille, une Tango de 7 à 11, deux à partir de 12",
+    "Accueil : boutons « En service » et « En patrouille »",
+    "Barre d'onglets à fond plein : plus aucun texte ne passe dessous en faisant défiler",
     "Nouveau rôle « Armes des civils » : enregistrer et retirer les armes des civils sans avoir le Test PPA",
     "Dispatch : les patrouilles ne se forment qu'au dispatch automatique (ou par les agents eux-mêmes), agents rangés par grade, Tango et X-Ray désactivables",
     "Opérations › Mes notes : bloc-notes personnel de chaque agent, consultable seulement par l'administration",

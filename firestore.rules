@@ -532,7 +532,7 @@ service cloud.firestore {
     // ---------- état-major : demandes officielles et signalements (auteur + état-major seulement) ----------
     function emStaff() { return can('admin') || myGradeIdx() >= 7; }
     function emReplyOk(d, old) {
-      return d.replies is list && d.replies.size() == old.replies.size() + 1 && d.replies.size() <= 60 &&
+      return d.replies is list && d.replies.size() == old.replies.size() + 1 && d.replies.size() <= 200 &&
         d.replies[old.replies.size()].keys().hasOnly(['by', 'byName', 'text', 'at', 'staff']) &&
         d.replies[old.replies.size()].by == myLogin() && str(d.replies[old.replies.size()].text, 2000) &&
         str(d.replies[old.replies.size()].byName, 60) && d.replies[old.replies.size()].at is number &&
