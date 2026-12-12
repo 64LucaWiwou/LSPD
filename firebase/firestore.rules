@@ -484,6 +484,15 @@ service cloud.firestore {
         d.scores.keys().hasOnly(['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11', 'q12', 'q13', 'q14', 'q15', 'q16', 'q17', 'q18', 'q19', 'q20']) &&
         d.scores.values().hasOnly([0, 0.5, 1]) && d.total is number && d.total >= 0 && d.total <= 20;
     }
+    // ---------- cours écrits (une formation, ou « ppa » / « ppal ») : lus par tous, écrits par les formateurs et le Lead / Co-Lead ----------
+    match /fcours/{key} {
+      allow read: if lspdSide() && (active() || isOwner());
+      allow create, update: if lspdSide() && evaluator(key) &&
+        request.resource.data.keys().hasOnly(['text', 'hidden', 'updatedAt', 'updatedBy']) &&
+        str(request.resource.data.get('text', ''), 30000) && request.resource.data.get('hidden', false) is bool &&
+        request.resource.data.updatedAt is number && str(request.resource.data.updatedBy, 60);
+      allow delete: if lspdSide() && can('formateur');
+    }
     match /evals/{id} {
       allow read: if lspdSide() && (can('formateur') || evaluator(resource.data.formation) || (active() && resource.data.agentId == myAgent()));
       allow create: if lspdSide() && (evaluator(request.resource.data.formation) &&
@@ -588,8 +597,9 @@ service cloud.firestore {
         (col == 'bcso_agents' && (pm.get('edit', false) == true || pm.get('formateur', false) == true || pm.get('rookie', false) == true || pm.get('org', false) == true)) ||
         (col == 'bcso_blames' && pm.get('blame', false) == true) ||
         (col == 'bcso_criteria' && pm.get('edit', false) == true) ||
+        (col == 'bcso_fcours' && pm.get('formateur', false) == true) ||
         // le reste (messages, salons, dispatch, notes, demandes…) : tous les membres du BCSO
-        !(col in ['bcso_agents', 'bcso_blames', 'bcso_criteria', 'bcso_config', 'bcso_links', 'bcso_contracts']));
+        !(col in ['bcso_agents', 'bcso_blames', 'bcso_criteria', 'bcso_config', 'bcso_links', 'bcso_contracts', 'bcso_fcours']));
     }
     // notes privées du BCSO : seulement leur auteur (l'administration peut les lire)
     function bcsoNoteOk(col) {

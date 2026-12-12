@@ -109,7 +109,7 @@ if(configured){
 const BCSO=(()=>{try{return localStorage.getItem("lspd-corps")==="bcso"}catch(e){return false}})();
 // collections propres au BCSO (préfixe bcso_) ; tout le reste est commun aux deux corps (comptes, civils, PPA, DEFCON, suggestions…)
 const CORPS=BCSO?"BCSO":"LSPD";
-const BCSO_SEP=["agents","blames","bulletins","criteria","duty","entries","evals","fchat","messages","notifications","ops","requests","sessions-rookie","contracts","emreq","ppaflags","pnotes"];
+const BCSO_SEP=["agents","blames","bulletins","criteria","duty","entries","evals","fchat","messages","notifications","ops","requests","sessions-rookie","contracts","emreq","ppaflags","pnotes","fcours"];
 const BCSO_CFG=["formations","formation-req","fchat","bulletins","fcollab","dispatch"];
 function mp(p){
   if(!BCSO)return p;
@@ -327,7 +327,7 @@ function animateView(v){
 }
 
 // tout redessin déclenché par une modification garde la saisie en cours (voir keepFocus)
-function renderShellNow(){keepFocus(renderShellCore);renderInstallBanner();renderFlash()}
+function renderShellNow(){keepFocus(renderShellCore);renderInstallBanner();renderFlash();try{applyCoursHide()}catch(e){console.error(e)}}
 function renderShellCore(){
   isMainOwner=!!authUser&&authUser.uid===OWNER_UID;
   isOwner=isMainOwner||(!!authUser&&accounts.some(a=>a.uid===authUser.uid&&a.coowner===true&&!a.disabled));
@@ -1266,6 +1266,7 @@ function renderFcOnly(root){
     const fc=fcArea(fd);if(fc)root.append(fc);
     const mp=swatManualPanel(fd);if(mp)root.append(mp);
     {const mc=mariCoursPanel(fd);if(mc)root.append(mc)}
+    {const fc=formationCoursPanel(fd);if(fc)root.append(fc)}
     const ep=evalPanel(fd);if(ep)root.append(ep);
   });
 }
@@ -1292,6 +1293,7 @@ function renderFormations(){
     {const fc=fcArea(fd);if(fc)root.append(fc)}
     {const mp=swatManualPanel(fd);if(mp)root.append(mp)}
     {const mc=mariCoursPanel(fd);if(mc)root.append(mc)}
+    {const fc=formationCoursPanel(fd);if(fc)root.append(fc)}
     {const ep=evalPanel(fd);if(ep)root.append(ep)}
     if(can){const rp=requestsPanel();if(rp)root.append(rp);if(canFormation())root.append(fReqPanel())}
     if(!can)root.append(el("div",{class:"notice"},"Tu peux consulter les formations. Seuls les formateurs, les administrateurs et le propriétaire peuvent inscrire, cocher les modules et valider."));
@@ -4095,6 +4097,73 @@ function mdInline(t){
   while((m=re.exec(t))){if(m.index>i)out.push(t.slice(i,m.index));out.push(m[1]!=null?el("strong",{},m[1]):el("em",{},m[2]));i=re.lastIndex}
   if(i<t.length)out.push(t.slice(i));return out;
 }
+/* ---------- cours écrits par les formateurs (fcours/{formation}) et masquage des cours PPA ---------- */
+// clé = identifiant de la formation, ou « ppa » / « ppal » pour les cours des tests PPA
+let fcours={},coursEdit=null,coursDraft={};
+const coursOf=k=>fcours[k]||{};
+// qui écrit et masque : formateurs et administration ; pour une formation, aussi son Lead et son Co-Lead
+function canEditCours(k){
+  if(canTrain())return true;
+  if(k==="ppa"||k==="ppal")return false;
+  const a=me&&me.agentId?agents.find(x=>x.id===me.agentId):null,f=a&&(a.formations||{})[k];
+  return !!f&&(f.role==="lead"||f.role==="colead");
+}
+const coursHidden=k=>coursOf(k).hidden===true&&!canEditCours(k)&&!(k!=="ppa"&&k!=="ppal"?false:perm("ppa"));
+async function saveCours(k,patch,msg){
+  if(!canEditCours(k))return;
+  const cur=coursOf(k);
+  const data={text:String(patch.text!==undefined?patch.text:(cur.text||"")).slice(0,30000),hidden:patch.hidden!==undefined?!!patch.hidden:cur.hidden===true,updatedAt:Date.now(),updatedBy:me.name||me.id};
+  try{await db.doc("fcours/"+k).set(data);if(msg)toast(msg);audit("Cours modifié",(k==="ppa"?"Test PPA":k==="ppal"?"PPA armes lourdes":fLabel(k))+(patch.hidden!==undefined?(data.hidden?" · masqué":" · visible"):""))}catch(e){fail(e)}
+}
+function coursHideBox(k,label){
+  if(!canEditCours(k))return null;
+  const on=coursOf(k).hidden===true;
+  return el("label",{class:"cours-hide"+(on?" on":"")},el("input",{type:"checkbox",checked:on,onchange:ev=>saveCours(k,{hidden:ev.target.checked},ev.target.checked?label+" masqué aux agents":label+" de nouveau visible")}),
+    " Masquer "+label.toLowerCase()+" aux agents",el("span",{class:"sup-line"},on?" — seuls les formateurs le voient en ce moment.":""));
+}
+// cours PPA / PPA armes lourdes : case pour les formateurs, onglet masqué pour les autres
+function applyCoursHide(){
+  for(const [k,tabs,cid,set,label] of [["ppa","#ppa-tabs","#ppa-cours",()=>setPpaTab,"Le cours PPA"],["ppal","#ppal-tabs","#ppal-cours",()=>setPpalTab,"Le cours PPA armes lourdes"]]){
+    const chip=document.querySelector(tabs+' .chip[data-t="cours"]'),box=$(cid);if(!chip||!box)continue;
+    const hid=coursHidden(k);chip.hidden=hid;
+    if(hid&&!box.hidden)set()(k==="ppa"?"hist":"hist");
+    let ctl=box.querySelector(":scope > .cours-ctl");
+    const want=canEditCours(k);
+    if(!want){if(ctl)ctl.remove();continue}
+    const sig=String(coursOf(k).hidden===true);
+    if(ctl&&ctl.dataset.sig===sig)continue;
+    if(ctl)ctl.remove();
+    ctl=el("div",{class:"cours-ctl notice","data-sig":sig},coursHideBox(k,label));
+    box.prepend(ctl);
+  }
+}
+// cours d'une formation : lu par les inscrits, écrit par les formateurs (et le Lead / Co-Lead)
+function formationCoursPanel(fd){
+  if(!fd||!me)return null;
+  const k=fd.id,c=coursOf(k),edit=canEditCours(k),text=(c.text||"").trim();
+  if(!edit&&(!text||c.hidden))return null;
+  if(coursEdit===k){
+    const ta=el("textarea",{id:"fc-cours-ta",rows:"16",maxlength:"30000",class:"cours-ta","aria-label":"Texte du cours"});
+    ta.value=coursDraft[k]!==undefined?coursDraft[k]:(c.text||"");
+    const prev=el("div",{class:"cours-prev"},mdBlock(ta.value||"*Aperçu du cours*"));
+    ta.addEventListener("input",()=>{coursDraft[k]=ta.value;prev.replaceChildren(mdBlock(ta.value||"*Aperçu du cours*"));cnt.textContent=ta.value.length+" / 30000"});
+    const cnt=el("span",{class:"sup-line"},ta.value.length+" / 30000");
+    return el("section",{class:"panel cours-edit"},
+      el("h3",{},"✏️ Cours de la formation "+fd.label),
+      el("p",{class:"sup-line"},"Mise en forme : « # Titre », « ## Sous-titre », « - » pour une liste, **gras**, *italique*, « --- » pour une séparation. L'aperçu se met à jour à droite."),
+      el("div",{class:"cours-cols"},ta,prev),
+      el("div",{class:"acc-row"},cnt,el("span",{class:"grow"}),
+        el("button",{type:"button",onclick:()=>{coursEdit=null;delete coursDraft[k];renderShell()}},"Annuler"),
+        el("button",{type:"button",class:"primary",onclick:async()=>{await saveCours(k,{text:ta.value},"Cours enregistré");coursEdit=null;delete coursDraft[k];renderShell()}},"Enregistrer le cours")));
+  }
+  if(!text)return el("section",{class:"panel cours-empty"},el("b",{},"📘 Cours de la formation"),el("span",{class:"sup-line"}," Aucun cours écrit pour l'instant."),
+    el("button",{type:"button",class:"primary small",onclick:()=>{coursEdit=k;renderShell()}},"Écrire le cours"));
+  return el("details",{class:"panel manual-panel"},
+    el("summary",{},el("b",{},"📘 Cours de la formation "+fd.label),el("span",{class:"sup-line"},(c.updatedBy?" — mis à jour par "+c.updatedBy+" le "+fmtDateTime(c.updatedAt):"")+(c.hidden?" · masqué aux agents":""))),
+    edit?el("div",{class:"acc-row cours-tools"},el("button",{type:"button",class:"small",onclick:()=>{coursEdit=k;renderShell()}},"Modifier le cours"),coursHideBox(k,"Le cours")):null,
+    mdBlock(text));
+}
+
 function mdBlock(text){
   const root=el("div",{class:"manual"});let ul=null;
   for(const raw of text.split("\n")){
@@ -5097,6 +5166,7 @@ function renderTools(){
 const CHANGELOG=[
   {v:"1.5",date:"2026-12-10",items:[
     "Formation Marie renommée Mary, avec sa partie écrite « Formation Mary » (questions et réponses, rappels, barème)",
+    "Formations : les formateurs (et le Lead / Co-Lead) écrivent le cours de leur formation ; case pour masquer les cours PPA aux agents",
     "État-major : vraie messagerie (conversations et discussion en direct)",
     "Dispatch : que des Adam de 2 à 6 agents en patrouille, une Tango de 7 à 11, deux à partir de 12",
     "Accueil : boutons « En service » et « En patrouille »",
@@ -5708,6 +5778,7 @@ function startListeners(){
     FORMATIONS=buildFormations();
     refreshExams();renderShell();
   },e=>console.error(e)));
+  unsubs.push(db.collection("fcours").onSnapshot(s=>{fcours={};s.docs.forEach(d=>fcours[d.id]=d.data());renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("duty").onSnapshot(s=>{duty=s.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.on);dutyWatch();renderShell()},e=>console.error(e)));
   unsubs.push(db.latest("ops","createdAt",300).onSnapshot(s=>{ops=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));
   unsubs.push(db.collection("feedback").onSnapshot(s=>{feedback=s.docs.map(d=>({id:d.id,...d.data()}));renderShell()},e=>console.error(e)));

@@ -1510,3 +1510,13 @@ html.bcso .tabs{background:var(--bg)}
 .home-card.duty-off{border-color:rgba(224,180,74,.45)}
 /* indicateur « Enregistré » : en bas à droite, il ne couvre plus le nom ni le bouton Déconnexion */
 @media (min-width:761px){.save-badge{top:auto !important;bottom:18px;right:18px}}
+/* cours écrits par les formateurs */
+.cours-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
+.cours-ta{min-height:360px;font-family:var(--f-mono);font-size:.85rem;line-height:1.5;resize:vertical}
+.cours-prev{border:1px solid var(--stroke);border-radius:12px;padding:10px 14px;max-height:520px;overflow:auto;background:rgba(255,255,255,.02)}
+.cours-empty{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cours-tools{margin:8px 0 4px;gap:12px}
+.cours-hide{display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:.88rem}
+.cours-hide.on{color:var(--gold)}
+.cours-ctl{margin-bottom:12px}
+@media (max-width:800px){.cours-cols{grid-template-columns:1fr}.cours-ta{min-height:240px}}

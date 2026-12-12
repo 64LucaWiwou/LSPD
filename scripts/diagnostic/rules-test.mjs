@@ -71,6 +71,7 @@ console.log("Compte BCSO : message BCSO " + await tryW("b1", () => bdb.collectio
   await env.withSecurityRulesDisabled(async ctx => { await ctx.firestore().doc("pnotes/autre").set({ title: "x", by: "quelquun", createdAt: 1 }); });
   console.log("Notes privées : créer la sienne " + mine + " · au nom d'un autre (refusé attendu) " + other +
     " · lire la sienne " + await tryW("n3", () => db.doc("pnotes/" + globalThis.__pn).get()) + " · lire celle d'un autre sans admin (refusé attendu) " + await tryW("n4", () => db.doc("pnotes/autre").get())); }
+console.log("Cours (compte testé) : " + await tryW("fc", () => db.doc("fcours/ppa").set({ text: "", hidden: true, updatedAt: Date.now(), updatedBy: "Test" })));
 console.log("Champs de la fiche testée : " + Object.keys(r0.data).join(", "));
 // agents supervisés (jusqu'à 3 niveaux) par le compte testé
 const byId = Object.fromEntries(agents.map(a => [a.id, a.data]));
