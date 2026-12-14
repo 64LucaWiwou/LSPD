@@ -174,7 +174,6 @@ if(BCSO){const L=["Deputy Trainee","Deputy I","Deputy II","Deputy III","Senior D
 const STATUS=[{id:"promu",label:"Montée en grade"},{id:"valide",label:"Validé"},{id:"attente",label:"En attente"},{id:"refuse",label:"Refusé"}];
 const PERMS=[
   {id:"admin",label:"Panel administration",desc:"Gérer les comptes et les permissions, les formations et les blâmes"},
-  {id:"ancien",label:"Ancien LSPD",desc:"Voit tout le site (administration comprise) en lecture seule : ne peut absolument rien modifier. « Panel administration » ne le donne pas",strict:true},
   {id:"edit",label:"Modifier les fiches",desc:"Notes, statut, grade et critères de tous les agents"},
   {id:"viewAll",label:"Voir le registre",desc:"Consulter toutes les fiches, sans les modifier"},
   {id:"org",label:"Organigramme",desc:"Modifier l'organigramme : choisir qui supervise qui"},
@@ -185,6 +184,7 @@ const PERMS=[
   {id:"rookie",label:"Entretien Rookie",desc:"Faire passer l'entretien de recrutement"},
   {id:"blame",label:"Blâmes",desc:"Donner et retirer des blâmes. Rôle à part : « Panel administration » ne le donne pas",strict:true},
   {id:"pwview",label:"Voir les mots de passe",desc:"Voir les mots de passe provisoires de chaque compte. Seul le propriétaire peut donner ce rôle",strict:true,ownerOnly:true},
+  {id:"ancien",label:"Ancien LSPD",desc:"Voit tout le site (administration comprise) en lecture seule : ne peut absolument rien modifier. « Panel administration » ne le donne pas",strict:true,warn:true},
 ];
 // rôles à part : jamais donnés automatiquement par « Panel administration »
 const STRICT=new Set(PERMS.filter(p=>p.strict).map(p=>p.id));
@@ -5227,7 +5227,7 @@ function renderChangelog(){
 }
 
 /* ---------- administration ---------- */
-PERMS.forEach(p=>$("#na-perms").append(el("label",{class:"perm"},el("input",{type:"checkbox",id:"na-p-"+p.id,value:p.id}),el("div",{},el("b",{},p.label),el("small",{},p.desc)))));
+PERMS.forEach(p=>$("#na-perms").append(el("label",{class:"perm"+(p.warn?" warn":"")},el("input",{type:"checkbox",id:"na-p-"+p.id,value:p.id}),el("div",{},el("b",{},p.label),el("small",{},p.desc)))));
 function agentOptions(sel,current){
   const sorted=[...agents].sort((a,b)=>String(a.name).localeCompare(b.name));
   sel.replaceChildren(el("option",{value:""},"— Aucune fiche —"),...agentOpts(sorted,null));
@@ -5358,8 +5358,10 @@ function accCard(a){
     if(ownerOnlyLock)cb.title="Seul le propriétaire peut donner ou retirer ce rôle";
     if(selfLock)cb.title="Seul un propriétaire peut modifier tes propres accès";
     if(ownerAcc)cb.title="Le propriétaire a toujours tous les accès";
-    cb.addEventListener("change",()=>saveAcc(a.id,{perms:{...(a.perms||{}),[p.id]:cb.checked}},p.label+(cb.checked?" accordé":" retiré")));
-    tg.append(el("label",{class:"toggle"+(on?" on":"")+(lock?" dis":""),for:cb.id,title:p.desc},cb,p.label));
+    cb.addEventListener("change",()=>{
+      if(p.warn&&cb.checked&&!confirm("« Ancien LSPD » met le compte de "+(a.name||a.id)+" en lecture seule : il ne pourra plus rien modifier, quels que soient ses autres rôles.\n\nContinuer ?")){cb.checked=false;return}
+      saveAcc(a.id,{perms:{...(a.perms||{}),[p.id]:cb.checked}},p.label+(cb.checked?" accordé":" retiré"))});
+    tg.append(el("label",{class:"toggle"+(p.warn?" warn":"")+(on?" on":"")+(lock?" dis":""),for:cb.id,title:p.desc},cb,p.label));
   });
   if(isMainOwner&&!mainAcc){
     const co=el("input",{type:"checkbox",id:"acc-co-"+a.id});co.checked=!!a.coowner;
@@ -5536,6 +5538,7 @@ $("#new-acc").addEventListener("submit",async ev=>{
   if(accounts.some(a=>a.id===id)){err.textContent="Cet identifiant est déjà utilisé.";return}
   if(pw.length<6){err.textContent="Le mot de passe doit faire au moins 6 caractères.";return}
   const perms={};PERMS.forEach(p=>perms[p.id]=$("#na-p-"+p.id).checked);
+  if(perms.ancien&&PERMS.some(p=>p.id!=="ancien"&&perms[p.id])){err.textContent="« Ancien LSPD » met le compte en lecture seule et annule tous ses autres rôles : décoche « Ancien LSPD » ou décoche les autres rôles.";return}
   $("#na-btn").disabled=true;
   try{
     let uid;
