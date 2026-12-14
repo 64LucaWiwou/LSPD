@@ -157,6 +157,9 @@ for (const x of allAcc) {
     " · lastSeen " + await tryW("w5", () => xdb.doc("accounts/ancientest").update({ lastSeen: 5 })));
 }
 { // agent ordinaire : les écritures et lectures de tous les jours
+  await env.withSecurityRulesDisabled(async ctx => { const d = ctx.firestore();
+    for (const x of allAcc) await d.doc("accounts/" + x.id).set(x.data);
+    for (const u of allUsers) await d.doc("users/" + u.id).set(u.data); });
   const plain = allAcc.find(x => !x.data.owner && !x.data.coowner && !(x.data.perms || {}).admin && !(x.data.perms || {}).ancien && x.data.agentId && x.data.uid && !x.data.disabled);
   if (plain) {
     const me = plain.data.agentId, lg = plain.id, pdb = env.authenticatedContext(plain.data.uid).firestore();
