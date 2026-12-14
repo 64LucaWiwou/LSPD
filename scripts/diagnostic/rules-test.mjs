@@ -8,6 +8,16 @@ const FILE = "/tmp/rules-data.json";
 if (process.argv[2] === "export") {
   admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
   const prod = admin.firestore();
+  { const cols = ["accounts", "users", "agents", "logins", "civils", "ppa", "entries", "blames", "messages", "feedback", "audit", "authDeletions", "pwview", "config"];
+    const out = []; for (const c of cols) out.push(c + " " + (await prod.collection(c).count().get()).data().count);
+    console.log("COMPTAGE : " + out.join(" · "));
+    console.log("COMPTES restants : " + (await prod.collection("accounts").get()).docs.map(d => d.id + " [" + Object.keys(d.data().perms || {}).filter(k => d.data().perms[k]).join("+") + (d.data().owner ? " owner" : "") + (d.data().coowner ? " coowner" : "") + "]").join(", "));
+    const au = (await prod.collection("audit").orderBy("at", "desc").limit(40).get()).docs.map(d => d.data());
+    console.log("JOURNAL 40 derniers : " + au.map(x => (x.at && x.at.toDate ? x.at.toDate().toISOString().slice(5, 16).replace("T", " ") : "?") + " " + x.by + " « " + x.action + " » " + String(x.target || "").slice(0, 60)).join(" | "));
+    const sv = (await prod.collection("audit").get()).docs.map(d => d.data()).filter(x => /sauvegarde/i.test(x.action || ""));
+    console.log("JOURNAL sauvegardes : " + sv.map(x => (x.at && x.at.toDate ? x.at.toDate().toISOString().slice(0, 16) : "?") + " " + x.by + " « " + x.action + " » " + String(x.target || "").slice(0, 80)).join(" | "));
+    const ad = (await prod.collection("authDeletions").get()).docs.map(d => d.data());
+    console.log("authDeletions : " + ad.length + " · " + ad.slice(0, 10).map(x => x.login + "/" + x.reason + "/" + x.by).join(", ")); }
   let acc = (await prod.doc("accounts/" + login).get()).data();
   if (!acc) { console.log("Compte " + login + " introuvable : test avec un autre compte");
     const all0 = (await prod.collection("accounts").get()).docs.map(d => ({ id: d.id, ...d.data() }));
