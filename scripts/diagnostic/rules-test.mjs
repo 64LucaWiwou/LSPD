@@ -156,5 +156,34 @@ for (const x of allAcc) {
     " · note " + await tryW("w4", () => xdb.collection("pnotes").add({ title: "x", by: "ancientest", createdAt: 1 })) +
     " · lastSeen " + await tryW("w5", () => xdb.doc("accounts/ancientest").update({ lastSeen: 5 })));
 }
+{ // agent ordinaire : les écritures et lectures de tous les jours
+  const plain = allAcc.find(x => !x.data.owner && !x.data.coowner && !(x.data.perms || {}).admin && !(x.data.perms || {}).ancien && x.data.agentId && x.data.uid && !x.data.disabled);
+  if (plain) {
+    const me = plain.data.agentId, lg = plain.id, pdb = env.authenticatedContext(plain.data.uid).firestore();
+    const other = agents.find(a => a.id !== me);
+    const R = [];
+    R.push("lastSeen " + await tryW("p1", () => pdb.doc("accounts/" + lg).update({ lastSeen: Date.now() })));
+    R.push("message " + await tryW("p2", () => pdb.collection("messages").add({ from: me, fromName: "x", to: other.id, text: "x", createdAt: Date.now(), read: false })));
+    R.push("lire ses messages " + await tryW("p3", () => pdb.collection("messages").where("from", "==", me).get()));
+    R.push("service " + await tryW("p4", () => pdb.doc("duty/" + me).set({ on: true, unit: null, off: false, at: Date.now(), by: "x" })));
+    R.push("fin de service " + await tryW("p5", () => pdb.doc("duty/" + me).delete()));
+    R.push("note privée " + await tryW("p6", () => pdb.collection("pnotes").add({ title: "x", body: "x", by: lg, byName: "x", createdAt: Date.now() })));
+    R.push("lire ses notes " + await tryW("p7", () => pdb.collection("pnotes").where("by", "==", lg).get()));
+    R.push("suggestion " + await tryW("p8", () => pdb.collection("feedback").add({ type: "bug", text: "x", by: lg, byName: "x", createdAt: Date.now(), status: "new", votes: {} })));
+    R.push("opération " + await tryW("p9", () => pdb.collection("ops").add({ title: "x", body: "x", by: lg, byName: "x", createdAt: Date.now() })));
+    R.push("ses armes " + await tryW("p10", () => pdb.doc("civils/agent-" + me).set({ name: "x", weapons: [] })));
+    R.push("téléphone " + await tryW("p11", () => pdb.doc("agents/" + me).set({ phone: "555" }, { merge: true })));
+    R.push("état-major " + await tryW("p12", () => pdb.collection("emreq").where("by", "==", lg).get()));
+    R.push("notifications " + await tryW("p13", () => pdb.collection("notifications").where("agentId", "==", me).get()));
+    R.push("push " + await tryW("p14", () => pdb.doc("pushTokens/tok-test").set({ agentId: me, uid: plain.data.uid, createdAt: Date.now(), device: "x" })));
+    R.push("push retiré " + await tryW("p15", () => pdb.doc("pushTokens/tok-test").delete()));
+    for (const c of ["accounts", "agents", "criteria", "civils", "ppa", "blames", "config", "fcours", "duty", "ops", "feedback", "requests", "entries", "ppal"]) R.push(c + " " + await tryW("l", () => pdb.collection(c).get()));
+    console.log("AGENT ORDINAIRE " + lg + " : " + R.join(" · "));
+  }
+  // compte Ancien LSPD : les mêmes listes que l'administration
+  const xdb2 = env.authenticatedContext("uid-ancien-test").firestore(); const L = [];
+  for (const c of ["accounts", "agents", "criteria", "civils", "ppa", "blames", "config", "fcours", "duty", "ops", "feedback", "requests", "entries", "ppal", "pnotes", "evals", "contracts", "emreq", "sessions-ppa", "sessions-ppal", "sessions-rookie", "notifications"]) L.push(c + " " + await tryW("l", () => xdb2.collection(c).get()));
+  console.log("ANCIEN listes : " + L.join(" · "));
+}
 console.log("SUPERVISION : " + nOk + " cases autorisées, " + nKo + " refusées");
 await env.cleanup();
