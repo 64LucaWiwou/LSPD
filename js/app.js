@@ -5604,7 +5604,7 @@ function fail(e){
 /* ---------- journal de sécurité ---------- */
 let audits=[],auditUnsub=null,auditOn=false,auditQ="",pendingLoginAudit=false;
 function audit(action,target){
-  if(!authUser||!me)return;
+  if(!authUser||!me||isRO())return;
   db.collection("audit").add({action:String(action).slice(0,200),target:String(target||"").slice(0,200),by:me.id,byName:me.name||me.id,uid:authUser.uid,at:serverTimestamp()}).catch(e=>console.error(e));
 }
 function syncAuditListener(){
