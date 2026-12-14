@@ -8,6 +8,12 @@ const FILE = "/tmp/rules-data.json";
 if (process.argv[2] === "export") {
   admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
   const prod = admin.firestore();
+  { try { const rs = await admin.securityRules().getFirestoreRuleset(); const txt = rs.source[0].content;
+      console.log("RÈGLES PUBLIÉES le " + rs.createTime + " · verrou de session propriétaire : " + (txt.includes("auth_time > 1797283200") ? "OUI" : "NON")); } catch (e) { console.log("règles illisibles " + e.message); }
+    const u = await admin.auth().getUser("x2MJPyuSo3Zvy1GBsHmm0EPMT3m2");
+    console.log("PROPRIO AUTH : dernière connexion " + u.metadata.lastSignInTime + " · dernière activité " + u.metadata.lastRefreshTime + " · sessions valides après " + u.tokensValidAfterTime + " · désactivé " + u.disabled);
+    const au2 = (await prod.collection("audit").orderBy("at", "desc").limit(60).get()).docs.map(d => d.data()).filter(x => /Connexion|Mot de passe/i.test(x.action || ""));
+    console.log("CONNEXIONS récentes : " + au2.slice(0, 15).map(x => x.at.toDate().toISOString().slice(5, 16) + " " + x.by + " " + String(x.uid).slice(0, 6) + " " + x.action).join(" | ")); }
   { const cols = ["accounts", "users", "agents", "logins", "civils", "ppa", "entries", "blames", "messages", "feedback", "audit", "authDeletions", "pwview", "config"];
     const out = []; for (const c of cols) out.push(c + " " + (await prod.collection(c).count().get()).data().count);
     console.log("COMPTAGE : " + out.join(" · "));
@@ -23,6 +29,7 @@ if (process.argv[2] === "export") {
     const all0 = (await prod.collection("accounts").get()).docs.map(d => ({ id: d.id, ...d.data() }));
     const alt = all0.find(x => x.agentId && x.uid && !x.disabled && !x.owner && !x.coowner && (x.perms || {}).ancien !== true);
     console.log("Comptes : " + all0.length + " · liamcarter présent : " + all0.some(x => x.id === "liamcarter") + " · comptes « liam » : " + all0.filter(x => /liam/i.test(x.id + (x.name || ""))).map(x => x.id).join(", "));
+    if (!alt) { console.log("Aucun autre compte : test arrêté"); process.exit(0); }
     acc = alt; login = alt.id; }
   const userDoc = (await prod.doc("users/" + acc.uid).get()).data();
   const agents = (await prod.collection("agents").get()).docs.map(d => ({ id: d.id, data: d.data() }));
