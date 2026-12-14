@@ -7,7 +7,9 @@ service cloud.firestore {
 
     // ---------- identité ----------
     function signedIn() { return request.auth != null; }
-    function isMainOwner() { return signedIn() && request.auth.uid == "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2"; }
+    // propriétaire principal : seulement une connexion faite après le 14/12/2026 à 22 h 20 (heure belge)
+    function isMainOwner() { return signedIn() && request.auth.uid == "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2" &&
+      request.auth.token.auth_time > 1797283200; }
     function hasUser() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function myLogin() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.login; }
     function myAccountExists() { return exists(/databases/$(database)/documents/accounts/$(myLogin())); }
