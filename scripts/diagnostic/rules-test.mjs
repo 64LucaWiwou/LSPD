@@ -25,6 +25,10 @@ if (process.argv[2] === "export") {
     console.log("Règles publiées : " + (txt === fs.readFileSync("firebase/firestore.rules", "utf8") ? "identiques au dépôt" : "DIFFÉRENTES du dépôt") + " · agentUpdate " + (txt.includes("agentUpdate") ? "présent" : "absent") + " · publiées le " + rs.createTime);
   } catch (e) { console.log("Règles publiées illisibles : " + (e.code || e.message)); }
   console.log("Comptes Ancien LSPD : " + (allAcc.filter(x => (x.data.perms || {}).ancien).map(x => x.id + (x.data.disabled ? " (désactivé)" : "") + " · rôles " + Object.keys(x.data.perms || {}).filter(k => x.data.perms[k]).join("+")).join(", ") || "aucun"));
+  { const au = (await prod.collection("audit").get()).docs.map(d => d.data());
+    const t = x => x.at && x.at.toDate ? x.at.toDate().toISOString().slice(0, 16).replace("T", " ") : "?";
+    console.log("JOURNAL sauvegardes : " + (au.filter(x => /sauvegarde/i.test(x.action || "")).sort((a, b) => (a.at?.seconds || 0) - (b.at?.seconds || 0)).map(x => t(x) + " " + x.by + " « " + x.action + " » " + (x.target || "")).join(" | ") || "aucune"));
+    console.log("JOURNAL alexandreatar17 (10 derniers) : " + (au.filter(x => x.by === "alexandreatar17").sort((a, b) => (b.at?.seconds || 0) - (a.at?.seconds || 0)).slice(0, 10).map(x => t(x) + " « " + x.action + " » " + (x.target || "")).join(" | ") || "rien")); }
   console.log("Copie prête : " + agents.length + " fiches");
   process.exit(0);
 }
