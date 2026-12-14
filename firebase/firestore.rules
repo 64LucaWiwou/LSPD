@@ -6,10 +6,10 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // ---------- identité ----------
-    function signedIn() { return request.auth != null; }
-    // propriétaire principal : seulement une connexion faite après le 14/12/2026 à 22 h 20 (heure belge)
-    function isMainOwner() { return signedIn() && request.auth.uid == "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2" &&
-      request.auth.token.auth_time > 1797283200; }
+    // le compte propriétaire n'est accepté que s'il s'est connecté après le 14/12/2026 à 22 h 20 (heure belge)
+    function signedIn() { return request.auth != null &&
+      (request.auth.uid != "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2" || request.auth.token.auth_time > 1797283200); }
+    function isMainOwner() { return signedIn() && request.auth.uid == "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2"; }
     function hasUser() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
     function myLogin() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.login; }
     function myAccountExists() { return exists(/databases/$(database)/documents/accounts/$(myLogin())); }
@@ -116,7 +116,7 @@ service cloud.firestore {
       let a = myAccount();
       let lg = myLogin();
       let main = isMainOwner();
-      let ok = main || (a.get('uid', '') == request.auth.uid && a.get('disabled', false) != true);
+      let ok = main || (signedIn() && a.get('uid', '') == request.auth.uid && a.get('disabled', false) != true);
       let own = main || (ok && a.get('coowner', false) == true);
       let adm = own || (ok && a.get('perms', {}).get('admin', false) == true);
       return (adm &&
@@ -154,7 +154,7 @@ service cloud.firestore {
       let d = request.resource.data;
       let a = myAccount();
       let own = isOwner();
-      let ok = own || (a.get('uid', '') == request.auth.uid && a.get('disabled', false) != true);
+      let ok = own || (signedIn() && a.get('uid', '') == request.auth.uid && a.get('disabled', false) != true);
       let pm = a.get('perms', {});
       let adm = own || (ok && pm.get('admin', false) == true);
       return a.get('corps', 'lspd') != 'bcso' &&
@@ -601,7 +601,7 @@ service cloud.firestore {
     }
     function bcsoMember() {
       let a = myAccount();
-      return isMainOwner() || (a.get('uid', '') == request.auth.uid && a.get('disabled', false) != true &&
+      return isMainOwner() || (signedIn() && a.get('uid', '') == request.auth.uid && a.get('disabled', false) != true &&
         (a.get('coowner', false) == true || (a.get('corps', 'lspd') == 'bcso' && bcsoOn())));
     }
     function bcsoWrite(col) {
