@@ -28,6 +28,10 @@ service cloud.firestore {
     function corps() { return myAccount().get('corps', 'lspd'); }
     function lspdSide() { return corps() != 'bcso'; }
     function sameCorps(d) { return isOwner() || d.get('corps', 'lspd') == corps(); }
+    // compte « Ancien LSPD » : lecture de tout ce que voit l'administration, aucune écriture
+    function ancien() { return myAccount().get('perms', {}).get('ancien', false) == true && myAccount().get('coowner', false) != true; }
+    function notRo() { return isMainOwner() || !ancien(); }
+    function ancienRead() { return active() && ancien(); }
 
     // ---------- outils ----------
     function str(v, max) { return v is string && v.size() <= max; }
@@ -82,23 +86,23 @@ service cloud.firestore {
     // Créé seulement après le compte, et seulement s'il pointe vers le bon compte.
     match /users/{uid} {
       allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
-      allow create, update: if can('admin') &&
+      allow create, update: if notRo() && (can('admin') &&
         request.resource.data.keys().hasOnly(['login']) && str(request.resource.data.login, 40) &&
-        accExists(request.resource.data.login) && acc(request.resource.data.login).get('uid', '') == uid;
+        accExists(request.resource.data.login) && acc(request.resource.data.login).get('uid', '') == uid);
       // on ne peut supprimer qu'un lien devenu inutile (compte supprimé ou mot de passe réinitialisé)
-      allow delete: if isMainOwner() || (can('admin') &&
-        (!accExists(resource.data.login) || acc(resource.data.login).get('uid', '') != uid));
+      allow delete: if notRo() && (isMainOwner() || (can('admin') &&
+        (!accExists(resource.data.login) || acc(resource.data.login).get('uid', '') != uid)));
     }
 
     // ---------- identifiant -> adresse de connexion ----------
     match /logins/{login} {
       allow get: if true;
       allow list: if false;
-      allow create, update: if can('admin') &&
+      allow create, update: if notRo() && (can('admin') &&
         (isOwner() || !accExists(login) || !(ownerDoc(acc(login)) || coRole(acc(login)))) &&
-        request.resource.data.keys().hasOnly(['email']) && str(request.resource.data.email, 120);
-      allow delete: if can('admin') &&
-        (isOwner() || !accExists(login) || !(ownerDoc(acc(login)) || coRole(acc(login))));
+        request.resource.data.keys().hasOnly(['email']) && str(request.resource.data.email, 120));
+      allow delete: if notRo() && (can('admin') &&
+        (isOwner() || !accExists(login) || !(ownerDoc(acc(login)) || coRole(acc(login)))));
     }
 
     // ---------- comptes ----------
@@ -133,12 +137,12 @@ service cloud.firestore {
     }
     match /accounts/{login} {
       allow read: if active() || isOwner();
-      allow create: if can('admin') && sameCorps(request.resource.data) && login.matches('^[a-z0-9._-]{2,40}$') &&
+      allow create: if notRo() && (can('admin') && sameCorps(request.resource.data) && login.matches('^[a-z0-9._-]{2,40}$') &&
         str(request.resource.data.name, 60) && str(request.resource.data.uid, 128) &&
         (isOwner() || !pwRole(request.resource.data)) &&
-        (isMainOwner() || (!coRole(request.resource.data) && !ownerDoc(request.resource.data)));
-      allow delete: if isMainOwner() || (can('admin') && sameCorps(resource.data) && !ownerDoc(resource.data) && !coRole(resource.data) && login != myLogin());
-      allow update: if accUpdate(login);
+        (isMainOwner() || (!coRole(request.resource.data) && !ownerDoc(request.resource.data))));
+      allow delete: if notRo() && (isMainOwner() || (can('admin') && sameCorps(resource.data) && !ownerDoc(resource.data) && !coRole(resource.data) && login != myLogin()));
+      allow update: if notRo() && (accUpdate(login));
     }
 
     // ---------- fiches agents ----------
@@ -171,71 +175,71 @@ service cloud.firestore {
     }
     match /agents/{id} {
       allow read: if lspdSide() && (active() || isOwner());
-      allow create: if lspdSide() && (str(request.resource.data.name, 60) && request.resource.data.name.size() > 0 &&
+      allow create: if notRo() && (lspdSide() && (str(request.resource.data.name, 60) && request.resource.data.name.size() > 0 &&
         (request.resource.data.get('matricule', null) == null || str(request.resource.data.matricule, 20)) &&
         (can('edit') || (can('rookie') && request.resource.data.grade == 'rookie' &&
           request.resource.data.keys().hasOnly(['name', 'grade', 'order', 'supervisor', 'discord', 'interview', 'joinedAt', 'createdAt']))) &&
-        okDate(request.resource.data));
-      allow update: if agentUpdate(id);
-      allow delete: if lspdSide() && (can('edit'));
+        okDate(request.resource.data)));
+      allow update: if notRo() && (agentUpdate(id));
+      allow delete: if notRo() && (lspdSide() && (can('edit')));
     }
 
     // ---------- remarques ----------
     match /entries/{id} {
       allow read: if lspdSide() && (active() || isOwner());
-      allow create: if lspdSide() && (str(request.resource.data.note, 1000) && request.resource.data.agentId is string &&
+      allow create: if notRo() && (lspdSide() && (str(request.resource.data.note, 1000) && request.resource.data.agentId is string &&
         (isOwner() || request.resource.data.by == myLogin()) &&
         (request.resource.data.get('formation', null) == null
           ? (can('edit') || supervises(request.resource.data.agentId))
-          : can('formateur')));
-      allow update: if lspdSide() && (can('admin') && str(request.resource.data.note, 1000));
-      allow delete: if lspdSide() && (resource.data.get('formation', null) == null
+          : can('formateur'))));
+      allow update: if notRo() && (lspdSide() && (can('admin') && str(request.resource.data.note, 1000)));
+      allow delete: if notRo() && (lspdSide() && (resource.data.get('formation', null) == null
         ? (can('edit') || supervises(resource.data.agentId))
-        : can('formateur'));
+        : can('formateur')));
     }
 
     // ---------- blâmes : rôle « Blâmes » ----------
     match /blames/{id} {
       allow read: if lspdSide() && (active() || isOwner());
-      allow create: if lspdSide() && (hasRole('blame') && str(request.resource.data.reason, 500) &&
+      allow create: if notRo() && (lspdSide() && (hasRole('blame') && str(request.resource.data.reason, 500) &&
         request.resource.data.reason.size() > 0 && request.resource.data.agentId is string &&
-        (isOwner() || request.resource.data.agentId != myAgent()));
+        (isOwner() || request.resource.data.agentId != myAgent())));
       // seulement pour l'import d'une sauvegarde par un propriétaire
-      allow update: if lspdSide() && (isOwner() && str(request.resource.data.reason, 500) && request.resource.data.agentId is string);
-      allow delete: if lspdSide() && (hasRole('blame'));
+      allow update: if notRo() && (lspdSide() && (isOwner() && str(request.resource.data.reason, 500) && request.resource.data.agentId is string));
+      allow delete: if notRo() && (lspdSide() && (hasRole('blame')));
     }
 
     // ---------- critères de grade et modules de formation ----------
     match /criteria/{id} {
       allow read: if lspdSide() && (active() || isOwner());
-      allow create, update: if lspdSide() && (request.resource.data.items is list && request.resource.data.items.size() <= 60 &&
-        (id.matches('f-.*') ? can('admin') : can('edit')));
-      allow delete: if lspdSide() && (id.matches('f-.*') ? can('admin') : can('edit'));
+      allow create, update: if notRo() && (lspdSide() && (request.resource.data.items is list && request.resource.data.items.size() <= 60 &&
+        (id.matches('f-.*') ? can('admin') : can('edit'))));
+      allow delete: if notRo() && (lspdSide() && (id.matches('f-.*') ? can('admin') : can('edit')));
     }
 
     // ---------- notifications ----------
     match /notifications/{id} {
       allow read: if lspdSide() && (isOwner() || (active() && resource.data.agentId == myAgent()));
-      allow create: if lspdSide() && ((active() || isOwner()) &&
+      allow create: if notRo() && (lspdSide() && ((active() || isOwner()) &&
         request.resource.data.keys().hasOnly(['agentId', 'text', 'link', 'createdAt', 'by', 'read']) &&
         request.resource.data.agentId is string &&
         exists(/databases/$(database)/documents/agents/$(request.resource.data.agentId)) &&
-        str(request.resource.data.text, 400) && request.resource.data.read == false);
-      allow update: if lspdSide() && ((isOwner() || (active() && resource.data.agentId == myAgent())) && changed().hasOnly(['read']));
-      allow delete: if lspdSide() && (isOwner() || (active() && resource.data.agentId == myAgent()));
+        str(request.resource.data.text, 400) && request.resource.data.read == false));
+      allow update: if notRo() && (lspdSide() && ((isOwner() || (active() && resource.data.agentId == myAgent())) && changed().hasOnly(['read'])));
+      allow delete: if notRo() && (lspdSide() && (isOwner() || (active() && resource.data.agentId == myAgent())));
     }
 
     // ---------- historique des PPA ----------
     match /ppa/{id} {
       allow read: if active() || isOwner();
-      allow create: if can('ppa') && str(request.resource.data.name, 60) &&
+      allow create: if notRo() && (can('ppa') && str(request.resource.data.name, 60) &&
         request.resource.data.score is number && request.resource.data.result in ['ok', 'ko'] &&
-        (isOwner() || request.resource.data.by == myLogin());
+        (isOwner() || request.resource.data.by == myLogin()));
       // « compter aussi en civil » / « compter aussi pour un agent LSPD » : seuls ces deux champs changent
-      allow update: if (isOwner() && str(request.resource.data.name, 60) && request.resource.data.result in ['ok', 'ko']) ||
+      allow update: if notRo() && ((isOwner() && str(request.resource.data.name, 60) && request.resource.data.result in ['ok', 'ko']) ||
         can('ppa') && changed().hasOnly(['alsoCivil', 'alsoAgent']) &&
-        (request.resource.data.get('alsoAgent', null) == null || request.resource.data.alsoAgent is string);
-      allow delete: if can('admin');
+        (request.resource.data.get('alsoAgent', null) == null || request.resource.data.alsoAgent is string));
+      allow delete: if notRo() && (can('admin'));
     }
 
     // ---------- civils et armes ----------
@@ -245,60 +249,63 @@ service cloud.firestore {
     }
     match /civils/{id} {
       allow read: if active() || isOwner();
-      allow create, update: if (can('ppa') ||
+      allow create, update: if notRo() && ((can('ppa') ||
           // chaque agent peut déclarer ses propres armes (fiche « agent-<son id> »)
           (active() && myAgent() != null && id == 'agent-' + myAgent()) ||
           // rôle « Armes des civils » : les armes des civils seulement, sans toucher au téléphone ni à l'ADN
           (can('armes') && !id.matches('agent-.*') && civIdentityKept())) &&
         str(request.resource.data.name, 60) &&
         request.resource.data.weapons is list && request.resource.data.weapons.size() <= 50 &&
-        str(request.resource.data.get('phone', ''), 20) && str(request.resource.data.get('dna', ''), 40);
-      allow delete: if can('ppa');
+        str(request.resource.data.get('phone', ''), 20) && str(request.resource.data.get('dna', ''), 40));
+      allow delete: if notRo() && (can('ppa'));
     }
 
     // ---------- demandes de formation ----------
     // chaque agent demande pour lui-même ; les administrateurs acceptent ou refusent
     match /requests/{id} {
       allow read: if lspdSide() && (active() || isOwner());
-      allow create: if lspdSide() && (active() && myAgent() != null &&
+      allow create: if notRo() && (lspdSide() && (active() && myAgent() != null &&
         request.resource.data.keys().hasOnly(['agentId', 'formation', 'by', 'createdAt', 'status']) &&
         request.resource.data.agentId == myAgent() && request.resource.data.by == myLogin() &&
         request.resource.data.status == 'pending' && str(request.resource.data.formation, 40) &&
-        request.resource.data.createdAt is number);
+        request.resource.data.createdAt is number));
       // import d'une sauvegarde par un propriétaire
-      allow create, update: if lspdSide() && (isOwner() && str(request.resource.data.agentId, 150) && str(request.resource.data.formation, 40));
-      allow update: if lspdSide() && (can('formateur') && changed().hasOnly(['status', 'handledBy', 'handledAt']) &&
-        request.resource.data.status in ['accepted', 'refused']);
-      allow delete: if lspdSide() && (can('formateur') || (active() && resource.data.agentId == myAgent() && resource.data.status == 'pending'));
+      allow create, update: if notRo() && (lspdSide() && (isOwner() && str(request.resource.data.agentId, 150) && str(request.resource.data.formation, 40)));
+      allow update: if notRo() && (lspdSide() && (can('formateur') && changed().hasOnly(['status', 'handledBy', 'handledAt']) &&
+        request.resource.data.status in ['accepted', 'refused']));
+      allow delete: if notRo() && (lspdSide() && (can('formateur') || (active() && resource.data.agentId == myAgent() && resource.data.status == 'pending')));
     }
 
     // ---------- sessions d'examen en cours (enregistrées jusqu'à la validation) ----------
     match /sessions-ppa/{id} {
-      allow read, delete: if can('ppa');
-      allow create, update: if can('ppa') && okSession();
+      allow read: if can('ppa') || ancienRead();
+      allow delete: if notRo() && (can('ppa'));
+      allow create, update: if notRo() && (can('ppa') && okSession());
     }
     match /sessions-ppal/{id} {
-      allow read, delete: if can('ppa');
-      allow create, update: if can('ppa') && okSession();
+      allow read: if can('ppa') || ancienRead();
+      allow delete: if notRo() && (can('ppa'));
+      allow create, update: if notRo() && (can('ppa') && okSession());
     }
 
     // ---------- historique du PPA armes lourdes ----------
     match /ppal/{id} {
       allow read: if active() || isOwner();
-      allow create: if can('ppa') &&
+      allow create: if notRo() && (can('ppa') &&
         request.resource.data.keys().hasOnly(['name', 'agentId', 'job', 'examiner', 'date', 'score', 'max', 'result', 'elim', 'noPpa', 'answers', 'createdAt', 'by', 'byName']) &&
         str(request.resource.data.name, 60) && request.resource.data.name.size() > 0 &&
         (request.resource.data.agentId == null || request.resource.data.agentId is string) &&
         request.resource.data.score is number && request.resource.data.max is number &&
         request.resource.data.result in ['ok', 'ko'] && request.resource.data.answers is list && request.resource.data.answers.size() <= 60 &&
         str(request.resource.data.get('job', ''), 80) && str(request.resource.data.get('examiner', ''), 60) &&
-        (isOwner() || request.resource.data.by == myLogin()) && request.resource.data.createdAt is number;
-      allow update: if false;
-      allow delete: if can('admin');
+        (isOwner() || request.resource.data.by == myLogin()) && request.resource.data.createdAt is number);
+      allow update: if notRo() && (false);
+      allow delete: if notRo() && (can('admin'));
     }
     match /sessions-rookie/{id} {
-      allow read, delete: if lspdSide() && (can('rookie'));
-      allow create, update: if lspdSide() && (can('rookie') && okSession());
+      allow read: if lspdSide() && (can('rookie') || ancienRead());
+      allow delete: if notRo() && (lspdSide() && (can('rookie')));
+      allow create, update: if notRo() && (lspdSide() && (can('rookie') && okSession()));
     }
 
     // ---------- messagerie (onglet Contact) ----------
@@ -306,13 +313,13 @@ service cloud.firestore {
     function otherOf(d) { return d.from == myAgent() ? d.to : d.from; }
     match /messages/{id} {
       allow read: if lspdSide() && (active() && myAgent() != null && (resource.data.from == myAgent() || resource.data.to == myAgent()));
-      allow create: if lspdSide() && (active() && myAgent() != null &&
+      allow create: if notRo() && (lspdSide() && (active() && myAgent() != null &&
         request.resource.data.keys().hasOnly(['from', 'fromName', 'to', 'text', 'img', 'vid', 'createdAt', 'read']) &&
         request.resource.data.from == myAgent() && request.resource.data.to is string && request.resource.data.to != myAgent() &&
         exists(/databases/$(database)/documents/agents/$(request.resource.data.to)) &&
         str(request.resource.data.text, 1000) && okImg(request.resource.data) &&
-        str(request.resource.data.fromName, 60) && request.resource.data.read == false && request.resource.data.createdAt is number);
-      allow update: if lspdSide() && (active() && myAgent() != null && (
+        str(request.resource.data.fromName, 60) && request.resource.data.read == false && request.resource.data.createdAt is number));
+      allow update: if notRo() && (lspdSide() && (active() && myAgent() != null && (
         // le destinataire marque comme lu
         (resource.data.to == myAgent() && changed().hasOnly(['read']) && request.resource.data.read == true) ||
         // réactions : chacun ne change que la sienne
@@ -320,8 +327,8 @@ service cloud.firestore {
           request.resource.data.reactions is map && request.resource.data.reactions.size() <= 2 &&
           request.resource.data.reactions.keys().hasOnly([resource.data.from, resource.data.to]) &&
           (request.resource.data.reactions.get(myAgent(), null) == null || str(request.resource.data.reactions.get(myAgent(), ''), 16)) &&
-          request.resource.data.reactions.get(otherOf(resource.data), null) == resource.data.get('reactions', {}).get(otherOf(resource.data), null))));
-      allow delete: if lspdSide() && (isMainOwner());
+          request.resource.data.reactions.get(otherOf(resource.data), null) == resource.data.get('reactions', {}).get(otherOf(resource.data), null)))));
+      allow delete: if notRo() && (lspdSide() && (isMainOwner()));
     }
 
     // ---------- images jointes aux messages (compressées par le site, ~500 Ko maximum) ----------
@@ -332,32 +339,35 @@ service cloud.firestore {
     }
     match /images/{id} {
       allow get: if active() || isOwner();
-      allow list, update: if false;
-      allow create: if (active() || isOwner()) &&
+      allow list: if false;
+      allow update: if notRo() && (false);
+      allow create: if notRo() && ((active() || isOwner()) &&
         request.resource.data.keys().hasOnly(['data', 'by', 'createdAt']) &&
         request.resource.data.data is string && request.resource.data.data.size() <= 750000 &&
         request.resource.data.data.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$') &&
-        (isOwner() || request.resource.data.by == myLogin()) && request.resource.data.createdAt is number;
-      allow delete: if can('admin') || (active() && resource.data.by == myLogin());
+        (isOwner() || request.resource.data.by == myLogin()) && request.resource.data.createdAt is number);
+      allow delete: if notRo() && (can('admin') || (active() && resource.data.by == myLogin()));
     }
 
     // ---------- vidéos jointes aux messages : découpées en morceaux (8 Mo maximum) ----------
     match /videos/{id} {
       allow get: if active() || isOwner();
-      allow list, update: if false;
-      allow create: if (active() || isOwner()) &&
+      allow list: if false;
+      allow update: if notRo() && (false);
+      allow create: if notRo() && ((active() || isOwner()) &&
         request.resource.data.keys().hasOnly(['by', 'createdAt', 'type', 'size', 'n']) &&
         (isOwner() || request.resource.data.by == myLogin()) && request.resource.data.createdAt is number &&
         str(request.resource.data.type, 40) && request.resource.data.size is number && request.resource.data.size <= 8388608 &&
-        request.resource.data.n is number && request.resource.data.n <= 20;
-      allow delete: if can('admin') || (active() && resource.data.by == myLogin());
+        request.resource.data.n is number && request.resource.data.n <= 20);
+      allow delete: if notRo() && (can('admin') || (active() && resource.data.by == myLogin()));
       match /parts/{i} {
         allow get: if active() || isOwner();
-        allow list, update: if false;
-        allow create: if (active() || isOwner()) &&
+        allow list: if false;
+        allow update: if notRo() && (false);
+        allow create: if notRo() && ((active() || isOwner()) &&
           request.resource.data.keys().hasOnly(['data', 'by']) && str(request.resource.data.data, 750000) &&
-          (isOwner() || request.resource.data.by == myLogin());
-        allow delete: if can('admin') || (active() && resource.data.by == myLogin());
+          (isOwner() || request.resource.data.by == myLogin()));
+        allow delete: if notRo() && (can('admin') || (active() && resource.data.by == myLogin()));
       }
     }
 
@@ -376,54 +386,54 @@ service cloud.firestore {
         f in get(/databases/$(database)/documents/config/fcollab).data.items;
     }
     match /fchat/{f}/msgs/{id} {
-      allow read: if lspdSide() && (can('admin') || inFormation(f));
-      allow create: if lspdSide() && ((can('admin') || inFormation(f)) && fchatOn(f) && myAgent() != null &&
+      allow read: if lspdSide() && (can('admin') || ancienRead() || inFormation(f));
+      allow create: if notRo() && (lspdSide() && ((can('admin') || inFormation(f)) && fchatOn(f) && myAgent() != null &&
         request.resource.data.keys().hasOnly(['from', 'fromName', 'text', 'img', 'vid', 'createdAt']) &&
         request.resource.data.from == myAgent() && str(request.resource.data.fromName, 60) &&
-        str(request.resource.data.text, 1000) && okImg(request.resource.data) && request.resource.data.createdAt is number);
+        str(request.resource.data.text, 1000) && okImg(request.resource.data) && request.resource.data.createdAt is number));
       // réactions : chacun ne change que la sienne
-      allow update: if lspdSide() && ((can('admin') || inFormation(f)) && myAgent() != null &&
+      allow update: if notRo() && (lspdSide() && ((can('admin') || inFormation(f)) && myAgent() != null &&
         changed().hasOnly(['reactions']) && request.resource.data.reactions is map &&
         request.resource.data.reactions.size() <= 200 &&
         request.resource.data.reactions.diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([myAgent()]) &&
-        (request.resource.data.reactions.get(myAgent(), null) == null || str(request.resource.data.reactions.get(myAgent(), ''), 16)));
-      allow delete: if lspdSide() && (can('admin') || (active() && resource.data.from == myAgent()) || collab(f));
+        (request.resource.data.reactions.get(myAgent(), null) == null || str(request.resource.data.reactions.get(myAgent(), ''), 16))));
+      allow delete: if notRo() && (lspdSide() && (can('admin') || (active() && resource.data.from == myAgent()) || collab(f)));
     }
 
     // ---------- bulletins de formation : écrits par les administrateurs, lus par les inscrits ----------
     match /bulletins/{f}/items/{id} {
-      allow read: if lspdSide() && (can('admin') || inFormation(f));
-      allow create, update: if lspdSide() && ((can('admin') || collab(f)) &&
+      allow read: if lspdSide() && (can('admin') || ancienRead() || inFormation(f));
+      allow create, update: if notRo() && (lspdSide() && ((can('admin') || collab(f)) &&
         request.resource.data.keys().hasOnly(['title', 'body', 'imgs', 'sections', 'members', 'views', 'by', 'createdAt', 'updatedAt', 'updatedBy']) &&
         (request.resource.data.get('imgs', null) == null || (request.resource.data.imgs is list && request.resource.data.imgs.size() <= 8)) &&
         (request.resource.data.get('sections', null) == null || (request.resource.data.sections is list && request.resource.data.sections.size() <= 12)) &&
         (request.resource.data.get('members', null) == null || (request.resource.data.members is list && request.resource.data.members.size() <= 80)) &&
         str(request.resource.data.title, 80) && request.resource.data.title.size() > 0 &&
         str(request.resource.data.get('body', ''), 4000) && str(request.resource.data.get('by', ''), 60) &&
-        str(request.resource.data.get('updatedBy', ''), 60));
+        str(request.resource.data.get('updatedBy', ''), 60)));
       // « Vu par » : chaque inscrit ajoute seulement sa propre lecture
-      allow update: if lspdSide() && ((can('admin') || inFormation(f)) && myAgent() != null && changed().hasOnly(['views']) &&
+      allow update: if notRo() && (lspdSide() && ((can('admin') || inFormation(f)) && myAgent() != null && changed().hasOnly(['views']) &&
         request.resource.data.views is map && request.resource.data.views.size() <= 300 &&
         request.resource.data.views.diff(resource.data.get('views', {})).affectedKeys().hasOnly([myAgent()]) &&
-        request.resource.data.views[myAgent()] is number);
-      allow delete: if lspdSide() && (can('admin') || collab(f));
+        request.resource.data.views[myAgent()] is number));
+      allow delete: if notRo() && (lspdSide() && (can('admin') || collab(f)));
     }
 
     // ---------- appareils inscrits aux notifications (envoyées par GitHub Actions) ----------
     match /pushTokens/{token} {
       allow read: if false;
       // l'appareil (qui détient le jeton) s'inscrit pour le compte connecté
-      allow create, update: if active() && myAgent() != null && token.size() <= 400 &&
+      allow create, update: if notRo() && (active() && myAgent() != null && token.size() <= 400 &&
         request.resource.data.keys().hasOnly(['agentId', 'uid', 'createdAt', 'device']) &&
         request.resource.data.agentId == myAgent() && request.resource.data.uid == request.auth.uid &&
-        request.resource.data.createdAt is number && str(request.resource.data.get('device', ''), 40);
-      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+        request.resource.data.createdAt is number && str(request.resource.data.get('device', ''), 40));
+      allow delete: if notRo() && (signedIn() && resource.data.uid == request.auth.uid);
     }
 
     // ---------- dispatch : un document par agent en service ; l'agent lui-même ou un dispatcheur ----------
     match /duty/{agentId} {
       allow read: if lspdSide() && (active() || isOwner());
-      allow create, update: if lspdSide() && ((can('dispatch') || (active() && myAgent() == agentId) ||
+      allow create, update: if notRo() && (lspdSide() && ((can('dispatch') || (active() && myAgent() == agentId) ||
           // placement automatique : n'importe quel agent en service peut mettre dans son unité un agent qui attend sans unité
           (active() && resource != null && resource.data.get('unit', null) == null && resource.data.get('off', false) != true &&
             changed().hasOnly(['unit', 'by']))) &&
@@ -431,8 +441,8 @@ service cloud.firestore {
         request.resource.data.keys().hasOnly(['on', 'unit', 'off', 'at', 'by']) && request.resource.data.on == true &&
         (request.resource.data.get('off', false) is bool) &&
         (request.resource.data.unit == null || (request.resource.data.unit is string && request.resource.data.unit.matches('^(lincoln|adam|tango|xray|mary|henry|swat|doa)_[a-z0-9]{1,20}$'))) &&
-        request.resource.data.at is number && str(request.resource.data.by, 60));
-      allow delete: if lspdSide() && (can('dispatch') || (active() && myAgent() == agentId));
+        request.resource.data.at is number && str(request.resource.data.by, 60)));
+      allow delete: if notRo() && (lspdSide() && (can('dispatch') || (active() && myAgent() == agentId)));
     }
 
     // ---------- bloc-notes des opérations : tous les agents écrivent, l'auteur et les responsables modifient ----------
@@ -445,19 +455,19 @@ service cloud.firestore {
     }
     match /ops/{id} {
       allow read: if lspdSide() && (active() || isOwner());
-      allow create: if lspdSide() && ((active() || isOwner()) && okOp() && (isOwner() || request.resource.data.by == myLogin()));
-      allow update: if lspdSide() && ((can('edit') || can('admin') || (active() && resource.data.by == myLogin())) && okOp() &&
-        request.resource.data.by == resource.data.by);
-      allow delete: if lspdSide() && (can('edit') || can('admin') || (active() && resource.data.by == myLogin()));
+      allow create: if notRo() && (lspdSide() && ((active() || isOwner()) && okOp() && (isOwner() || request.resource.data.by == myLogin())));
+      allow update: if notRo() && (lspdSide() && ((can('edit') || can('admin') || (active() && resource.data.by == myLogin())) && okOp() &&
+        request.resource.data.by == resource.data.by));
+      allow delete: if notRo() && (lspdSide() && (can('edit') || can('admin') || (active() && resource.data.by == myLogin())));
     }
 
     // ---------- notes privées : chaque agent écrit les siennes, l'administration peut seulement les lire ----------
     match /pnotes/{id} {
-      allow read: if lspdSide() && ((active() && resource.data.by == myLogin()) || can('admin'));
-      allow create: if lspdSide() && (active() || isOwner()) && okOp() && request.resource.data.by == myLogin();
-      allow update: if lspdSide() && (active() || isOwner()) && resource.data.by == myLogin() && okOp() &&
-        request.resource.data.by == resource.data.by;
-      allow delete: if lspdSide() && (active() || isOwner()) && resource.data.by == myLogin();
+      allow read: if lspdSide() && ((active() && resource.data.by == myLogin()) || can('admin') || ancienRead());
+      allow create: if notRo() && (lspdSide() && (active() || isOwner()) && okOp() && request.resource.data.by == myLogin());
+      allow update: if notRo() && (lspdSide() && (active() || isOwner()) && resource.data.by == myLogin() && okOp() &&
+        request.resource.data.by == resource.data.by);
+      allow delete: if notRo() && (lspdSide() && (active() || isOwner()) && resource.data.by == myLogin());
     }
 
     // ---------- fiches d'évaluation SWAT (théorique, questionnaire, physique, sur terrain) : formateurs, Lead et Co-Lead de l'unité ; l'agent voit les siennes ----------
@@ -487,15 +497,15 @@ service cloud.firestore {
     // ---------- cours écrits (une formation, ou « ppa » / « ppal ») : lus par tous, écrits par les formateurs et le Lead / Co-Lead ----------
     match /fcours/{key} {
       allow read: if lspdSide() && (active() || isOwner());
-      allow create, update: if lspdSide() && evaluator(key) &&
+      allow create, update: if notRo() && (lspdSide() && evaluator(key) &&
         request.resource.data.keys().hasOnly(['text', 'hidden', 'updatedAt', 'updatedBy']) &&
         str(request.resource.data.get('text', ''), 30000) && request.resource.data.get('hidden', false) is bool &&
-        request.resource.data.updatedAt is number && str(request.resource.data.updatedBy, 60);
-      allow delete: if lspdSide() && can('formateur');
+        request.resource.data.updatedAt is number && str(request.resource.data.updatedBy, 60));
+      allow delete: if notRo() && (lspdSide() && can('formateur'));
     }
     match /evals/{id} {
-      allow read: if lspdSide() && (can('formateur') || evaluator(resource.data.formation) || (active() && resource.data.agentId == myAgent()));
-      allow create: if lspdSide() && (evaluator(request.resource.data.formation) &&
+      allow read: if lspdSide() && (can('formateur') || ancienRead() || evaluator(resource.data.formation) || (active() && resource.data.agentId == myAgent()));
+      allow create: if notRo() && (lspdSide() && (evaluator(request.resource.data.formation) &&
         request.resource.data.keys().hasOnly(['formation', 'kind', 'agentId', 'agentName', 'scores', 'total', 'note', 'by', 'byName', 'createdAt']) &&
         request.resource.data.get('kind', 'theorique') in ['theorique', 'questionnaire', 'physique', 'terrain'] &&
         str(request.resource.data.formation, 40) && request.resource.data.agentId is string &&
@@ -503,24 +513,25 @@ service cloud.firestore {
         str(request.resource.data.agentName, 60) &&
         (request.resource.data.get('kind', 'theorique') == 'questionnaire' ? okQcm(request.resource.data) : okScores(request.resource.data)) &&
         str(request.resource.data.get('note', ''), 1000) && str(request.resource.data.byName, 60) &&
-        (isOwner() || request.resource.data.by == myLogin()) && request.resource.data.createdAt is number);
-      allow update: if lspdSide() && (false);
-      allow delete: if lspdSide() && (can('formateur') || (active() && resource.data.by == myLogin()));
+        (isOwner() || request.resource.data.by == myLogin()) && request.resource.data.createdAt is number));
+      allow update: if notRo() && (lspdSide() && (false));
+      allow delete: if notRo() && (lspdSide() && (can('formateur') || (active() && resource.data.by == myLogin())));
     }
 
     // ---------- comptes supprimés à retirer de Firebase Authentication (traité par GitHub Actions) ----------
     match /authDeletions/{uid} {
-      allow read, update, delete: if false;
-      allow create: if can('admin') && uid != "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2" &&
+      allow read: if false;
+      allow update, delete: if notRo() && (false);
+      allow create: if notRo() && (can('admin') && uid != "x2MJPyuSo3Zvy1GBsHmm0EPMT3m2" &&
         request.resource.data.keys().hasOnly(['uid', 'login', 'reason', 'by', 'at']) &&
         request.resource.data.uid == uid && str(request.resource.data.login, 40) &&
-        str(request.resource.data.reason, 60) && str(request.resource.data.by, 60) && request.resource.data.at is number;
+        str(request.resource.data.reason, 60) && str(request.resource.data.by, 60) && request.resource.data.at is number);
     }
 
     // ---------- suggestions et bugs : tout le monde écrit et vote, les admins répondent ----------
     match /feedback/{id} {
       allow read: if active() || isOwner();
-      allow create: if ((active() || isOwner()) &&
+      allow create: if notRo() && (((active() || isOwner()) &&
         request.resource.data.keys().hasOnly(['type', 'text', 'by', 'byName', 'createdAt', 'status', 'votes']) &&
         request.resource.data.type in ['suggestion', 'bug'] && str(request.resource.data.text, 1500) && request.resource.data.text.size() > 0 &&
         request.resource.data.by == myLogin() && str(request.resource.data.byName, 60) && request.resource.data.createdAt is number &&
@@ -528,14 +539,14 @@ service cloud.firestore {
         // le propriétaire remet une suggestion depuis une sauvegarde
         (isOwner() && request.resource.data.keys().hasOnly(['type', 'text', 'by', 'byName', 'createdAt', 'status', 'votes', 'reply', 'handledBy']) &&
           request.resource.data.type in ['suggestion', 'bug'] && str(request.resource.data.text, 1500) &&
-          request.resource.data.status in ['new', 'seen', 'progress', 'done', 'refused'] && request.resource.data.votes is map);
-      allow update: if (can('admin') && changed().hasOnly(['status', 'reply', 'handledBy']) &&
+          request.resource.data.status in ['new', 'seen', 'progress', 'done', 'refused'] && request.resource.data.votes is map));
+      allow update: if notRo() && ((can('admin') && changed().hasOnly(['status', 'reply', 'handledBy']) &&
           request.resource.data.status in ['new', 'seen', 'progress', 'done', 'refused'] &&
           (request.resource.data.get('reply', null) == null || str(request.resource.data.reply, 500)) &&
           str(request.resource.data.get('handledBy', ''), 60)) ||
         ((active() || isOwner()) && changed().hasOnly(['votes']) && request.resource.data.votes is map &&
-          request.resource.data.votes.diff(resource.data.get('votes', {})).affectedKeys().hasOnly([myLogin()]));
-      allow delete: if can('admin') || (active() && resource.data.by == myLogin());
+          request.resource.data.votes.diff(resource.data.get('votes', {})).affectedKeys().hasOnly([myLogin()])));
+      allow delete: if notRo() && (can('admin') || (active() && resource.data.by == myLogin()));
     }
 
     // ---------- état-major : demandes officielles et signalements (auteur + état-major seulement) ----------
@@ -548,8 +559,8 @@ service cloud.firestore {
         d.replies[old.replies.size()].staff is bool;
     }
     match /emreq/{id} {
-      allow read: if lspdSide() && ((active() || isOwner()) && (resource.data.by == myLogin() || emStaff()));
-      allow create: if lspdSide() && ((active() || isOwner()) &&
+      allow read: if lspdSide() && ((active() || isOwner()) && (resource.data.by == myLogin() || emStaff() || ancien()));
+      allow create: if notRo() && (lspdSide() && ((active() || isOwner()) &&
         request.resource.data.keys().hasOnly(['kind', 'subject', 'text', 'about', 'by', 'byName', 'agentId', 'createdAt', 'updatedAt', 'status', 'replies']) &&
         request.resource.data.kind in ['demande', 'signalement', 'autre'] &&
         str(request.resource.data.subject, 120) && request.resource.data.subject.size() > 0 &&
@@ -558,25 +569,26 @@ service cloud.firestore {
         request.resource.data.by == myLogin() && str(request.resource.data.byName, 60) &&
         request.resource.data.get('agentId', null) == myAgent() &&
         request.resource.data.createdAt is number && request.resource.data.updatedAt is number &&
-        request.resource.data.status == 'open' && request.resource.data.replies == []);
-      allow update: if lspdSide() && ((active() || isOwner()) && (
+        request.resource.data.status == 'open' && request.resource.data.replies == []));
+      allow update: if notRo() && (lspdSide() && ((active() || isOwner()) && (
         // l'auteur ajoute une précision
         (resource.data.by == myLogin() && changed().hasOnly(['replies', 'updatedAt']) &&
           emReplyOk(request.resource.data, resource.data) && request.resource.data.replies[resource.data.replies.size()].staff == false) ||
         // l'état-major répond et change le statut
         (emStaff() && changed().hasOnly(['replies', 'updatedAt', 'status', 'handledBy']) &&
           request.resource.data.status in ['open', 'progress', 'closed'] && str(request.resource.data.get('handledBy', ''), 60) &&
-          (request.resource.data.replies == resource.data.replies || emReplyOk(request.resource.data, resource.data)))));
-      allow delete: if lspdSide() && (can('admin') || (active() && resource.data.by == myLogin() && resource.data.replies.size() == 0));
+          (request.resource.data.replies == resource.data.replies || emReplyOk(request.resource.data, resource.data))))));
+      allow delete: if notRo() && (lspdSide() && (can('admin') || (active() && resource.data.by == myLogin() && resource.data.replies.size() == 0)));
     }
 
     // ---------- PPA non réglementaires : propriétaire, copropriétaires et commandant seulement ----------
     match /ppaflags/{agentId} {
-      allow read, delete: if lspdSide() && (isOwner() || (active() && myGradeIdx() == 10));
-      allow create, update: if lspdSide() && ((isOwner() || (active() && myGradeIdx() == 10)) &&
+      allow read: if lspdSide() && (isOwner() || (active() && myGradeIdx() == 10));
+      allow delete: if notRo() && (lspdSide() && (isOwner() || (active() && myGradeIdx() == 10)));
+      allow create, update: if notRo() && (lspdSide() && ((isOwner() || (active() && myGradeIdx() == 10)) &&
         request.resource.data.keys().hasOnly(['name', 'prev', 'at', 'by']) &&
         str(request.resource.data.name, 60) && request.resource.data.at is number && str(request.resource.data.by, 60) &&
-        (request.resource.data.get('prev', null) == null || str(request.resource.data.prev, 20)));
+        (request.resource.data.get('prev', null) == null || str(request.resource.data.prev, 20))));
     }
 
     // ---------- BCSO : collections préfixées bcso_ (agents, formations, salons, dispatch…) ----------
@@ -610,31 +622,31 @@ service cloud.firestore {
       allow read: if col.matches('bcso_.*') && bcsoMember() &&
         (col != 'bcso_pnotes' || resource.data.by == myLogin() || isMainOwner() || myAccount().get('coowner', false) == true ||
           myAccount().get('perms', {}).get('admin', false) == true);
-      allow write: if col.matches('bcso_.*') && bcsoWrite(col) && bcsoNoteOk(col);
+      allow write: if notRo() && (col.matches('bcso_.*') && bcsoWrite(col) && bcsoNoteOk(col));
     }
 
     // ---------- contrats : gérés par les administrateurs, visibles par les agents seulement si « visible » ----------
     function okDay(v) { return v == null || (v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
     match /contracts/{id} {
-      allow read: if lspdSide() && (can('admin') || ((active() || isOwner()) && resource.data.visible == true));
-      allow create, update: if lspdSide() && (can('admin') &&
+      allow read: if lspdSide() && (can('admin') || ancienRead() || ((active() || isOwner()) && resource.data.visible == true));
+      allow create, update: if notRo() && (lspdSide() && (can('admin') &&
         request.resource.data.keys().hasOnly(['title', 'partner', 'content', 'amount', 'startDate', 'endDate', 'status', 'visible', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy']) &&
         str(request.resource.data.title, 120) && request.resource.data.title.size() > 0 &&
         str(request.resource.data.get('partner', ''), 120) && str(request.resource.data.get('content', ''), 8000) &&
         str(request.resource.data.get('amount', ''), 120) &&
         okDay(request.resource.data.get('startDate', null)) && okDay(request.resource.data.get('endDate', null)) &&
-        request.resource.data.status in ['actif', 'attente', 'suspendu', 'termine'] && request.resource.data.visible is bool);
-      allow delete: if lspdSide() && (can('admin'));
+        request.resource.data.status in ['actif', 'attente', 'suspendu', 'termine'] && request.resource.data.visible is bool));
+      allow delete: if notRo() && (lspdSide() && (can('admin')));
     }
 
     // ---------- journal de sécurité (personne ne peut le modifier) ----------
     match /audit/{id} {
       allow read: if isOwner();
-      allow create: if (active() || isOwner()) &&
+      allow create: if notRo() && ((active() || isOwner()) &&
         request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time &&
-        str(request.resource.data.action, 200) && str(request.resource.data.target, 200);
-      allow update: if false;
-      allow delete: if isMainOwner();
+        str(request.resource.data.action, 200) && str(request.resource.data.target, 200));
+      allow update: if notRo() && (false);
+      allow delete: if notRo() && (isMainOwner());
     }
 
     // ---------- configuration ----------
@@ -643,36 +655,36 @@ service cloud.firestore {
       allow read: if active() || isOwner();
       // l'interrupteur du BCSO se lit sans être connecté (le choix du site est grisé quand il est désactivé)
       allow get: if id == 'bcso';
-      allow create, update: if can('admin') && (id in ['exam-ppa', 'defcon', 'equipment'] ||
+      allow create, update: if notRo() && (can('admin') && (id in ['exam-ppa', 'defcon', 'equipment'] ||
           (lspdSide() && id in ['formations', 'exam-rookie', 'formation-req', 'fchat', 'bulletins', 'fcollab'])) &&
         request.resource.data.keys().hasOnly(['items', 'current', 'until']) &&
         request.resource.data.items is list && request.resource.data.items.size() <= 60 &&
         (request.resource.data.get('current', null) == null || request.resource.data.current in [1, 2, 3, 4, 5]) &&
-        (request.resource.data.get('until', null) == null || request.resource.data.until is number);
+        (request.resource.data.get('until', null) == null || request.resource.data.until is number));
       // patrouilles autorisées au dispatch (Tango / X-Ray désactivables par les dispatcheurs)
-      allow create, update: if id == 'dispatch' && lspdSide() && can('dispatch') &&
+      allow create, update: if notRo() && (id == 'dispatch' && lspdSide() && can('dispatch') &&
         request.resource.data.keys().hasOnly(['items']) && request.resource.data.items is list &&
-        request.resource.data.items.size() <= 4 && request.resource.data.items.hasOnly(['notango', 'noxray']);
+        request.resource.data.items.size() <= 4 && request.resource.data.items.hasOnly(['notango', 'noxray']));
       // BCSO activé ou non (propriétaires seulement)
-      allow create, update: if isOwner() && id == 'bcso' &&
+      allow create, update: if notRo() && (isOwner() && id == 'bcso' &&
         request.resource.data.keys().hasOnly(['on', 'at', 'by']) && request.resource.data.on is bool &&
-        request.resource.data.at is number && str(request.resource.data.by, 60);
+        request.resource.data.at is number && str(request.resource.data.by, 60));
       // réservé au propriétaire et aux copropriétaires
-      allow create, update: if isOwner() && id == 'flash' &&
+      allow create, update: if notRo() && (isOwner() && id == 'flash' &&
         request.resource.data.keys().hasOnly(['text', 'at', 'by', 'active', 'until', 'lock', 'codeHash']) &&
         str(request.resource.data.text, 1000) && request.resource.data.at is number &&
         (request.resource.data.get('until', null) == null || request.resource.data.until is number) &&
         (request.resource.data.get('lock', null) == null || request.resource.data.lock is bool) &&
         (request.resource.data.get('codeHash', null) == null || str(request.resource.data.codeHash, 64)) &&
-        str(request.resource.data.by, 60) && request.resource.data.active is bool;
-      allow delete: if false;
+        str(request.resource.data.by, 60) && request.resource.data.active is bool);
+      allow delete: if notRo() && (false);
     }
 
     // ---------- mots de passe provisoires ----------
     match /pwview/{login} {
       allow read: if hasRole('pwview');
-      allow create, update: if can('admin') && (isOwner() || !accExists(login) || !privileged(acc(login)));
-      allow delete: if can('admin') && (isOwner() || !accExists(login) || !privileged(acc(login)));
+      allow create, update: if notRo() && (can('admin') && (isOwner() || !accExists(login) || !privileged(acc(login))));
+      allow delete: if notRo() && (can('admin') && (isOwner() || !accExists(login) || !privileged(acc(login))));
     }
   }
 }

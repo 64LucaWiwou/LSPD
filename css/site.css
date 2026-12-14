@@ -1520,3 +1520,7 @@ html.bcso .tabs{background:var(--bg)}
 .cours-hide.on{color:var(--gold)}
 .cours-ctl{margin-bottom:12px}
 @media (max-width:800px){.cours-cols{grid-template-columns:1fr}.cours-ta{min-height:240px}}
+/* compte « Ancien LSPD » : lecture seule */
+#ro-banner{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:60;background:#3a2f12;color:#f3dc9b;border:1px solid var(--gold);border-radius:99px;padding:7px 16px;font-size:.82rem;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.5);pointer-events:none;max-width:calc(100vw - 24px);text-align:center}
+@media (max-width:760px){#ro-banner{bottom:calc(84px + env(safe-area-inset-bottom,0px));font-size:.74rem}}
+body.ro .save-badge{display:none}

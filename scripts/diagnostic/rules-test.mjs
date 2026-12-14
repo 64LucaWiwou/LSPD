@@ -140,5 +140,21 @@ for (const x of allAcc) {
     " · changer le tél. (refusé attendu) " + await tryW("a3", () => adb.doc("civils/c-avec-tel").set({ name: "Avec Tel", weapons: w, phone: "999", dna: "X" })) +
     " · fiche d'un agent (refusé attendu) " + await tryW("a4", () => adb.doc("civils/agent-" + agents[0].id).set({ name: "x", weapons: w })));
 }
+{ // compte « Ancien LSPD » : tout lire, rien écrire
+  const ag0 = agents.find(a => !allAcc.some(x => x.data.agentId === a.id)) || agents[0];
+  await env.withSecurityRulesDisabled(async ctx => { const d = ctx.firestore();
+    await d.doc("accounts/ancientest").set({ name: "Ancien test", uid: "uid-ancien-test", perms: { ancien: true }, agentId: ag0.id });
+    await d.doc("users/uid-ancien-test").set({ login: "ancientest" });
+    await d.doc("pnotes/pn-autre").set({ title: "x", by: "quelquun", createdAt: 1 });
+    await d.doc("emreq/em-autre").set({ subject: "x", text: "x", by: "quelquun", status: "open", replies: [], createdAt: 1 }); });
+  const xdb = env.authenticatedContext("uid-ancien-test").firestore();
+  console.log("ANCIEN lecture : agents " + await tryW("r1", () => xdb.doc("agents/" + ag0.id).get()) + " · notes privées " + await tryW("r2", () => xdb.doc("pnotes/pn-autre").get()) +
+    " · état-major " + await tryW("r3", () => xdb.doc("emreq/em-autre").get()) + " · comptes " + await tryW("r4", () => xdb.doc("accounts/ancientest").get()));
+  console.log("ANCIEN écriture (refus attendus) : sa fiche " + await tryW("w1", () => xdb.doc("agents/" + ag0.id).set({ phone: "1" }, { merge: true })) +
+    " · ses armes " + await tryW("w2", () => xdb.doc("civils/agent-" + ag0.id).set({ name: "x", weapons: [] })) +
+    " · suggestion " + await tryW("w3", () => xdb.collection("feedback").add({ type: "bug", text: "x", by: "ancientest", byName: "x", createdAt: 1, status: "new", votes: {} })) +
+    " · note " + await tryW("w4", () => xdb.collection("pnotes").add({ title: "x", by: "ancientest", createdAt: 1 })) +
+    " · lastSeen " + await tryW("w5", () => xdb.doc("accounts/ancientest").update({ lastSeen: 5 })));
+}
 console.log("SUPERVISION : " + nOk + " cases autorisées, " + nKo + " refusées");
 await env.cleanup();
