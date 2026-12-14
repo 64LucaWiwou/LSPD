@@ -17,9 +17,9 @@ if (process.argv[2] === "export") {
   { const cols = ["accounts", "users", "agents", "logins", "civils", "ppa", "entries", "blames", "messages", "feedback", "audit", "authDeletions", "pwview", "config"];
     const out = []; for (const c of cols) out.push(c + " " + (await prod.collection(c).count().get()).data().count);
     console.log("COMPTAGE : " + out.join(" · "));
-    console.log("COMPTES restants : " + (await prod.collection("accounts").get()).docs.map(d => d.id + " [" + Object.keys(d.data().perms || {}).filter(k => d.data().perms[k]).join("+") + (d.data().owner ? " owner" : "") + (d.data().coowner ? " coowner" : "") + "]").join(", "));
-    const au = (await prod.collection("audit").orderBy("at", "desc").limit(150).get()).docs.map(d => d.data());
-    console.log("JOURNAL depuis 20:30 UTC : " + au.filter(x => x.at && x.at.toMillis() > Date.UTC(2026, 11, 14, 20, 30)).reverse().map(x => (x.at && x.at.toDate ? x.at.toDate().toISOString().slice(5, 16).replace("T", " ") : "?") + " " + x.by + " " + String(x.uid || "").slice(0, 6) + " « " + x.action + " » " + String(x.target || "").slice(0, 50)).join("\n"));
+    console.log("COMPTES restants : " + (await prod.collection("accounts").get()).docs.map(d => d.id + " uid " + String(d.data().uid || "").slice(0, 6) + " agent " + (d.data().agentId || "-") + " [" + Object.keys(d.data().perms || {}).filter(k => d.data().perms[k]).join("+") + (d.data().owner ? " owner" : "") + (d.data().coowner ? " coowner" : "") + "]").join(", "));
+    const au = (await prod.collection("audit").orderBy("at", "desc").limit(250).get()).docs.map(d => d.data());
+    console.log("JOURNAL depuis 20:30 UTC : " + au.filter(x => x.at && x.at.toMillis() > Date.UTC(2026, 11, 14, 22, 0)).reverse().map(x => (x.at && x.at.toDate ? x.at.toDate().toISOString().slice(5, 16).replace("T", " ") : "?") + " " + x.by + " " + String(x.uid || "").slice(0, 6) + " « " + x.action + " » " + String(x.target || "").slice(0, 50)).join("\n"));
     const sv = (await prod.collection("audit").get()).docs.map(d => d.data()).filter(x => /sauvegarde/i.test(x.action || ""));
     console.log("JOURNAL sauvegardes : " + sv.map(x => (x.at && x.at.toDate ? x.at.toDate().toISOString().slice(0, 16) : "?") + " " + x.by + " « " + x.action + " » " + String(x.target || "").slice(0, 80)).join(" | "));
     const ad = (await prod.collection("authDeletions").get()).docs.map(d => d.data());
