@@ -3,19 +3,23 @@
 import fs from "node:fs";
 import admin from "firebase-admin";
 import { initializeTestEnvironment, assertSucceeds } from "@firebase/rules-unit-testing";
-const login = process.env.LOGIN || "liamcarter";
+let login = process.env.LOGIN || "liamcarter";
 const FILE = "/tmp/rules-data.json";
 if (process.argv[2] === "export") {
   admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
   const prod = admin.firestore();
-  const acc = (await prod.doc("accounts/" + login).get()).data();
-  if (!acc) { console.log("Compte introuvable"); process.exit(0); }
+  let acc = (await prod.doc("accounts/" + login).get()).data();
+  if (!acc) { console.log("Compte " + login + " introuvable : test avec un autre compte");
+    const all0 = (await prod.collection("accounts").get()).docs.map(d => ({ id: d.id, ...d.data() }));
+    const alt = all0.find(x => x.agentId && x.uid && !x.disabled && !x.owner && !x.coowner && (x.perms || {}).ancien !== true);
+    console.log("Comptes : " + all0.length + " · liamcarter présent : " + all0.some(x => x.id === "liamcarter") + " · comptes « liam » : " + all0.filter(x => /liam/i.test(x.id + (x.name || ""))).map(x => x.id).join(", "));
+    acc = alt; login = alt.id; }
   const userDoc = (await prod.doc("users/" + acc.uid).get()).data();
   const agents = (await prod.collection("agents").get()).docs.map(d => ({ id: d.id, data: d.data() }));
   const formations = ((await prod.doc("config/formations").get()).data() || {}).items || [];
   const allAcc = (await prod.collection("accounts").get()).docs.map(d => ({ id: d.id, data: d.data() }));
   const allUsers = (await prod.collection("users").get()).docs.map(d => ({ id: d.id, data: d.data() }));
-  fs.writeFileSync(FILE, JSON.stringify({ acc, userDoc, agents, formations, allAcc, allUsers }));
+  fs.writeFileSync(FILE, JSON.stringify({ login, acc, userDoc, agents, formations, allAcc, allUsers }));
   // règles actuellement publiées (lecture seule) : on les compare avec celles du dépôt
   try { const rs = await admin.securityRules().getFirestoreRuleset(); const txt = rs.source[0].content;
     fs.writeFileSync("/tmp/deployed.rules", txt);
@@ -32,7 +36,8 @@ if (process.argv[2] === "export") {
   console.log("Copie prête : " + agents.length + " fiches");
   process.exit(0);
 }
-const { acc, userDoc, agents, formations, allAcc = [], allUsers = [] } = JSON.parse(fs.readFileSync(FILE, "utf8"));
+const { login: L0, acc, userDoc, agents, formations, allAcc = [], allUsers = [] } = JSON.parse(fs.readFileSync(FILE, "utf8"));
+if (L0) login = L0;
 const env = await initializeTestEnvironment({ projectId: "demo-lspd", firestore: { rules: fs.readFileSync("firebase/firestore.rules", "utf8"), host: "127.0.0.1", port: 8080 } });
 await env.withSecurityRulesDisabled(async ctx => {
   const db = ctx.firestore();
