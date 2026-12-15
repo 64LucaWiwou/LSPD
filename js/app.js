@@ -89,6 +89,10 @@ function keepFocus(fn){
 const normId=s=>String(s||"").trim().toLowerCase();
 const validId=s=>/^[a-z0-9._-]{2,32}$/.test(s);
 const emailOf=id=>id+"@"+EMAIL_DOMAIN;
+// identifiant de connexion d'un compte (modifiable) ; le compte garde son nom interne
+const identOf=a=>(a&&(a.ident||a.id))||"";
+// adresse posée sur un ancien identifiant : il ne permet plus de se connecter
+const LOGIN_GONE="identifiant-change@"+EMAIL_DOMAIN;
 
 /* ---------- Firebase ---------- */
 const configured=!String(firebaseConfig.apiKey).startsWith("COLLE")&&!OWNER_UID.startsWith("COLLE");
@@ -347,12 +351,12 @@ function renderShellCore(){
   // (il peut toujours en choisir un autre dans Mon profil)
   const lockPw=false;
   $("#force-pw").hidden=!lockPw;$("#app").hidden=lockPw;
-  if(lockPw){$("#who-name").textContent=me.name||me.id;$("#who-id").textContent="@"+me.id;if(detail)closeAgent();lastView=null;
+  if(lockPw){$("#who-name").textContent=me.name||me.id;$("#who-id").textContent="@"+identOf(me);if(detail)closeAgent();lastView=null;
     if(!$("#force-pw").dataset.on){$("#force-pw").dataset.on="1";fpwCheck();setTimeout(()=>$("#fpw-new").focus(),50)}return}
   $("#force-pw").dataset.on="";
   renderCorpsBtn();bcsoGuard();
   $("#who-name").textContent=me.name||me.id;
-  $("#who-id").textContent=me.owner?"propriétaire":"@"+me.id;
+  $("#who-id").textContent=me.owner?"propriétaire":"@"+identOf(me);
   const tabs=TABS.filter(t=>t.can());
   view=hashView();
   if(!tabs.some(t=>t.id===view))view="accueil";
@@ -392,6 +396,7 @@ $("#login-form").addEventListener("submit",async ev=>{
   $("#l-btn").disabled=true;
   // après une réinitialisation, l'identifiant pointe vers un nouveau compte Firebase
   if(!id.includes("@")){try{const m=await db.doc("logins/"+id).get();if(m&&m.email)email=m.email}catch(e){console.error(e)}}
+  if(email===LOGIN_GONE){err.textContent="Identifiant ou mot de passe incorrect.";$("#l-btn").disabled=false;return}
   try{
     idleStore.set(Date.now());lastAct=Date.now();
     pendingLoginAudit=true;
@@ -5165,6 +5170,7 @@ function renderTools(){
 /* ---------- Administration > Mises à jour ---------- */
 const CHANGELOG=[
   {v:"1.5",date:"2026-12-10",items:[
+    "Comptes : l'identifiant de connexion se modifie (l'ancien ne permet plus de se connecter)",
     "Formation Marie renommée Mary, avec sa partie écrite « Formation Mary » (questions et réponses, rappels, barème)",
     "Formations : les formateurs (et le Lead / Co-Lead) écrivent le cours de leur formation ; case pour masquer les cours PPA aux agents",
     "État-major : vraie messagerie (conversations et discussion en direct)",
@@ -5313,6 +5319,24 @@ function renderAdmin(){
     });
   });
 }
+// changer l'identifiant de connexion : le nouveau mène au même compte Firebase, l'ancien ne permet plus de se connecter
+async function renameIdent(a,raw){
+  const v=normId(raw),old=identOf(a);
+  if(v===old)return;
+  if(!validId(v)){toast("L'identifiant doit faire 2 à 32 caractères : lettres, chiffres, point, tiret ou tiret bas.");return}
+  if(accounts.some(x=>x.id!==a.id&&(x.id===v||identOf(x)===v))){toast("Cet identifiant est déjà utilisé.");return}
+  try{
+    const cur=await db.doc("logins/"+v).get();
+    if(cur&&cur.email&&cur.email!==LOGIN_GONE&&v!==a.id){toast("Cet identifiant est déjà utilisé.");return}
+    let email=emailOf(a.id);
+    try{const m=await db.doc("logins/"+old).get();if(m&&m.email&&m.email!==LOGIN_GONE)email=m.email}catch(e){}
+    await db.doc("logins/"+v).set({email});
+    await db.doc("accounts/"+a.id).update({ident:v});
+    await db.doc("logins/"+old).set({email:LOGIN_GONE});
+    audit("Identifiant modifié","@"+old+" → @"+v);
+    toast("Identifiant changé : "+(a.name||old)+" se connecte maintenant avec « "+v+" ».");
+  }catch(e){fail(e)}
+}
 function accCard(a){
   const u=accUI[a.id]||(accUI[a.id]={confirmDel:false});
   const self=me&&a.id===me.id;
@@ -5321,7 +5345,7 @@ function accCard(a){
   const c=el("article",{class:"acc"+(a.disabled&&!ownerAcc?" off":"")});
   c.append(el("div",{class:"acc-top"},
     el("div",{class:"mono-ini","aria-hidden":"true"},initials(a.name||a.id)),
-    el("div",{class:"agent-id"},el("h3",{},a.name||a.id),el("span",{class:"idtag"},"@"+a.id+(ag?" · "+ag.name:""))),
+    el("div",{class:"agent-id"},el("h3",{},a.name||a.id),el("span",{class:"idtag"},"@"+identOf(a)+(ag?" · "+ag.name:""))),
     el("div",{class:"pills"},
       ownerAcc?el("span",{class:"flag gold"},mainAcc?"Propriétaire":"Copropriétaire"):a.perms&&a.perms.admin?el("span",{class:"flag gold"},"Admin"):null,
       self?el("span",{class:"flag"},"Toi"):null,
@@ -5340,6 +5364,9 @@ function accCard(a){
     const nm=el("input",{id:"acc-nm-"+a.id,class:"grow",maxlength:"60","aria-label":"Nom affiché",value:a.name||""});
     c.append(el("div",{class:"acc-row"},el("span",{class:"lbl"},"Nom affiché"),nm,
       el("button",{type:"button",onclick:()=>{const v=nm.value.trim();if(v)saveAcc(a.id,{name:v},"Nom mis à jour")}},"Enregistrer")));
+    const idf=el("input",{id:"acc-ident-"+a.id,class:"grow",maxlength:"32",autocomplete:"off",spellcheck:"false","aria-label":"Identifiant de connexion",value:identOf(a)});
+    c.append(el("div",{class:"acc-row"},el("span",{class:"lbl"},"Identifiant"),idf,
+      el("button",{type:"button",onclick:()=>renameIdent(a,idf.value)},"Changer")));
   }
   const tg=el("div",{class:"toggles",role:"group","aria-label":"Permissions"});
   PERMS.forEach(p=>{
@@ -5416,6 +5443,7 @@ async function inactiveSweep(){
         if(a.uid){try{await db.doc("users/"+a.uid).delete()}catch(e){}queueAuthDelete(a.uid,a.id,"inactif depuis 14 jours")}
         try{await db.doc("pwview/"+a.id).delete()}catch(e){}
         try{await db.doc("logins/"+a.id).delete()}catch(e){}
+        if(a.ident&&a.ident!==a.id)try{await db.doc("logins/"+a.ident).delete()}catch(e){}
         audit("Compte supprimé (inactif 14 jours)","@"+a.id+" ("+(a.name||a.id)+")");
       }else if(idle>INACT_OFF&&!a.disabled){
         await db.doc("accounts/"+a.id).update({disabled:true,disabledReason:"inactif"});
@@ -5450,7 +5478,7 @@ async function bulkCreate(){
   if(!perm("admin")||bulkBusy)return;
   if(!bulkArmed){bulkArmed=true;renderBulk();setTimeout(()=>{bulkArmed=false;renderBulk()},6000);return}
   bulkArmed=false;bulkBusy=true;bulkResult=[];renderBulk();
-  const todo=agentsWithoutAccount();const taken=new Set(accounts.map(a=>a.id));
+  const todo=agentsWithoutAccount();const taken=new Set(accounts.flatMap(a=>[a.id,identOf(a)]));
   for(let i=0;i<todo.length;i++){
     const a=todo[i];$("#bulk-prog").textContent=(i+1)+" / "+todo.length+" : "+a.name;
     let base=loginFromName(a.name)||"agent",login=base,k=2;
@@ -5492,11 +5520,11 @@ async function resetPw(a){
     const cred=await createUserWithEmailAndPassword(auth2,email,p);const uid=cred.user.uid;await signOut(auth2);
     await db.doc("accounts/"+a.id).update({uid,mustChange:true,resetAt:Date.now(),resetBy:me.name||me.id});
     await db.doc("users/"+uid).set({login:a.id});
-    await db.doc("logins/"+a.id).set({email});
-    audit("Mot de passe réinitialisé","@"+a.id);
+    await db.doc("logins/"+identOf(a)).set({email});
+    audit("Mot de passe réinitialisé","@"+identOf(a));
     if(a.uid&&a.uid!==uid){try{await db.doc("users/"+a.uid).delete()}catch(e){console.error(e)}queueAuthDelete(a.uid,a.id,"ancien mot de passe (réinitialisé)")}
     try{await db.doc("pwview/"+a.id).set({pw:p,at:Date.now()})}catch(e){}
-    u.pw="";toast("Mot de passe de @"+a.id+" réinitialisé. Transmets-lui le nouveau mot de passe provisoire.");
+    u.pw="";toast("Mot de passe de @"+identOf(a)+" réinitialisé. Transmets-lui le nouveau mot de passe provisoire.");
   }catch(e){
     if(e&&e.code==="auth/weak-password")toast("Mot de passe trop faible : 6 caractères minimum.");else fail(e);
   }finally{u.resetting=false;renderAdmin()}
@@ -5516,7 +5544,8 @@ async function delAcc(a){
     if(a.uid){try{await db.doc("users/"+a.uid).delete()}catch(e){}queueAuthDelete(a.uid,a.id,"compte supprimé")}
     try{await db.doc("pwview/"+a.id).delete()}catch(e){}
     try{await db.doc("logins/"+a.id).delete()}catch(e){}
-    delete accUI[a.id];toast("Compte @"+a.id+" supprimé.");audit("Compte supprimé","@"+a.id+" ("+(a.name||a.id)+")");
+    if(a.ident&&a.ident!==a.id)try{await db.doc("logins/"+a.ident).delete()}catch(e){}
+    delete accUI[a.id];toast("Compte @"+identOf(a)+" supprimé.");audit("Compte supprimé","@"+a.id+" ("+(a.name||a.id)+")");
   }catch(e){fail(e)}
 }
 $("#new-acc").addEventListener("submit",async ev=>{
@@ -5524,7 +5553,8 @@ $("#new-acc").addEventListener("submit",async ev=>{
   const err=$("#na-err");err.className="form-err";err.textContent="";
   const id=normId($("#na-id").value),name=$("#na-dn").value.trim(),pw=$("#na-pw").value;
   if(!validId(id)){err.textContent="L'identifiant doit faire 2 à 32 caractères : lettres, chiffres, point, tiret ou tiret bas.";return}
-  if(accounts.some(a=>a.id===id)){err.textContent="Cet identifiant est déjà utilisé.";return}
+  if(accounts.some(a=>a.id===id||identOf(a)===id)){err.textContent="Cet identifiant est déjà utilisé.";return}
+  try{const m=await db.doc("logins/"+id).get();if(m&&m.email&&m.email!==LOGIN_GONE){err.textContent="Cet identifiant est déjà utilisé.";return}}catch(e){}
   if(pw.length<6){err.textContent="Le mot de passe doit faire au moins 6 caractères.";return}
   const perms={};PERMS.forEach(p=>perms[p.id]=$("#na-p-"+p.id).checked);
   $("#na-btn").disabled=true;
