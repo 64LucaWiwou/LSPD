@@ -5361,12 +5361,12 @@ function accCard(a){
       el("option",{value:"lspd"},"LSPD"),el("option",{value:"bcso"},"BCSO"));cs.value=accCorps(a);
     c.append(el("div",{class:"acc-row"},el("span",{class:"lbl"},"Site"),cs,el("span",{class:"sup-line"},"Le compte ne voit que ce site.")))}
   if((self&&isOwner)||(!self&&!mainAcc&&(!a.coowner||isMainOwner))){
+    const idf=el("input",{id:"acc-ident-"+a.id,class:"grow",maxlength:"32",autocomplete:"off",spellcheck:"false","aria-label":"Identifiant de connexion",value:identOf(a)});
+    c.append(el("div",{class:"acc-row"},el("span",{class:"lbl"},"Identifiant (@)"),idf,
+      el("button",{type:"button",onclick:()=>renameIdent(a,idf.value)},"Changer l'identifiant")));
     const nm=el("input",{id:"acc-nm-"+a.id,class:"grow",maxlength:"60","aria-label":"Nom affiché",value:a.name||""});
     c.append(el("div",{class:"acc-row"},el("span",{class:"lbl"},"Nom affiché"),nm,
-      el("button",{type:"button",onclick:()=>{const v=nm.value.trim();if(v)saveAcc(a.id,{name:v},"Nom mis à jour")}},"Enregistrer")));
-    const idf=el("input",{id:"acc-ident-"+a.id,class:"grow",maxlength:"32",autocomplete:"off",spellcheck:"false","aria-label":"Identifiant de connexion",value:identOf(a)});
-    c.append(el("div",{class:"acc-row"},el("span",{class:"lbl"},"Identifiant"),idf,
-      el("button",{type:"button",onclick:()=>renameIdent(a,idf.value)},"Changer")));
+      el("button",{type:"button",onclick:()=>{const v=nm.value.trim();if(v)saveAcc(a.id,{name:v},"Nom mis à jour")}},"Changer le nom")));
   }
   const tg=el("div",{class:"toggles",role:"group","aria-label":"Permissions"});
   PERMS.forEach(p=>{
