@@ -128,15 +128,12 @@ if(BCSO){
   document.querySelectorAll(".na-date").forEach(l=>{if(l.firstChild&&l.firstChild.nodeType===3)l.firstChild.textContent="Entrée au BCSO "});
 }
 // petite couche qui garde la même façon d'écrire que la version précédente
-// compte « Ancien LSPD » : voit tout, ne peut rien modifier (toute écriture est arrêtée ici, et refusée par les règles)
-const isRO=()=>!!me&&!me.owner&&!isOwner&&!!(me.perms&&me.perms.ancien);
-const roStop=()=>{if(!isRO())return null;const e=new Error("Compte Ancien LSPD : lecture seule");e.code="ancien-ro";return Promise.reject(e)};
 const db={
   doc:p=>(p=mp(p),{
     get:async()=>{const d=await getDoc(doc(fs,p));return d.exists()?d.data():null},
-    set:d=>roStop()||tracked(setDoc(doc(fs,p),d)),
-    update:d=>roStop()||tracked(setDoc(doc(fs,p),d,{merge:true})),
-    delete:()=>roStop()||tracked(deleteDoc(doc(fs,p))),
+    set:d=>tracked(setDoc(doc(fs,p),d)),
+    update:d=>tracked(setDoc(doc(fs,p),d,{merge:true})),
+    delete:()=>tracked(deleteDoc(doc(fs,p))),
   }),
   // seulement les n derniers documents (économise les lectures du quota gratuit)
   latest:(p,field,n)=>(p=mp(p),{
@@ -146,7 +143,7 @@ const db={
     onSnapshot:(cb,err)=>onSnapshot(fsQuery(collection(fs,p),fsWhere(field,"==",val)),s=>cb({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:s.metadata}),e=>{netErr(e);if(err)err(e);else console.error(e)}),
   }),
   collection:p=>(p=mp(p),{
-    add:d=>roStop()||tracked(addDoc(collection(fs,p),d)),
+    add:d=>tracked(addDoc(collection(fs,p),d)),
     // includeMetadataChanges : sans lui, Firebase ne prévient jamais quand les données en cache sont confirmées par le serveur
     // (fromCache reste vrai et les actions qui attendent des données à jour ne se lancent pas)
     onSnapshot:(cb,err)=>{let fc=null;return onSnapshot(collection(fs,p),{includeMetadataChanges:true},s=>{
@@ -184,7 +181,6 @@ const PERMS=[
   {id:"rookie",label:"Entretien Rookie",desc:"Faire passer l'entretien de recrutement"},
   {id:"blame",label:"Blâmes",desc:"Donner et retirer des blâmes. Rôle à part : « Panel administration » ne le donne pas",strict:true},
   {id:"pwview",label:"Voir les mots de passe",desc:"Voir les mots de passe provisoires de chaque compte. Seul le propriétaire peut donner ce rôle",strict:true,ownerOnly:true},
-  {id:"ancien",label:"Ancien LSPD",desc:"Voit tout le site (administration comprise) en lecture seule : ne peut absolument rien modifier. « Panel administration » ne le donne pas",strict:true,warn:true},
 ];
 // rôles à part : jamais donnés automatiquement par « Panel administration »
 const STRICT=new Set(PERMS.filter(p=>p.strict).map(p=>p.id));
@@ -216,8 +212,7 @@ function currentAccount(){
   if(!a||a.disabled)return null;
   return a;
 }
-// un compte « Ancien LSPD » voit tout ce que voit l'administration (sauf les mots de passe), sans rien pouvoir changer
-const perm=p=>!!me&&(me.owner||(isRO()&&p!=="pwview"&&p!=="ancien")||!!(me.perms&&(me.perms[p]||(me.perms.admin&&!STRICT.has(p)))));
+const perm=p=>!!me&&(me.owner||!!(me.perms&&(me.perms[p]||(me.perms.admin&&!STRICT.has(p)))));
 const canSeePw=()=>isOwner||perm("pwview");
 const canOrg=()=>perm("edit")||perm("org"); // modifier l'organigramme
 // un superviseur peut noter / cocher / changer le statut des agents qu'il supervise
@@ -356,9 +351,6 @@ function renderShellCore(){
     if(!$("#force-pw").dataset.on){$("#force-pw").dataset.on="1";fpwCheck();setTimeout(()=>$("#fpw-new").focus(),50)}return}
   $("#force-pw").dataset.on="";
   renderCorpsBtn();bcsoGuard();
-  {const ro=isRO();document.body.classList.toggle("ro",ro);let rb=$("#ro-banner");
-    if(ro&&!rb)document.body.append(el("div",{id:"ro-banner",role:"status"},"👁 Ancien LSPD · lecture seule : tu vois tout, mais aucune modification n'est possible."));
-    else if(!ro&&rb)rb.remove()}
   $("#who-name").textContent=me.name||me.id;
   $("#who-id").textContent=me.owner?"propriétaire":"@"+me.id;
   const tabs=TABS.filter(t=>t.can());
@@ -1129,7 +1121,7 @@ async function delBlame(ctx,a,bid){
 let ppaSyncT=null,ppaSyncBusy=false;
 const ppaFormationId=()=>{const f=FORMATIONS.find(x=>x.id==="ppa")||FORMATIONS.find(x=>normName(x.label)==="ppa");return f?f.id:null};
 function schedulePpaSync(){
-  if(BCSO||isRO()||!me||!canFormation()||!loaded.ag||!loaded.ppa||!loaded.cfg||ppaSyncBusy)return;
+  if(BCSO||!me||!canFormation()||!loaded.ag||!loaded.ppa||!loaded.cfg||ppaSyncBusy)return;
   clearTimeout(ppaSyncT);ppaSyncT=setTimeout(syncPpaFormation,2500);
 }
 async function syncPpaFormation(){
@@ -3510,7 +3502,7 @@ function bulExtras(b){
 }
 function syncFchat(){
   if(!loaded.ag||!loaded.cfg)return;
-  if(!BCSO&&!isRO()){doaRename();gndAutoCollab();gndAutoRoles()}
+  if(!BCSO){doaRename();gndAutoCollab();gndAutoRoles()}
   const want=new Set(FORMATIONS.filter(f=>fcEnabled(f.id)&&fcMember(f.id)).map(f=>f.id));
   Object.keys(fcSubs).filter(f=>!want.has(f)).forEach(f=>{try{fcSubs[f]()}catch(e){}delete fcSubs[f];delete fcMsgs[f]});
   want.forEach(f=>{if(fcSubs[f])return;fcMsgs[f]=[];
@@ -3790,7 +3782,7 @@ async function bulDelete(f,b){
 // « Vu par » : chaque inscrit qui ouvre un bulletin y laisse sa trace (une seule fois)
 const bulSeenSent=new Set();
 function bulMarkSeen(f,b){
-  const id=me&&me.agentId;if(!id||isRO()||(b.views||{})[id]||bulSeenSent.has(b.id))return;
+  const id=me&&me.agentId;if(!id||(b.views||{})[id]||bulSeenSent.has(b.id))return;
   bulSeenSent.add(b.id);
   db.doc("bulletins/"+f+"/items/"+b.id).update({views:{[id]:Date.now()}}).catch(e=>{console.error(e);bulSeenSent.delete(b.id)});
 }
@@ -5174,7 +5166,6 @@ function renderTools(){
 const CHANGELOG=[
   {v:"1.5",date:"2026-12-10",items:[
     "Formation Marie renommée Mary, avec sa partie écrite « Formation Mary » (questions et réponses, rappels, barème)",
-    "Case « Ancien LSPD » : un compte qui voit tout le site en lecture seule, sans rien pouvoir modifier",
     "Formations : les formateurs (et le Lead / Co-Lead) écrivent le cours de leur formation ; case pour masquer les cours PPA aux agents",
     "État-major : vraie messagerie (conversations et discussion en direct)",
     "Dispatch : que des Adam de 2 à 6 agents en patrouille, une Tango de 7 à 11, deux à partir de 12",
@@ -5227,7 +5218,7 @@ function renderChangelog(){
 }
 
 /* ---------- administration ---------- */
-PERMS.forEach(p=>$("#na-perms").append(el("label",{class:"perm"+(p.warn?" warn":"")},el("input",{type:"checkbox",id:"na-p-"+p.id,value:p.id}),el("div",{},el("b",{},p.label),el("small",{},p.desc)))));
+PERMS.forEach(p=>$("#na-perms").append(el("label",{class:"perm"},el("input",{type:"checkbox",id:"na-p-"+p.id,value:p.id}),el("div",{},el("b",{},p.label),el("small",{},p.desc)))));
 function agentOptions(sel,current){
   const sorted=[...agents].sort((a,b)=>String(a.name).localeCompare(b.name));
   sel.replaceChildren(el("option",{value:""},"— Aucune fiche —"),...agentOpts(sorted,null));
@@ -5358,10 +5349,8 @@ function accCard(a){
     if(ownerOnlyLock)cb.title="Seul le propriétaire peut donner ou retirer ce rôle";
     if(selfLock)cb.title="Seul un propriétaire peut modifier tes propres accès";
     if(ownerAcc)cb.title="Le propriétaire a toujours tous les accès";
-    cb.addEventListener("change",()=>{
-      if(p.warn&&cb.checked&&!confirm("« Ancien LSPD » met le compte de "+(a.name||a.id)+" en lecture seule : il ne pourra plus rien modifier, quels que soient ses autres rôles.\n\nContinuer ?")){cb.checked=false;return}
-      saveAcc(a.id,{perms:{...(a.perms||{}),[p.id]:cb.checked}},p.label+(cb.checked?" accordé":" retiré"))});
-    tg.append(el("label",{class:"toggle"+(p.warn?" warn":"")+(on?" on":"")+(lock?" dis":""),for:cb.id,title:p.desc},cb,p.label));
+    cb.addEventListener("change",()=>saveAcc(a.id,{perms:{...(a.perms||{}),[p.id]:cb.checked}},p.label+(cb.checked?" accordé":" retiré")));
+    tg.append(el("label",{class:"toggle"+(on?" on":"")+(lock?" dis":""),for:cb.id,title:p.desc},cb,p.label));
   });
   if(isMainOwner&&!mainAcc){
     const co=el("input",{type:"checkbox",id:"acc-co-"+a.id});co.checked=!!a.coowner;
@@ -5408,19 +5397,19 @@ function accSeenText(a){
 }
 let lastSeenSent=0;
 function touchLastSeen(){
-  if(!me||!me.id||me.owner||isRO()||Date.now()-lastSeenSent<6*3600000)return;
+  if(!me||!me.id||me.owner||Date.now()-lastSeenSent<6*3600000)return;
   lastSeenSent=Date.now();
   db.doc("accounts/"+me.id).update({lastSeen:Date.now()}).catch(e=>{console.error(e);lastSeenSent=0});
 }
 let inactBusy=false;
 async function inactiveSweep(){
-  if(inactBusy||isRO()||!perm("admin")||!loaded.acc||!accounts.length)return;
+  if(inactBusy||!perm("admin")||!loaded.acc||!accounts.length)return;
   const lastRun=+lsGet("lspd-inact-run")||0;if(Date.now()-lastRun<3600000)return;
   inactBusy=true;lsSet("lspd-inact-run",String(Date.now()));
   try{
     const now=Date.now();
     for(const a of accounts){
-      if(a.uid===OWNER_UID||a.owner||a.coowner||(a.perms&&a.perms.ancien)||(me&&a.id===me.id))continue;
+      if(a.uid===OWNER_UID||a.owner||a.coowner||(me&&a.id===me.id))continue;
       const idle=now-accLast(a);
       if(idle>INACT_DEL){
         await db.doc("accounts/"+a.id).delete();
@@ -5538,7 +5527,6 @@ $("#new-acc").addEventListener("submit",async ev=>{
   if(accounts.some(a=>a.id===id)){err.textContent="Cet identifiant est déjà utilisé.";return}
   if(pw.length<6){err.textContent="Le mot de passe doit faire au moins 6 caractères.";return}
   const perms={};PERMS.forEach(p=>perms[p.id]=$("#na-p-"+p.id).checked);
-  if(perms.ancien&&PERMS.some(p=>p.id!=="ancien"&&perms[p.id])){err.textContent="« Ancien LSPD » met le compte en lecture seule et annule tous ses autres rôles : décoche « Ancien LSPD » ou décoche les autres rôles.";return}
   $("#na-btn").disabled=true;
   try{
     let uid;
@@ -5598,7 +5586,6 @@ $("#import-btn").addEventListener("click",async()=>{
 
 function fail(e){
   console.error(e);
-  if(e&&e.code==="ancien-ro"){toast("Compte Ancien LSPD : lecture seule, aucune modification possible.");return}
   if(e&&e.code==="permission-denied")toast(perm("admin")?"Firebase a refusé l'enregistrement. Vérifie que les dernières règles (firebase/firestore.rules) sont bien publiées dans Firebase.":"Tu n'as pas le droit d'enregistrer cette modification.");
   else if(e&&e.code==="resource-exhausted")toast("Le quota gratuit de Firebase est atteint pour aujourd'hui.");
   else toast("L'enregistrement a échoué. Réessaie dans un instant.");
@@ -5607,7 +5594,7 @@ function fail(e){
 /* ---------- journal de sécurité ---------- */
 let audits=[],auditUnsub=null,auditOn=false,auditQ="",pendingLoginAudit=false;
 function audit(action,target){
-  if(!authUser||!me||isRO())return;
+  if(!authUser||!me)return;
   db.collection("audit").add({action:String(action).slice(0,200),target:String(target||"").slice(0,200),by:me.id,byName:me.name||me.id,uid:authUser.uid,at:serverTimestamp()}).catch(e=>console.error(e));
 }
 function syncAuditListener(){
