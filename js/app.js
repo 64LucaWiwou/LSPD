@@ -337,7 +337,7 @@ function renderShellCore(){
   isOwner=isMainOwner||(!!authUser&&accounts.some(a=>a.uid===authUser.uid&&a.coowner===true&&!a.disabled));
   if(corpsRedirect())return;
   me=currentAccount();
-  if(authUser&&me){ensureSessListeners();schedulePpaSync();syncFchat();touchLastSeen();inactiveSweep()}
+  if(authUser&&me){ensureSessListeners();schedulePpaSync();syncFchat();touchLastSeen();inactiveSweep();autoSupOnce()}
   if(authUser&&!isMainOwner&&loaded.acc&&!me){
     $("#l-err").textContent="Ce compte est désactivé ou n'existe plus. Contacte un administrateur.";
     signOut(auth);
@@ -5149,6 +5149,24 @@ function makeSupPlan(){
     plan[a.id]=pick.id;load[pick.id]=(load[pick.id]||0)+1;
   }
   return plan;
+}
+// demandé le 21/12/2026 : nouvelle répartition des superviseurs, faite une fois par le compte propriétaire à sa prochaine visite
+let autoSupT=null;
+function autoSupOnce(){
+  if(BCSO||!me||!me.owner||!loaded.ag||agents.length<5||autoSupT||lsGet("lspd-sup-auto-1"))return;
+  autoSupT=setTimeout(async()=>{
+    if(lsGet("lspd-sup-auto-1"))return;lsSet("lspd-sup-auto-1","1");
+    // déjà fait depuis un autre appareil : chaque agent a un superviseur qui respecte les règles
+    const valid=agents.filter(a=>gIdx(a.grade)>=0).every(a=>{const lo=supMin(gIdx(a.grade));
+      if(!agents.some(x=>gIdx(x.grade)>=lo))return !a.supervisor;
+      const s=agents.find(x=>x.id===a.supervisor);return !!s&&gIdx(s.grade)>=lo});
+    if(valid)return;
+    supKeep=false;const plan=makeSupPlan();
+    const ch=agents.filter(a=>a.id in plan&&(a.supervisor||null)!==plan[a.id]);
+    try{for(const a of ch)await db.doc("agents/"+a.id).update({supervisor:plan[a.id]});
+      supPlan=plan;toast("Superviseurs répartis : "+plural(ch.length,"agent")+" mis à jour.");audit("Superviseurs répartis",plural(ch.length,"agent"));
+    }catch(e){lsSet("lspd-sup-auto-1",null);fail(e)}
+  },3000);
 }
 async function toolSup(){
   if(!(perm("org")||perm("edit"))||toolBusy||!supPlan)return;
