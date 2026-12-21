@@ -5128,8 +5128,8 @@ async function toolDates(){
 }
 // répartition des superviseurs : chacun est suivi par un agent d'un grade plus élevé, en répartissant la charge
 let supPlan=null,supKeep=false;
-// grade minimum du superviseur : plus haut que l'agent, Officier III au moins, Senior Lead Officier au moins pour un Rookie
-const supMin=g=>Math.max(g+1,gIdx("officier3"),g===gIdx("rookie")?gIdx("slo"):0);
+// grade minimum du superviseur : plus haut que l'agent et Officier III au moins (un Officier III suit les Officiers I, II et les Rookies)
+const supMin=g=>Math.max(g+1,gIdx("officier3"));
 function makeSupPlan(){
   const list=agents.filter(a=>gIdx(a.grade)>=0),load={},plan={};
     const shuffle=l=>{l=[...l];for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]]}return l};
@@ -5153,9 +5153,9 @@ function makeSupPlan(){
 // demandé le 21/12/2026 : nouvelle répartition des superviseurs, faite une fois par le compte propriétaire à sa prochaine visite
 let autoSupT=null;
 function autoSupOnce(){
-  if(BCSO||!me||!me.owner||!loaded.ag||agents.length<5||autoSupT||lsGet("lspd-sup-auto-1"))return;
+  if(BCSO||!me||!me.owner||!loaded.ag||agents.length<5||autoSupT||lsGet("lspd-sup-auto-2"))return;
   autoSupT=setTimeout(async()=>{
-    if(lsGet("lspd-sup-auto-1"))return;lsSet("lspd-sup-auto-1","1");
+    if(lsGet("lspd-sup-auto-2"))return;lsSet("lspd-sup-auto-2","1");
     // déjà fait depuis un autre appareil : chaque agent a un superviseur qui respecte les règles
     const valid=agents.filter(a=>gIdx(a.grade)>=0).every(a=>{const lo=supMin(gIdx(a.grade));
       if(!agents.some(x=>gIdx(x.grade)>=lo))return !a.supervisor;
@@ -5165,7 +5165,7 @@ function autoSupOnce(){
     const ch=agents.filter(a=>a.id in plan&&(a.supervisor||null)!==plan[a.id]);
     try{for(const a of ch)await db.doc("agents/"+a.id).update({supervisor:plan[a.id]});
       supPlan=plan;toast("Superviseurs répartis : "+plural(ch.length,"agent")+" mis à jour.");audit("Superviseurs répartis",plural(ch.length,"agent"));
-    }catch(e){lsSet("lspd-sup-auto-1",null);fail(e)}
+    }catch(e){lsSet("lspd-sup-auto-2",null);fail(e)}
   },3000);
 }
 async function toolSup(){
@@ -5219,7 +5219,7 @@ function renderTools(){
       const by={};Object.entries(supPlan).forEach(([id,sid])=>{if(sid)(by[sid]=by[sid]||[]).push(id)});
       const groups=Object.keys(by).sort((x,y)=>gIdx((agents.find(a=>a.id===y)||{}).grade)-gIdx((agents.find(a=>a.id===x)||{}).grade)||nm(x).localeCompare(nm(y)));
       box.append(el("section",{class:"panel tool"},el("h3",{},"Répartition des superviseurs"),
-        el("p",{class:"sup-line"},"Chaque agent reçoit un superviseur d'un grade plus élevé : Officier III au minimum, et Senior Lead Officier au minimum pour un Rookie. On prend le grade autorisé le plus proche en répartissant les agents le plus équitablement possible. « Nouveau tirage » propose une autre répartition. Rien n'est enregistré avant de confirmer."),
+        el("p",{class:"sup-line"},"Chaque agent reçoit un superviseur d'un grade plus élevé, Officier III au minimum : un Officier III peut suivre des Rookies, des Officiers I et II. On prend le grade autorisé le plus proche en répartissant les agents le plus équitablement possible. « Nouveau tirage » propose une autre répartition. Rien n'est enregistré avant de confirmer."),
         el("label",{class:"perm"},el("input",{type:"checkbox",checked:supKeep,onchange:e=>{supKeep=e.target.checked;supPlan=null;renderTools()}}),el("b",{},"Garder les superviseurs déjà en place quand leur grade convient")),
         groups.length?el("ul",{class:"tool-names"},groups.map(sid=>el("li",{},el("b",{},gl(sid)+" "+nm(sid)+" ("+by[sid].length+") : "),by[sid].map(nm).sort((x,y)=>x.localeCompare(y)).join(", ")))):el("p",{class:"state"},"Pas assez d'agents de grades différents."),
         el("div",{class:"acc-row"},el("button",{type:"button",disabled:!!toolBusy,onclick:()=>{supPlan=makeSupPlan();toolArm=null;renderTools()}},"Nouveau tirage"),
