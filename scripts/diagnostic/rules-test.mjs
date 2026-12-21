@@ -8,6 +8,17 @@ const FILE = "/tmp/rules-data.json";
 if (process.argv[2] === "export") {
   admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
   const prod = admin.firestore();
+  { const u0 = await admin.auth().getUser("x2MJPyuSo3Zvy1GBsHmm0EPMT3m2");
+    const l0 = (await prod.doc("logins/lucawiwou64").get()).data();
+    const a0 = (await prod.doc("accounts/lucawiwou64").get()).data() || {};
+    const mask = e => e ? e.replace(/^(.).*(@.*)$/, "$1***$2") : e;
+    console.log("PROPRIO : adresse Auth " + mask(u0.email) + " · logins/lucawiwou64 -> " + (l0 ? mask(l0.email) + (l0.email === u0.email ? " (identique)" : " (DIFFÉRENTE)") : "absent") +
+      " · compte lucawiwou64 : uid " + String(a0.uid || "").slice(0, 6) + " ident " + (a0.ident || "-") + " owner " + !!a0.owner + " désactivé " + !!a0.disabled +
+      " · mot de passe changé le " + u0.tokensValidAfterTime + " · dernière connexion " + u0.metadata.lastSignInTime + " · Auth désactivé " + u0.disabled);
+    const all = (await prod.collection("logins").get()).docs.filter(d => d.data().email === u0.email).map(d => d.id);
+    console.log("IDENTIFIANTS menant au compte propriétaire : " + all.join(", "));
+    const au = (await prod.collection("audit").orderBy("at", "desc").limit(300).get()).docs.map(d => d.data()).filter(x => /Identifiant|Mot de passe|propriétaire|Compte supprimé/i.test(x.action || ""));
+    console.log("JOURNAL identifiants/mots de passe : " + au.slice(0, 25).map(x => x.at.toDate().toISOString().slice(5, 16) + " " + x.by + " « " + x.action + " » " + String(x.target || "").slice(0, 50)).join(" | ")); }
   { try { const rs = await admin.securityRules().getFirestoreRuleset(); const txt = rs.source[0].content;
       console.log("RÈGLES PUBLIÉES le " + rs.createTime + " · verrou de session propriétaire : " + (txt.includes("auth_time > 1797283200") ? "OUI" : "NON")); } catch (e) { console.log("règles illisibles " + e.message); }
     const u = await admin.auth().getUser("x2MJPyuSo3Zvy1GBsHmm0EPMT3m2");
