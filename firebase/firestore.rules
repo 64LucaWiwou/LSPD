@@ -58,7 +58,8 @@ service cloud.firestore {
     }
     function gi(g) {
       return {'rookie': 0, 'officier1': 1, 'officier2': 2, 'officier3': 3, 'slo': 4, 'sergent': 5,
-              'sergentchef': 6, 'lieutenant': 7, 'lieutenantchef': 8, 'capitaine': 9, 'commandant': 10}.get(g, -1);
+              'sergentchef': 6, 'lieutenant': 7, 'lieutenantchef': 8, 'capitaine': 9, 'commandant': 10,
+              'assistantchief': 11, 'chief': 12}.get(g, -1);
     }
     function myGradeIdx() {
       return myAgent() != null && exists(/databases/$(database)/documents/agents/$(myAgent()))
@@ -579,11 +580,11 @@ service cloud.firestore {
       allow delete: if lspdSide() && (can('admin') || (active() && resource.data.by == myLogin() && resource.data.replies.size() == 0));
     }
 
-    // ---------- PPA non réglementaires : propriétaire, copropriétaires et commandant seulement ----------
+    // ---------- PPA non réglementaires : propriétaire, copropriétaires et à partir du grade de Commandant ----------
     match /ppaflags/{agentId} {
-      allow read: if lspdSide() && (isOwner() || (active() && myGradeIdx() == 10));
-      allow delete: if lspdSide() && (isOwner() || (active() && myGradeIdx() == 10));
-      allow create, update: if lspdSide() && ((isOwner() || (active() && myGradeIdx() == 10)) &&
+      allow read: if lspdSide() && (isOwner() || (active() && myGradeIdx() >= 10));
+      allow delete: if lspdSide() && (isOwner() || (active() && myGradeIdx() >= 10));
+      allow create, update: if lspdSide() && ((isOwner() || (active() && myGradeIdx() >= 10)) &&
         request.resource.data.keys().hasOnly(['name', 'prev', 'at', 'by']) &&
         str(request.resource.data.name, 60) && request.resource.data.at is number && str(request.resource.data.by, 60) &&
         (request.resource.data.get('prev', null) == null || str(request.resource.data.prev, 20)));

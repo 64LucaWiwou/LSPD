@@ -168,8 +168,12 @@ const GRADES=[
   {id:"lieutenant",label:"Lieutenant",chev:3,next:"Lieutenant Chef"},
   {id:"lieutenantchef",label:"Lieutenant Chef",chev:3,next:"Capitaine"},
   {id:"capitaine",label:"Capitaine",chev:3,next:"Commandant"},
-  {id:"commandant",label:"Commandant",chev:3,next:null},
+  {id:"commandant",label:"Commandant",chev:3,next:"Assistant Chief"},
+  {id:"assistantchief",label:"Assistant Chief",chev:3,next:"Chief"},
+  {id:"chief",label:"Chief",chev:3,next:null},
 ];
+// le BCSO garde ses 11 grades (pas d'Assistant Chief ni de Chief)
+if(BCSO)GRADES.splice(11);
 if(BCSO){const L=["Deputy Trainee","Deputy I","Deputy II","Deputy III","Senior Deputy","Sergeant","Master Sergeant","Lieutenant","Captain","Undersheriff","Sheriff"];
   GRADES.forEach((g,i)=>{g.label=L[i];g.next=L[i+1]||null})}
 const STATUS=[{id:"promu",label:"Montée en grade"},{id:"valide",label:"Validé"},{id:"attente",label:"En attente"},{id:"refuse",label:"Refusé"}];
@@ -5065,9 +5069,9 @@ function renderEm(){
   if(emSel&&view==="etatmajor"){const t=emItems.find(x=>x.id===emSel);if(t&&emLastAt(t)>(emSeen[t.id]||0)){emSeen[t.id]=emLastAt(t);try{localStorage.setItem("lspd-em-seen",JSON.stringify(emSeen))}catch(e){}setTimeout(renderShell,0)}}
 }
 
-/* ---------- PPA non réglementaires : marque visible du propriétaire, des copropriétaires et du commandant seulement ---------- */
+/* ---------- PPA non réglementaires : marque visible du propriétaire, des copropriétaires et à partir du grade de Commandant ---------- */
 let ppaMarks={},flagUnsub=null,flagOn=false;
-const canSeeFlags=()=>!!me&&(isOwner||myGradeIdx()===10);
+const canSeeFlags=()=>!!me&&(isOwner||myGradeIdx()>=10);
 function syncFlagListener(){
   const want=canSeeFlags();if(want===flagOn)return;
   flagStop();flagOn=want;
@@ -5194,7 +5198,7 @@ function renderTools(){
     const pp=el("section",{class:"panel tool"},el("h3",{},"PPA sans fiche dans l'onglet Civils (LSPD)"),
       el("p",{class:"sup-line"},"Agents qui ont la formation PPA alors qu'aucun PPA réussi n'est enregistré à leur nom côté LSPD. Le bouton leur retire la formation et les marque « PPA non passé de façon réglementaire », une marque que seuls le propriétaire, les copropriétaires et le commandant voient sur leur fiche."));
     if(!pid)pp.append(el("p",{class:"state"},"Aucune formation PPA trouvée."));
-    else if(!canSeeFlags())pp.append(el("p",{class:"state"},"Réservé au propriétaire, aux copropriétaires et au commandant."));
+    else if(!canSeeFlags())pp.append(el("p",{class:"state"},"Réservé au propriétaire, aux copropriétaires et à partir du grade de Commandant."));
     else{pp.append(ppaBad.length?names(ppaBad.map(a=>a.name+" · "+(((a.formations||{})[pid]||{}).status==="valide"?"validée":"en cours"))):el("p",{class:"state"},"Aucun : chaque agent qui a la formation PPA a bien sa fiche."),
         el("div",{class:"acc-row"},btn("ppa","Retirer le PPA de "+plural(ppaBad.length,"agent"),toolPpaFix,!ppaBad.length)));
       const fl=Object.entries(ppaMarks);
@@ -5236,6 +5240,7 @@ function renderTools(){
 /* ---------- Administration > Mises à jour ---------- */
 const CHANGELOG=[
   {v:"1.5",date:"2026-12-10",items:[
+    "Deux nouveaux grades au-dessus de Commandant : Assistant Chief, puis Chief",
     "Comptes : l'identifiant de connexion se modifie (l'ancien ne permet plus de se connecter)",
     "Formation Marie renommée Mary, avec sa partie écrite « Formation Mary » (questions et réponses, rappels, barème)",
     "Formations : les formateurs (et le Lead / Co-Lead) écrivent le cours de leur formation ; case pour masquer les cours PPA aux agents",
