@@ -696,7 +696,7 @@ button.small{padding:5px 12px;font-size:.8rem}
 #v-defcon .defcon-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:14px}
 @media (max-width:480px){#v-defcon .defcon-list{grid-template-columns:1fr}}
 /* moins de vide : registre en grille, gestion de fiche alignée, cours sur 2 colonnes, permissions compactes */
-#board{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:0 26px;grid-auto-flow:row dense;align-items:start}
+#board{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:0 26px;grid-auto-flow:row;align-items:start}
 #board>.state{grid-column:1/-1}
 #board .grade{margin-bottom:24px;min-width:0}
 #board .grade .grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
