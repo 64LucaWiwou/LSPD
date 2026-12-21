@@ -28,7 +28,8 @@ try { serviceAccount = JSON.parse(saJson); } catch { fail("FIREBASE_SERVICE_ACCO
 function newPassword() {
   const letters = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ";
   const digits = "23456789";
-  const symbols = "!@#%&*+=?";
+  // pas de « * », « _ », « ~ », « | » ni « ` » : Discord les prend pour de la mise en forme et les fait disparaître
+  const symbols = "!@#%&+=?";
   const all = letters + digits + symbols;
   const chars = [digits[randomInt(digits.length)], symbols[randomInt(symbols.length)]];
   while (chars.length < 20) chars.push(all[randomInt(all.length)]);
@@ -58,7 +59,8 @@ const heure = now.toLocaleString("fr-BE", { timeZone: "Europe/Brussels", dateSty
 
 // 1) Envoi d'abord : si Discord ne répond pas, on ne change rien.
 // Le mot de passe part seul dans un premier message, les détails dans un second : sur téléphone, appui long sur le message > « Copier le texte ».
-const sent = await discord({ username: "LSPD — Centre de commandement", content: pw });
+// dans un bloc de code : Discord affiche et copie le mot de passe tel quel
+const sent = await discord({ username: "LSPD — Centre de commandement", content: "`" + pw + "`" });
 if (sent) await discord({
   username: "LSPD — Centre de commandement",
   embeds: [{
