@@ -5128,20 +5128,22 @@ async function toolDates(){
 }
 // répartition des superviseurs : chacun est suivi par un agent d'un grade plus élevé, en répartissant la charge
 let supPlan=null,supKeep=false;
+// grade minimum du superviseur : plus haut que l'agent, Officier III au moins, Senior Lead Officier au moins pour un Rookie
+const supMin=g=>Math.max(g+1,gIdx("officier3"),g===gIdx("rookie")?gIdx("slo"):0);
 function makeSupPlan(){
   const list=agents.filter(a=>gIdx(a.grade)>=0),load={},plan={};
-  const top=Math.max(-1,...list.map(a=>gIdx(a.grade)));
-  const shuffle=l=>{l=[...l];for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]]}return l};
-  const okSup=(a,sid)=>{const s=list.find(x=>x.id===sid);return !!s&&gIdx(s.grade)>gIdx(a.grade)};
+    const shuffle=l=>{l=[...l];for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]]}return l};
+  const okSup=(a,sid)=>{const s=list.find(x=>x.id===sid);return !!s&&gIdx(s.grade)>=supMin(gIdx(a.grade))};
   if(supKeep)list.forEach(a=>{if(a.supervisor&&okSup(a,a.supervisor)){plan[a.id]=a.supervisor;load[a.supervisor]=(load[a.supervisor]||0)+1}});
   // les grades les plus bas d'abord : ce sont eux qui ont le plus besoin d'être répartis
   for(const a of shuffle(list).sort((x,y)=>gIdx(x.grade)-gIdx(y.grade))){
     if(a.id in plan)continue;
-    const g=gIdx(a.grade);if(g>=top){plan[a.id]=null;continue}
-    const above=list.filter(s=>gIdx(s.grade)>g);
-    // de préférence un ou deux grades au-dessus, sinon le plus proche disponible
-    let pool=above.filter(s=>gIdx(s.grade)-g<=2);
-    if(!pool.length){const d=Math.min(...above.map(s=>gIdx(s.grade)-g));pool=above.filter(s=>gIdx(s.grade)-g===d)}
+    const g=gIdx(a.grade),lo=supMin(g);
+    const above=list.filter(s=>gIdx(s.grade)>=lo);
+    if(!above.length){plan[a.id]=null;continue}
+    // de préférence le grade autorisé le plus bas ou celui juste au-dessus, sinon le plus proche disponible
+    let pool=above.filter(s=>gIdx(s.grade)-lo<=1);
+    if(!pool.length){const d=Math.min(...above.map(s=>gIdx(s.grade)-lo));pool=above.filter(s=>gIdx(s.grade)-lo===d)}
     const min=Math.min(...pool.map(s=>load[s.id]||0));
     const pick=shuffle(pool.filter(s=>(load[s.id]||0)===min))[0];
     plan[a.id]=pick.id;load[pick.id]=(load[pick.id]||0)+1;
@@ -5199,7 +5201,7 @@ function renderTools(){
       const by={};Object.entries(supPlan).forEach(([id,sid])=>{if(sid)(by[sid]=by[sid]||[]).push(id)});
       const groups=Object.keys(by).sort((x,y)=>gIdx((agents.find(a=>a.id===y)||{}).grade)-gIdx((agents.find(a=>a.id===x)||{}).grade)||nm(x).localeCompare(nm(y)));
       box.append(el("section",{class:"panel tool"},el("h3",{},"Répartition des superviseurs"),
-        el("p",{class:"sup-line"},"Chaque agent reçoit un superviseur d'un grade plus élevé, de préférence un ou deux grades au-dessus, en répartissant les agents le plus équitablement possible. « Nouveau tirage » propose une autre répartition. Rien n'est enregistré avant de confirmer."),
+        el("p",{class:"sup-line"},"Chaque agent reçoit un superviseur d'un grade plus élevé : Officier III au minimum, et Senior Lead Officier au minimum pour un Rookie. On prend le grade autorisé le plus proche en répartissant les agents le plus équitablement possible. « Nouveau tirage » propose une autre répartition. Rien n'est enregistré avant de confirmer."),
         el("label",{class:"perm"},el("input",{type:"checkbox",checked:supKeep,onchange:e=>{supKeep=e.target.checked;supPlan=null;renderTools()}}),el("b",{},"Garder les superviseurs déjà en place quand leur grade convient")),
         groups.length?el("ul",{class:"tool-names"},groups.map(sid=>el("li",{},el("b",{},gl(sid)+" "+nm(sid)+" ("+by[sid].length+") : "),by[sid].map(nm).sort((x,y)=>x.localeCompare(y)).join(", ")))):el("p",{class:"state"},"Pas assez d'agents de grades différents."),
         el("div",{class:"acc-row"},el("button",{type:"button",disabled:!!toolBusy,onclick:()=>{supPlan=makeSupPlan();toolArm=null;renderTools()}},"Nouveau tirage"),
