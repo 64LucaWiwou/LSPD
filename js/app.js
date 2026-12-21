@@ -5126,6 +5126,38 @@ async function toolDates(){
     toast("Date d'entrée enregistrée pour "+plural(noDate.length,"agent")+".");audit("Dates d'entrée remplies",noDate.map(x=>x.a.name+" "+x.day).join(", ").slice(0,190));
   }catch(e){fail(e)}finally{toolBusy=null;renderTools()}
 }
+// répartition des superviseurs : chacun est suivi par un agent d'un grade plus élevé, en répartissant la charge
+let supPlan=null,supKeep=false;
+function makeSupPlan(){
+  const list=agents.filter(a=>gIdx(a.grade)>=0),load={},plan={};
+  const top=Math.max(-1,...list.map(a=>gIdx(a.grade)));
+  const shuffle=l=>{l=[...l];for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]]}return l};
+  const okSup=(a,sid)=>{const s=list.find(x=>x.id===sid);return !!s&&gIdx(s.grade)>gIdx(a.grade)};
+  if(supKeep)list.forEach(a=>{if(a.supervisor&&okSup(a,a.supervisor)){plan[a.id]=a.supervisor;load[a.supervisor]=(load[a.supervisor]||0)+1}});
+  // les grades les plus bas d'abord : ce sont eux qui ont le plus besoin d'être répartis
+  for(const a of shuffle(list).sort((x,y)=>gIdx(x.grade)-gIdx(y.grade))){
+    if(a.id in plan)continue;
+    const g=gIdx(a.grade);if(g>=top){plan[a.id]=null;continue}
+    const above=list.filter(s=>gIdx(s.grade)>g);
+    // de préférence un ou deux grades au-dessus, sinon le plus proche disponible
+    let pool=above.filter(s=>gIdx(s.grade)-g<=2);
+    if(!pool.length){const d=Math.min(...above.map(s=>gIdx(s.grade)-g));pool=above.filter(s=>gIdx(s.grade)-g===d)}
+    const min=Math.min(...pool.map(s=>load[s.id]||0));
+    const pick=shuffle(pool.filter(s=>(load[s.id]||0)===min))[0];
+    plan[a.id]=pick.id;load[pick.id]=(load[pick.id]||0)+1;
+  }
+  return plan;
+}
+async function toolSup(){
+  if(!(perm("org")||perm("edit"))||toolBusy||!supPlan)return;
+  const ch=agents.filter(a=>a.id in supPlan&&(a.supervisor||null)!==supPlan[a.id]);
+  if(!ch.length)return;
+  if(!toolArmed("sup"))return;
+  toolBusy="sup";renderTools();
+  try{for(const a of ch)await db.doc("agents/"+a.id).update({supervisor:supPlan[a.id]});
+    toast("Superviseur attribué à "+plural(ch.length,"agent")+".");audit("Superviseurs répartis",plural(ch.length,"agent"));
+  }catch(e){fail(e)}finally{toolBusy=null;renderTools()}
+}
 function renderTools(){
   const box=$("#adm-outils");if(!box||box.hidden)return;
   const {pid,al,ppaBad,alOut,noDate}=toolLists();
@@ -5159,6 +5191,20 @@ function renderTools(){
     else alp.append(alOut.length?names(alOut.map(a=>a.name+" · "+(((a.formations||{})[al]||{}).status==="valide"?"validée":"en cours"))):el("p",{class:"state"},"Déjà fait : il ne reste que les trois agents gardés."),
       el("div",{class:"acc-row"},btn("al","Retirer "+plural(alOut.length,"agent"),toolAlReset,!alOut.length||!canFormation())));
     box.append(alp);
+    // superviseurs
+    if(perm("org")||perm("edit")){
+      if(!supPlan)supPlan=makeSupPlan();
+      const nm=id=>{const a=agents.find(x=>x.id===id);return a?a.name:"?"},gl=id=>{const a=agents.find(x=>x.id===id);return a?gradeLabel(a.grade):""};
+      const ch=agents.filter(a=>a.id in supPlan&&(a.supervisor||null)!==supPlan[a.id]);
+      const by={};Object.entries(supPlan).forEach(([id,sid])=>{if(sid)(by[sid]=by[sid]||[]).push(id)});
+      const groups=Object.keys(by).sort((x,y)=>gIdx((agents.find(a=>a.id===y)||{}).grade)-gIdx((agents.find(a=>a.id===x)||{}).grade)||nm(x).localeCompare(nm(y)));
+      box.append(el("section",{class:"panel tool"},el("h3",{},"Répartition des superviseurs"),
+        el("p",{class:"sup-line"},"Chaque agent reçoit un superviseur d'un grade plus élevé, de préférence un ou deux grades au-dessus, en répartissant les agents le plus équitablement possible. « Nouveau tirage » propose une autre répartition. Rien n'est enregistré avant de confirmer."),
+        el("label",{class:"perm"},el("input",{type:"checkbox",checked:supKeep,onchange:e=>{supKeep=e.target.checked;supPlan=null;renderTools()}}),el("b",{},"Garder les superviseurs déjà en place quand leur grade convient")),
+        groups.length?el("ul",{class:"tool-names"},groups.map(sid=>el("li",{},el("b",{},gl(sid)+" "+nm(sid)+" ("+by[sid].length+") : "),by[sid].map(nm).sort((x,y)=>x.localeCompare(y)).join(", ")))):el("p",{class:"state"},"Pas assez d'agents de grades différents."),
+        el("div",{class:"acc-row"},el("button",{type:"button",disabled:!!toolBusy,onclick:()=>{supPlan=makeSupPlan();toolArm=null;renderTools()}},"Nouveau tirage"),
+          btn("sup",ch.length?"Appliquer à "+plural(ch.length,"agent"):"Déjà en place",toolSup,!ch.length))));
+    }
     // dates d'entrée
     box.append(el("section",{class:"panel tool"},el("h3",{},"Dates d'entrée manquantes"),
       el("p",{class:"sup-line"},"Agents sans date d'entrée au LSPD : la date prise est celle de la création de leur compte."),
