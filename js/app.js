@@ -5537,7 +5537,8 @@ const agentsWithoutAccount=()=>agents.filter(a=>!accounts.some(c=>c.agentId===a.
 let bulkBusy=false,bulkArmed=false,bulkResult=[],bulkDelArmed=false;
 function renderBulk(){
   const box=$("#bulk-box");const todo=agentsWithoutAccount();
-  box.hidden=BCSO||!perm("admin")||(!todo.length&&!bulkResult.length);
+  // section retirée à la demande du propriétaire (22/12/2026) : les comptes se créent un par un
+  box.hidden=true;
   if(box.hidden)return;
   $("#bulk-txt").textContent=todo.length?plural(todo.length,"agent")+" du registre "+(todo.length>1?"n'ont":"n'a")+" pas encore de compte : "+todo.map(a=>a.name).join(", ")+". Le bouton crée pour chacun un identifiant « prénomnom » et un mot de passe provisoire, relié à sa fiche, sans permission particulière (tu pourras en ajouter ensuite).":"Tous les agents du registre ont un compte.";
   const b=$("#bulk-btn");b.hidden=!todo.length;b.disabled=bulkBusy;
