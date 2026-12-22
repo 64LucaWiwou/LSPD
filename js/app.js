@@ -5534,7 +5534,7 @@ async function saveAcc(id,patch,msg){if(!perm("admin"))return;
 const loginFromName=n=>String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,32);
 function genPw(){const al="abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";const r=crypto.getRandomValues(new Uint8Array(8));return [...r].map(x=>al[x%al.length]).join("")}
 const agentsWithoutAccount=()=>agents.filter(a=>!accounts.some(c=>c.agentId===a.id)).sort((x,y)=>String(x.name).localeCompare(y.name));
-let bulkBusy=false,bulkArmed=false,bulkResult=[];
+let bulkBusy=false,bulkArmed=false,bulkResult=[],bulkDelArmed=false;
 function renderBulk(){
   const box=$("#bulk-box");const todo=agentsWithoutAccount();
   box.hidden=BCSO||!perm("admin")||(!todo.length&&!bulkResult.length);
@@ -5542,6 +5542,8 @@ function renderBulk(){
   $("#bulk-txt").textContent=todo.length?plural(todo.length,"agent")+" du registre "+(todo.length>1?"n'ont":"n'a")+" pas encore de compte : "+todo.map(a=>a.name).join(", ")+". Le bouton crée pour chacun un identifiant « prénomnom » et un mot de passe provisoire, relié à sa fiche, sans permission particulière (tu pourras en ajouter ensuite).":"Tous les agents du registre ont un compte.";
   const b=$("#bulk-btn");b.hidden=!todo.length;b.disabled=bulkBusy;
   b.textContent=bulkBusy?"Création en cours…":bulkArmed?"Confirmer : créer "+plural(todo.length,"compte"):"Créer "+plural(todo.length,"compte");
+  const d=$("#bulk-del");d.hidden=!todo.length||!perm("edit");d.disabled=bulkBusy;
+  d.textContent=bulkBusy?"Patiente…":bulkDelArmed?"Confirmer : supprimer "+plural(todo.length,"agent")+" du registre":"Supprimer ces "+plural(todo.length,"agent");
   $("#bulk-out").hidden=!bulkResult.length;
   const rows=$("#bulk-rows");rows.replaceChildren(...bulkResult.map(r=>el("tr",{class:r.err?"err":""},el("td",{},r.name),el("td",{},r.err?"—":r.login),el("td",{},r.err?r.err:el("code",{},r.pw)))));
 }
@@ -5573,6 +5575,24 @@ async function bulkCreate(){
   toast(bulkResult.filter(r=>!r.err).length+" compte(s) créé(s)");
 }
 $("#bulk-btn").addEventListener("click",bulkCreate);
+// supprimer du registre les agents qui n'ont pas de compte (avec leurs remarques et blâmes)
+async function bulkDelete(){
+  if(!perm("edit")||bulkBusy)return;
+  if(!bulkDelArmed){bulkDelArmed=true;renderBulk();setTimeout(()=>{bulkDelArmed=false;renderBulk()},6000);return}
+  bulkDelArmed=false;bulkBusy=true;renderBulk();
+  const todo=agentsWithoutAccount();let ok=0;
+  for(let i=0;i<todo.length;i++){
+    const a=todo[i];$("#bulk-prog").textContent=(i+1)+" / "+todo.length+" : "+a.name;
+    try{
+      for(const e of entries.filter(x=>x.agentId===a.id))await db.doc("entries/"+e.id).delete();
+      if(perm("admin"))for(const b of blames.filter(x=>x.agentId===a.id))await db.doc("blames/"+b.id).delete();
+      await db.doc("agents/"+a.id).delete();audit("Agent retiré du registre",a.name);ok++;
+    }catch(e){console.error(e);fail(e);break}
+  }
+  bulkBusy=false;$("#bulk-prog").textContent="";renderBulk();
+  toast(plural(ok,"agent")+" retiré"+(ok>1?"s":"")+" du registre.");
+}
+$("#bulk-del").addEventListener("click",bulkDelete);
 $("#bulk-copy").addEventListener("click",async()=>{
   const txt=bulkResult.filter(r=>!r.err).map(r=>r.name+" : identifiant "+r.login+" / mot de passe "+r.pw).join("\n");
   try{await navigator.clipboard.writeText(txt);toast("Liste copiée")}catch(e){toast("Copie impossible : sélectionne le tableau à la main.")}

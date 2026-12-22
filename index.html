@@ -30,7 +30,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/site.css?v=20261221f">
+<link rel="stylesheet" href="css/site.css?v=20261222a">
 </head>
 <body>
 
@@ -229,7 +229,7 @@
     <section class="panel bulk" id="bulk-box" hidden>
       <h3>Comptes des agents déjà enregistrés</h3>
       <p class="bulk-txt" id="bulk-txt"></p>
-      <div class="acc-row"><button type="button" class="primary" id="bulk-btn">Créer les comptes</button><span class="sup-line" id="bulk-prog"></span></div>
+      <div class="acc-row"><button type="button" class="primary" id="bulk-btn">Créer les comptes</button><button type="button" class="danger" id="bulk-del">Supprimer ces agents</button><span class="sup-line" id="bulk-prog"></span></div>
       <div id="bulk-out" hidden>
         <p class="bulk-txt">Comptes créés. Transmets à chacun son identifiant et son mot de passe provisoire : il devra le changer à sa première connexion. Les mots de passe restent aussi visibles sur chaque carte ci-dessous.</p>
         <table class="bulk-table"><thead><tr><th>Agent</th><th>Identifiant</th><th>Mot de passe</th></tr></thead><tbody id="bulk-rows"></tbody></table>
@@ -307,6 +307,6 @@ if(window.top!==window.self&&!okFrame){document.documentElement.style.display="n
 })();
 </script>
 
-<script type="module" src="js/app.js?v=20261221f"></script>
+<script type="module" src="js/app.js?v=20261222a"></script>
 </body>
 </html>
